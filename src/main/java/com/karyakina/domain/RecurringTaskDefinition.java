@@ -5,6 +5,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
+import java.time.LocalDate;
+
 @Entity
 public class RecurringTaskDefinition {
 
@@ -17,6 +19,12 @@ public class RecurringTaskDefinition {
     private int durationMinutes;
 
     private int intervalMonths;
+
+    /**
+     * Дата, начиная с которой в следующий раз нужно искать место для этой
+     * задачи. Null означает "ещё ни разу не распределялась".
+     */
+    private LocalDate nextDueDate;
 
     protected RecurringTaskDefinition() {
     }
@@ -41,5 +49,13 @@ public class RecurringTaskDefinition {
 
     public int getIntervalMonths() {
         return intervalMonths;
+    }
+
+    public LocalDate getNextDueDate() {
+        return nextDueDate;
+    }
+
+    public void setNextDueDate(LocalDate nextDueDate) {
+        this.nextDueDate = nextDueDate;
     }
 }

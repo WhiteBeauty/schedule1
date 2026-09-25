@@ -166,7 +166,10 @@
     </form>
 </div>
 
-<h2>Повторяющиеся работы (ожидают распределения)</h2>
+<h2>Повторяющиеся работы</h2>
+<form th:action="@{/schedule/distribute}" method="post" style="margin-bottom: 12px;">
+    <button type="submit">Распределить по расписанию</button>
+</form>
 <table>
     <thead>
     <tr>
@@ -174,6 +177,7 @@
         <th>Название</th>
         <th>Длительность</th>
         <th>Периодичность</th>
+        <th>Следующее распределение</th>
     </tr>
     </thead>
     <tbody>
@@ -182,9 +186,10 @@
         <td th:text="${def.title}"></td>
         <td th:text="${def.durationMinutes} + ' мин'"></td>
         <td th:text="'раз в ' + ${def.intervalMonths} + ' мес.'"></td>
+        <td th:text="${def.nextDueDate} ? ${#temporals.format(def.nextDueDate, 'dd.MM.yyyy')} : 'ещё не распределялась'"></td>
     </tr>
     <tr th:if="${#lists.isEmpty(recurringDefinitions)}">
-        <td colspan="4">Пока нет — появятся после импорта файла со строками типа RECURRING</td>
+        <td colspan="5">Пока нет — появятся после импорта файла со строками типа RECURRING</td>
     </tr>
     </tbody>
 </table>

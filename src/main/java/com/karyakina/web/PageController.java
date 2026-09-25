@@ -5,6 +5,7 @@ import com.karyakina.domain.TaskType;
 import com.karyakina.dto.ImportSummary;
 import com.karyakina.dto.TaskRequest;
 import com.karyakina.repository.RecurringTaskDefinitionRepository;
+import com.karyakina.service.RecurringPlacementService;
 import com.karyakina.service.ScheduleImportService;
 import com.karyakina.service.ScheduleService;
 import org.springframework.stereotype.Controller;
@@ -21,13 +22,16 @@ public class PageController {
 
     private final ScheduleService scheduleService;
     private final ScheduleImportService scheduleImportService;
+    private final RecurringPlacementService recurringPlacementService;
     private final RecurringTaskDefinitionRepository recurringRepository;
 
     public PageController(ScheduleService scheduleService,
                            ScheduleImportService scheduleImportService,
+                           RecurringPlacementService recurringPlacementService,
                            RecurringTaskDefinitionRepository recurringRepository) {
         this.scheduleService = scheduleService;
         this.scheduleImportService = scheduleImportService;
+        this.recurringPlacementService = recurringPlacementService;
         this.recurringRepository = recurringRepository;
     }
 
@@ -70,6 +74,13 @@ public class PageController {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }
 
+        return "redirect:/schedule";
+    }
+
+    @PostMapping("/schedule/distribute")
+    public String distributeRecurringTasks(RedirectAttributes redirectAttributes) {
+        int placed = recurringPlacementService.placeDueRecurringTasks();
+        redirectAttributes.addFlashAttribute("importMessage", "Распределено задач: " + placed);
         return "redirect:/schedule";
     }
 }
