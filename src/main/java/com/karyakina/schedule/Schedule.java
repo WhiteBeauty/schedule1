@@ -1,6 +1,7 @@
 package com.karyakina.schedule;
 
 import com.karyakina.model.SupportTask;
+import com.karyakina.model.TaskType;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -26,16 +27,27 @@ public class Schedule {
 
     private void addTask(SupportTask task) {
         tasks.add(task);
-        tasks.sort(Comparator.comparing(SupportTask::getStartTime));
         resolveOverlaps();
     }
 
     private void resolveOverlaps() {
-        for (int i = 0; i < tasks.size() - 1; i++) {
-            SupportTask current = tasks.get(i);
-            SupportTask next = tasks.get(i + 1);
-            if (next.getStartTime().isBefore(current.getEndTime())) {
-                next.setStartTime(current.getEndTime());
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            tasks.sort(Comparator.comparing(SupportTask::getStartTime));
+
+            for (int i = 0; i < tasks.size() - 1; i++) {
+                SupportTask current = tasks.get(i);
+                SupportTask next = tasks.get(i + 1);
+
+                if (next.getStartTime().isBefore(current.getEndTime())) {
+                    if (current.getType() == TaskType.PLANNED && next.getType() == TaskType.URGENT) {
+                        current.setStartTime(next.getEndTime());
+                    } else {
+                        next.setStartTime(current.getEndTime());
+                    }
+                    changed = true;
+                }
             }
         }
     }
