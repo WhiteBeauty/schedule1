@@ -1,0 +1,35 @@
+package com.karyakina.component;
+
+import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskType;
+import com.karyakina.repository.SupportTaskRepository;
+import com.karyakina.service.ScheduleService;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+
+@Component
+public class ScheduleSeeder implements CommandLineRunner {
+
+    private final SupportTaskRepository repository;
+    private final ScheduleService scheduleService;
+
+    public ScheduleSeeder(SupportTaskRepository repository, ScheduleService scheduleService) {
+        this.repository = repository;
+        this.scheduleService = scheduleService;
+    }
+
+    @Override
+    public void run(String... args) {
+        if (repository.count() > 0) {
+            return;
+        }
+
+        LocalDateTime today9am = LocalDateTime.now().withHour(9).withMinute(0).withSecond(0).withNano(0);
+
+        scheduleService.addPlannedTask(new SupportTask("Обновление ПО на серверах", TaskType.PLANNED, today9am, 60));
+        scheduleService.addPlannedTask(new SupportTask("Резервное копирование БД", TaskType.PLANNED, today9am.plusHours(1), 30));
+        scheduleService.addPlannedTask(new SupportTask("Профилактика сети", TaskType.PLANNED, today9am.plusHours(2), 45));
+    }
+}

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Расписание техподдержки</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 30px auto;
+            padding: 0 15px;
+        }
+
+        h1 {
+            font-size: 22px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        th {
+            background: #f0f0f0;
+        }
+
+        tr.urgent {
+            background: #ffe3e3;
+        }
+
+        tr.planned {
+            background: #e3f2ff;
+        }
+
+        .forms {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 6px;
+            flex: 1;
+            min-width: 220px;
+        }
+
+        form label {
+            display: flex;
+            flex-direction: column;
+            font-size: 13px;
+        }
+
+        form input {
+            padding: 5px;
+            font-size: 14px;
+        }
+
+        button {
+            padding: 7px 15px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Расписание техподдержки</h1>
+
+<table>
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Тип</th>
+        <th>Задача</th>
+        <th>Начало</th>
+        <th>Конец</th>
+        <th>Длительность</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="task : ${tasks}"
+        th:class="${task.type.name() == 'URGENT'} ? 'urgent' : 'planned'">
+        <td th:text="${task.id}"></td>
+        <td th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></td>
+        <td th:text="${task.title}"></td>
+        <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+        <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
+        <td th:text="${task.durationMinutes} + ' мин'"></td>
+    </tr>
+    </tbody>
+</table>
+
+<h2>Добавить задачу</h2>
+<div class="forms">
+    <form th:action="@{/schedule/planned}" th:object="${plannedRequest}" method="post">
+        <strong>Плановая работа</strong>
+        <label>
+            Название
+            <input type="text" th:field="*{title}" required>
+        </label>
+        <label>
+            Длительность, мин
+            <input type="number" th:field="*{durationMinutes}" min="1" value="30" required>
+        </label>
+        <label>
+            Начало
+            <input type="datetime-local" th:field="*{startTime}" required>
+        </label>
+        <button type="submit">Добавить плановую</button>
+    </form>
+
+    <form th:action="@{/schedule/urgent}" th:object="${urgentRequest}" method="post">
+        <strong>Срочная заявка</strong>
+        <label>
+            Название
+            <input type="text" th:field="*{title}" required>
+        </label>
+        <label>
+            Длительность, мин
+            <input type="number" th:field="*{durationMinutes}" min="1" value="30" required>
+        </label>
+        <p>Время начала подставится автоматически — сейчас.</p>
+        <button type="submit">Добавить срочную</button>
+    </form>
+</div>
+
+</body>
+</html>

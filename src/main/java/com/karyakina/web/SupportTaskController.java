@@ -1,42 +1,39 @@
 package com.karyakina.web;
 
-import com.karyakina.model.SupportTask;
-import com.karyakina.model.TaskType;
-import com.karyakina.schedule.Schedule;
+import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskType;
+import com.karyakina.dto.TaskRequest;
+import com.karyakina.service.ScheduleService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @RestController
-@RequestMapping("/tasks")
+@RequestMapping("/api/tasks")
 public class SupportTaskController {
 
-    private final Schedule schedule;
-    private final AtomicInteger idGenerator = new AtomicInteger(100);
+    private final ScheduleService scheduleService;
 
-    public SupportTaskController(Schedule schedule) {
-        this.schedule = schedule;
+    public SupportTaskController(ScheduleService scheduleService) {
+        this.scheduleService = scheduleService;
     }
 
     @GetMapping
     public List<SupportTask> getAll() {
-        return schedule.getTasks();
+        return scheduleService.getTasks();
     }
 
     @PostMapping("/planned")
     public List<SupportTask> addPlanned(@RequestBody TaskRequest request) {
-        SupportTask task = new SupportTask(idGenerator.getAndIncrement(), request.getTitle(),
-                TaskType.PLANNED, request.getStartTime(), request.getDurationMinutes());
-        schedule.addPlannedTask(task);
-        return schedule.getTasks();
+        scheduleService.addPlannedTask(new SupportTask(request.getTitle(),
+                TaskType.PLANNED, request.getStartTime(), request.getDurationMinutes()));
+        return scheduleService.getTasks();
     }
 
     @PostMapping("/urgent")
     public List<SupportTask> addUrgent(@RequestBody TaskRequest request) {
-        SupportTask task = new SupportTask(idGenerator.getAndIncrement(), request.getTitle(),
-                TaskType.URGENT, request.getStartTime(), request.getDurationMinutes());
-        schedule.addUrgentTask(task);
-        return schedule.getTasks();
+        scheduleService.addUrgentTask(new SupportTask(request.getTitle(),
+                TaskType.URGENT, request.getStartTime(), request.getDurationMinutes()));
+        return scheduleService.getTasks();
     }
 }

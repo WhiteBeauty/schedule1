@@ -1,24 +1,42 @@
-package com.karyakina.model;
+package com.karyakina.domain;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Transient;
 
 import java.time.LocalDateTime;
 
+@Entity
 public class SupportTask {
 
-    private final int id;
-    private final String title;
-    private final TaskType type;
-    private LocalDateTime startTime;
-    private final int durationMinutes;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    public SupportTask(int id, String title, TaskType type, LocalDateTime startTime, int durationMinutes) {
-        this.id = id;
+    private String title;
+
+    @Enumerated(EnumType.STRING)
+    private TaskType type;
+
+    private LocalDateTime startTime;
+
+    private int durationMinutes;
+
+    protected SupportTask() {
+    }
+
+    public SupportTask(String title, TaskType type, LocalDateTime startTime, int durationMinutes) {
         this.title = title;
         this.type = type;
         this.startTime = startTime;
         this.durationMinutes = durationMinutes;
     }
 
-    public int getId() {
+    public Long getId() {
         return id;
     }
 
@@ -42,6 +60,7 @@ public class SupportTask {
         return durationMinutes;
     }
 
+    @Transient
     public LocalDateTime getEndTime() {
         return startTime.plusMinutes(durationMinutes);
     }

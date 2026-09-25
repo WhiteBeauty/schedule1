@@ -1,4 +1,4 @@
-package com.karyakina.model;
+package com.karyakina.domain;
 
 public enum TaskType {
     PLANNED,

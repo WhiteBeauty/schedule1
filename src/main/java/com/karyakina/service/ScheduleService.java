@@ -1,23 +1,34 @@
-package com.karyakina.schedule;
+package com.karyakina.service;
 
-import com.karyakina.model.SupportTask;
-import com.karyakina.model.TaskType;
+import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskType;
+import com.karyakina.repository.SupportTaskRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 @Service
-public class Schedule {
+public class ScheduleService {
 
-    private final List<SupportTask> tasks = new ArrayList<>();
+    private final SupportTaskRepository repository;
 
+    public ScheduleService(SupportTaskRepository repository) {
+        this.repository = repository;
+    }
+
+    public List<SupportTask> getTasks() {
+        return repository.findAllByOrderByStartTimeAsc();
+    }
+
+    @Transactional
     public void addPlannedTask(SupportTask task) {
         addTask(task);
     }
 
+    @Transactional
     public void addUrgentTask(SupportTask task) {
         if (task.getStartTime() == null) {
             task.setStartTime(LocalDateTime.now());
@@ -26,11 +37,13 @@ public class Schedule {
     }
 
     private void addTask(SupportTask task) {
-        tasks.add(task);
+        repository.save(task);
         resolveOverlaps();
     }
 
     private void resolveOverlaps() {
+        List<SupportTask> tasks = repository.findAllByOrderByStartTimeAsc();
+
         boolean changed = true;
         while (changed) {
             changed = false;
@@ -50,9 +63,5 @@ public class Schedule {
                 }
             }
         }
-    }
-
-    public List<SupportTask> getTasks() {
-        return tasks;
     }
 }
