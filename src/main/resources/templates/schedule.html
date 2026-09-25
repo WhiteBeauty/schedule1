@@ -89,11 +89,31 @@
             background: #ffe3e3;
             border: 1px solid #dc9e9e;
         }
+
+        .nav-links {
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .nav-links a {
+            margin-right: 12px;
+        }
+
+        .nav-links a.active {
+            font-weight: bold;
+            text-decoration: none;
+        }
     </style>
 </head>
 <body>
 
 <h1>Расписание техподдержки</h1>
+
+<div class="nav-links">
+    <a th:href="@{/schedule}" class="active">Список</a>
+    <a th:href="@{/schedule/calendar/week}">Неделя</a>
+    <a th:href="@{/schedule/calendar/month}">Месяц</a>
+</div>
 
 <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
 <div class="message error" th:if="${importError}" th:text="${importError}"></div>

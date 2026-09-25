@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Расписание — месяц</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 0 15px;
+        }
+
+        h1 {
+            font-size: 22px;
+        }
+
+        .nav-links {
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .nav-links a {
+            margin-right: 12px;
+        }
+
+        .nav-links a.active {
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .period-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        th {
+            border: 1px solid #ccc;
+            padding: 6px;
+            background: #f0f0f0;
+            font-size: 13px;
+        }
+
+        td {
+            border: 1px solid #ccc;
+            padding: 6px;
+            vertical-align: top;
+            height: 100px;
+            font-size: 12px;
+        }
+
+        td.weekend {
+            background: #f5f5f5;
+        }
+
+        td.outside {
+            color: #bbb;
+        }
+
+        .day-number {
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .task-chip {
+            border-radius: 3px;
+            padding: 2px 4px;
+            margin-bottom: 3px;
+            font-size: 11px;
+        }
+
+        .task-chip.urgent {
+            background: #ffe3e3;
+        }
+
+        .task-chip.planned {
+            background: #e3f2ff;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Расписание техподдержки</h1>
+
+<div class="nav-links">
+    <a th:href="@{/schedule}">Список</a>
+    <a th:href="@{/schedule/calendar/week}">Неделя</a>
+    <a th:href="@{/schedule/calendar/month}" class="active">Месяц</a>
+</div>
+
+<div class="period-nav">
+    <a th:href="@{/schedule/calendar/month(date=${prevDate})}">← Пред. месяц</a>
+    <strong th:text="${monthLabel}"></strong>
+    <a th:href="@{/schedule/calendar/month(date=${nextDate})}">След. месяц →</a>
+</div>
+
+<table>
+    <thead>
+    <tr>
+        <th>Пн</th>
+        <th>Вт</th>
+        <th>Ср</th>
+        <th>Чт</th>
+        <th>Пт</th>
+        <th>Сб</th>
+        <th>Вс</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="week : ${weeks}">
+        <td th:each="day : ${week}"
+            th:classappend="(${day.dayOfWeek.value >= 6} ? ' weekend' : '') + (${day.monthValue != currentMonth} ? ' outside' : '')">
+            <div class="day-number" th:text="${day.dayOfMonth}"></div>
+            <div class="task-chip" th:each="task : ${tasksByDay.get(day)}"
+                 th:classappend="${task.type.name() == 'URGENT'} ? 'urgent' : 'planned'"
+                 th:text="${#temporals.format(task.startTime, 'HH:mm')} + ' ' + ${task.title}"></div>
+        </td>
+    </tr>
+    </tbody>
+</table>
+
+</body>
+</html>
