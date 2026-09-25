@@ -72,11 +72,31 @@
             padding: 7px 15px;
             cursor: pointer;
         }
+
+        .message {
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .message.success {
+            background: #e3ffe8;
+            border: 1px solid #9edcae;
+        }
+
+        .message.error {
+            background: #ffe3e3;
+            border: 1px solid #dc9e9e;
+        }
     </style>
 </head>
 <body>
 
 <h1>Расписание техподдержки</h1>
+
+<div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
+<div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
 <table>
     <thead>
@@ -134,7 +154,40 @@
         <p>Время начала подставится автоматически — сейчас.</p>
         <button type="submit">Добавить срочную</button>
     </form>
+
+    <form th:action="@{/schedule/import}" method="post" enctype="multipart/form-data">
+        <strong>Импорт плановых работ</strong>
+        <label>
+            Файл (.csv или .xlsx)
+            <input type="file" name="file" accept=".csv,.xlsx" required>
+        </label>
+        <p>Колонки: type,title,duration_minutes,date,interval_months</p>
+        <button type="submit">Импортировать</button>
+    </form>
 </div>
+
+<h2>Повторяющиеся работы (ожидают распределения)</h2>
+<table>
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Название</th>
+        <th>Длительность</th>
+        <th>Периодичность</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="def : ${recurringDefinitions}">
+        <td th:text="${def.id}"></td>
+        <td th:text="${def.title}"></td>
+        <td th:text="${def.durationMinutes} + ' мин'"></td>
+        <td th:text="'раз в ' + ${def.intervalMonths} + ' мес.'"></td>
+    </tr>
+    <tr th:if="${#lists.isEmpty(recurringDefinitions)}">
+        <td colspan="4">Пока нет — появятся после импорта файла со строками типа RECURRING</td>
+    </tr>
+    </tbody>
+</table>
 
 </body>
 </html>

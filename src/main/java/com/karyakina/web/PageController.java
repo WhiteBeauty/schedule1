@@ -2,26 +2,39 @@ package com.karyakina.web;
 
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
+import com.karyakina.dto.ImportSummary;
 import com.karyakina.dto.TaskRequest;
+import com.karyakina.repository.RecurringTaskDefinitionRepository;
+import com.karyakina.service.ScheduleImportService;
 import com.karyakina.service.ScheduleService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 public class PageController {
 
     private final ScheduleService scheduleService;
+    private final ScheduleImportService scheduleImportService;
+    private final RecurringTaskDefinitionRepository recurringRepository;
 
-    public PageController(ScheduleService scheduleService) {
+    public PageController(ScheduleService scheduleService,
+                           ScheduleImportService scheduleImportService,
+                           RecurringTaskDefinitionRepository recurringRepository) {
         this.scheduleService = scheduleService;
+        this.scheduleImportService = scheduleImportService;
+        this.recurringRepository = recurringRepository;
     }
 
     @GetMapping({"/", "/schedule"})
     public String schedulePage(Model model) {
         model.addAttribute("tasks", scheduleService.getTasks());
+        model.addAttribute("recurringDefinitions", recurringRepository.findAll());
         model.addAttribute("plannedRequest", new TaskRequest());
         model.addAttribute("urgentRequest", new TaskRequest());
         return "schedule";
@@ -38,6 +51,25 @@ public class PageController {
     public String addUrgent(@ModelAttribute TaskRequest urgentRequest) {
         scheduleService.addUrgentTask(new SupportTask(urgentRequest.getTitle(),
                 TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.getDurationMinutes()));
+        return "redirect:/schedule";
+    }
+
+    @PostMapping("/schedule/import")
+    public String importFile(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttributes) {
+        if (file.isEmpty()) {
+            redirectAttributes.addFlashAttribute("importError", "Файл не выбран");
+            return "redirect:/schedule";
+        }
+
+        try {
+            ImportSummary summary = scheduleImportService.importFile(file);
+            redirectAttributes.addFlashAttribute("importMessage",
+                    "Импортировано: " + summary.fixedCount() + " плановых, "
+                            + summary.recurringCount() + " повторяющихся шаблонов");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+        }
+
         return "redirect:/schedule";
     }
 }
