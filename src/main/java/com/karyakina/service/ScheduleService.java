@@ -37,6 +37,7 @@ public class ScheduleService {
     }
 
     private void addTask(SupportTask task) {
+        task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
         repository.save(task);
         resolveOverlaps();
     }
@@ -55,9 +56,9 @@ public class ScheduleService {
 
                 if (next.getStartTime().isBefore(current.getEndTime())) {
                     if (current.getType() == TaskType.PLANNED && next.getType() == TaskType.URGENT) {
-                        current.setStartTime(next.getEndTime());
+                        current.setStartTime(WorkCalendar.fitIntoWorkingWindow(next.getEndTime(), current.getDurationMinutes()));
                     } else {
-                        next.setStartTime(current.getEndTime());
+                        next.setStartTime(WorkCalendar.fitIntoWorkingWindow(current.getEndTime(), next.getDurationMinutes()));
                     }
                     changed = true;
                 }
