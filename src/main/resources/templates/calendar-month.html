@@ -121,7 +121,7 @@
             <div class="day-number" th:text="${day.dayOfMonth}"></div>
             <div class="task-chip" th:each="task : ${tasksByDay.get(day)}"
                  th:classappend="${task.type.name() == 'URGENT'} ? 'urgent' : 'planned'"
-                 th:text="${#temporals.format(task.startTime, 'HH:mm')} + ' ' + ${task.title}"></div>
+                 th:text="(${task.slaBreached} ? '⚠ ' : '') + ${#temporals.format(task.startTime, 'HH:mm')} + ' ' + ${task.title}"></div>
         </td>
     </tr>
     </tbody>

@@ -8,10 +8,17 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Transient;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 @Entity
 public class SupportTask {
+
+    /** Срочная заявка не может занимать больше — таково правило колл-центра: один человек, максимум 20 минут на обращение. */
+    public static final int URGENT_MAX_DURATION_MINUTES = 20;
+
+    /** Целевое время реакции: заявка должна встать в расписание не позже, чем через столько минут после поступления. */
+    public static final int URGENT_REACTION_TARGET_MINUTES = 15;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,6 +32,9 @@ public class SupportTask {
     private LocalDateTime startTime;
 
     private int durationMinutes;
+
+    /** Момент поступления заявки — только для URGENT, чтобы потом посчитать реальное время реакции. */
+    private LocalDateTime requestedAt;
 
     protected SupportTask() {
     }
@@ -60,9 +70,32 @@ public class SupportTask {
         return durationMinutes;
     }
 
+    public LocalDateTime getRequestedAt() {
+        return requestedAt;
+    }
+
+    public void setRequestedAt(LocalDateTime requestedAt) {
+        this.requestedAt = requestedAt;
+    }
+
     @Transient
     public LocalDateTime getEndTime() {
         return startTime.plusMinutes(durationMinutes);
+    }
+
+    /** Сколько минут реально прошло от заявки до фактического места в расписании. Null, если requestedAt не задан (плановые задачи). */
+    @Transient
+    public Long getReactionMinutes() {
+        if (requestedAt == null) {
+            return null;
+        }
+        return Duration.between(requestedAt, startTime).toMinutes();
+    }
+
+    @Transient
+    public boolean isSlaBreached() {
+        Long reaction = getReactionMinutes();
+        return reaction != null && reaction > URGENT_REACTION_TARGET_MINUTES;
     }
 
     @Override

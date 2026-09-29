@@ -6,6 +6,7 @@ import com.karyakina.repository.SupportTaskRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -14,9 +15,11 @@ import java.util.List;
 public class ScheduleService {
 
     private final SupportTaskRepository repository;
+    private final Clock clock;
 
-    public ScheduleService(SupportTaskRepository repository) {
+    public ScheduleService(SupportTaskRepository repository, Clock clock) {
         this.repository = repository;
+        this.clock = clock;
     }
 
     public List<SupportTask> getTasks() {
@@ -30,9 +33,17 @@ public class ScheduleService {
 
     @Transactional
     public void addUrgentTask(SupportTask task) {
-        if (task.getStartTime() == null) {
-            task.setStartTime(LocalDateTime.now());
+        if (task.getDurationMinutes() > SupportTask.URGENT_MAX_DURATION_MINUTES) {
+            throw new IllegalArgumentException(
+                    "Срочная заявка не может занимать больше " + SupportTask.URGENT_MAX_DURATION_MINUTES + " минут");
         }
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (task.getStartTime() == null) {
+            task.setStartTime(now);
+        }
+        task.setRequestedAt(now);
+
         addTask(task);
     }
 
@@ -48,7 +59,7 @@ public class ScheduleService {
         boolean changed = true;
         while (changed) {
             changed = false;
-            tasks.sort(Comparator.comparing(SupportTask::getStartTime));
+            tasks.sort(Comparator.comparing(SupportTask::getStartTime).thenComparing(SupportTask::getId));
 
             for (int i = 0; i < tasks.size() - 1; i++) {
                 SupportTask current = tasks.get(i);

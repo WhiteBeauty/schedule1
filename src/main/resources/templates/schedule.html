@@ -40,6 +40,15 @@
             background: #e3f2ff;
         }
 
+        .sla-ok {
+            color: #2a7a2a;
+        }
+
+        .sla-breach {
+            color: #c00;
+            font-weight: bold;
+        }
+
         .forms {
             display: flex;
             gap: 30px;
@@ -127,6 +136,7 @@
         <th>Начало</th>
         <th>Конец</th>
         <th>Длительность</th>
+        <th>Реакция</th>
     </tr>
     </thead>
     <tbody>
@@ -138,6 +148,10 @@
         <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
         <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
         <td th:text="${task.durationMinutes} + ' мин'"></td>
+        <td th:if="${task.reactionMinutes != null}"
+            th:class="${task.slaBreached} ? 'sla-breach' : 'sla-ok'"
+            th:text="${task.reactionMinutes} + ' мин' + (${task.slaBreached} ? ' (SLA!)' : '')"></td>
+        <td th:if="${task.reactionMinutes == null}">—</td>
     </tr>
     </tbody>
 </table>
@@ -168,10 +182,10 @@
             <input type="text" th:field="*{title}" required>
         </label>
         <label>
-            Длительность, мин
-            <input type="number" th:field="*{durationMinutes}" min="1" value="30" required>
+            Длительность, мин (не больше 20)
+            <input type="number" th:field="*{durationMinutes}" min="1" max="20" value="15" required>
         </label>
-        <p>Время начала подставится автоматически — сейчас.</p>
+        <p>Время начала подставится автоматически — сейчас. Цель — реакция не дольше 15 минут.</p>
         <button type="submit">Добавить срочную</button>
     </form>
 
