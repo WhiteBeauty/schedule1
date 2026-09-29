@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="sidebar" th:fragment="sidebar(active)">
+    <div class="logo">Техподдержка</div>
+    <nav>
+        <a th:href="@{/schedule}" th:classappend="${active == 'list'} ? ' active'">Список</a>
+        <a th:href="@{/schedule/calendar/week}" th:classappend="${active == 'week'} ? ' active'">Неделя</a>
+        <a th:href="@{/schedule/calendar/month}" th:classappend="${active == 'month'} ? ' active'">Месяц</a>
+    </nav>
+</aside>
+</body>
+</html>

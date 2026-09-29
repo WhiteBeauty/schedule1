@@ -3,230 +3,135 @@
 <head>
     <meta charset="UTF-8">
     <title>Расписание техподдержки</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            max-width: 800px;
-            margin: 30px auto;
-            padding: 0 15px;
-        }
-
-        h1 {
-            font-size: 22px;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 30px;
-        }
-
-        th, td {
-            border: 1px solid #ccc;
-            padding: 8px;
-            text-align: left;
-            font-size: 14px;
-        }
-
-        th {
-            background: #f0f0f0;
-        }
-
-        tr.urgent {
-            background: #ffe3e3;
-        }
-
-        tr.planned {
-            background: #e3f2ff;
-        }
-
-        .sla-ok {
-            color: #2a7a2a;
-        }
-
-        .sla-breach {
-            color: #c00;
-            font-weight: bold;
-        }
-
-        .forms {
-            display: flex;
-            gap: 30px;
-            flex-wrap: wrap;
-        }
-
-        form {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            border: 1px solid #ddd;
-            padding: 15px;
-            border-radius: 6px;
-            flex: 1;
-            min-width: 220px;
-        }
-
-        form label {
-            display: flex;
-            flex-direction: column;
-            font-size: 13px;
-        }
-
-        form input {
-            padding: 5px;
-            font-size: 14px;
-        }
-
-        button {
-            padding: 7px 15px;
-            cursor: pointer;
-        }
-
-        .message {
-            padding: 10px 15px;
-            border-radius: 6px;
-            margin-bottom: 20px;
-            font-size: 14px;
-        }
-
-        .message.success {
-            background: #e3ffe8;
-            border: 1px solid #9edcae;
-        }
-
-        .message.error {
-            background: #ffe3e3;
-            border: 1px solid #dc9e9e;
-        }
-
-        .nav-links {
-            margin-bottom: 15px;
-            font-size: 14px;
-        }
-
-        .nav-links a {
-            margin-right: 12px;
-        }
-
-        .nav-links a.active {
-            font-weight: bold;
-            text-decoration: none;
-        }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body>
 
-<h1>Расписание техподдержки</h1>
+<div th:replace="~{fragments/sidebar :: sidebar('list')}"></div>
 
-<div class="nav-links">
-    <a th:href="@{/schedule}" class="active">Список</a>
-    <a th:href="@{/schedule/calendar/week}">Неделя</a>
-    <a th:href="@{/schedule/calendar/month}">Месяц</a>
-</div>
+<main class="content">
 
-<div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
-<div class="message error" th:if="${importError}" th:text="${importError}"></div>
+    <h1>Расписание техподдержки</h1>
 
-<table>
-    <thead>
-    <tr>
-        <th>ID</th>
-        <th>Тип</th>
-        <th>Задача</th>
-        <th>Начало</th>
-        <th>Конец</th>
-        <th>Длительность</th>
-        <th>Реакция</th>
-    </tr>
-    </thead>
-    <tbody>
-    <tr th:each="task : ${tasks}"
-        th:class="${task.type.name() == 'URGENT'} ? 'urgent' : 'planned'">
-        <td th:text="${task.id}"></td>
-        <td th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></td>
-        <td th:text="${task.title}"></td>
-        <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
-        <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
-        <td th:text="${task.durationMinutes} + ' мин'"></td>
-        <td th:if="${task.reactionMinutes != null}"
-            th:class="${task.slaBreached} ? 'sla-breach' : 'sla-ok'"
-            th:text="${task.reactionMinutes} + ' мин' + (${task.slaBreached} ? ' (SLA!)' : '')"></td>
-        <td th:if="${task.reactionMinutes == null}">—</td>
-    </tr>
-    </tbody>
-</table>
+    <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
+    <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
-<h2>Добавить задачу</h2>
-<div class="forms">
-    <form th:action="@{/schedule/planned}" th:object="${plannedRequest}" method="post">
-        <strong>Плановая работа</strong>
-        <label>
-            Название
-            <input type="text" th:field="*{title}" required>
-        </label>
-        <label>
-            Длительность, мин
-            <input type="number" th:field="*{durationMinutes}" min="1" value="30" required>
-        </label>
-        <label>
-            Начало
-            <input type="datetime-local" th:field="*{startTime}" required>
-        </label>
-        <button type="submit">Добавить плановую</button>
-    </form>
+    <div class="card">
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Тип</th>
+                <th>Задача</th>
+                <th>Начало</th>
+                <th>Конец</th>
+                <th>Длительность</th>
+                <th>Реакция</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="task : ${tasks}">
+                <td th:text="${task.id}"></td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
+                          th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
+                </td>
+                <td th:text="${task.title}"></td>
+                <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${task.durationMinutes} + ' мин'"></td>
+                <td th:if="${task.reactionMinutes != null}">
+                    <span class="badge" th:classappend="${task.slaBreached} ? 'badge-breach' : 'badge-ok'"
+                          th:text="${task.reactionMinutes} + ' мин' + (${task.slaBreached} ? ' SLA!' : '')"></span>
+                </td>
+                <td th:if="${task.reactionMinutes == null}">—</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
 
-    <form th:action="@{/schedule/urgent}" th:object="${urgentRequest}" method="post">
-        <strong>Срочная заявка</strong>
-        <label>
-            Название
-            <input type="text" th:field="*{title}" required>
-        </label>
-        <label>
-            Длительность, мин (не больше 20)
-            <input type="number" th:field="*{durationMinutes}" min="1" max="20" value="15" required>
-        </label>
-        <p>Время начала подставится автоматически — сейчас. Цель — реакция не дольше 15 минут.</p>
-        <button type="submit">Добавить срочную</button>
-    </form>
+    <h2>Добавить задачу</h2>
+    <div class="forms">
+        <div class="card form-card">
+            <form th:action="@{/schedule/planned}" th:object="${plannedRequest}" method="post">
+                <strong>Плановая работа</strong>
+                <label>
+                    Название
+                    <input type="text" th:field="*{title}" required>
+                </label>
+                <label>
+                    Длительность, мин
+                    <input type="number" th:field="*{durationMinutes}" min="1" required>
+                </label>
+                <label>
+                    Начало
+                    <input type="datetime-local" th:field="*{startTime}" required>
+                </label>
+                <button type="submit">Добавить плановую</button>
+            </form>
+        </div>
 
-    <form th:action="@{/schedule/import}" method="post" enctype="multipart/form-data">
-        <strong>Импорт плановых работ</strong>
-        <label>
-            Файл (.csv или .xlsx)
-            <input type="file" name="file" accept=".csv,.xlsx" required>
-        </label>
-        <p>Колонки: type,title,duration_minutes,date,interval_months</p>
-        <button type="submit">Импортировать</button>
-    </form>
-</div>
+        <div class="card form-card">
+            <form th:action="@{/schedule/urgent}" th:object="${urgentRequest}" method="post">
+                <strong>Срочная заявка</strong>
+                <label>
+                    Название
+                    <input type="text" th:field="*{title}" required>
+                </label>
+                <label>
+                    Длительность, мин (не больше 20)
+                    <input type="number" th:field="*{durationMinutes}" min="1" max="20" required>
+                </label>
+                <p>Время начала подставится автоматически — сейчас. Цель — реакция не дольше 15 минут.</p>
+                <button type="submit">Добавить срочную</button>
+            </form>
+        </div>
 
-<h2>Повторяющиеся работы</h2>
-<form th:action="@{/schedule/distribute}" method="post" style="margin-bottom: 12px;">
-    <button type="submit">Распределить по расписанию</button>
-</form>
-<table>
-    <thead>
-    <tr>
-        <th>ID</th>
-        <th>Название</th>
-        <th>Длительность</th>
-        <th>Периодичность</th>
-        <th>Следующее распределение</th>
-    </tr>
-    </thead>
-    <tbody>
-    <tr th:each="def : ${recurringDefinitions}">
-        <td th:text="${def.id}"></td>
-        <td th:text="${def.title}"></td>
-        <td th:text="${def.durationMinutes} + ' мин'"></td>
-        <td th:text="'раз в ' + ${def.intervalMonths} + ' мес.'"></td>
-        <td th:text="${def.nextDueDate} ? ${#temporals.format(def.nextDueDate, 'dd.MM.yyyy')} : 'ещё не распределялась'"></td>
-    </tr>
-    <tr th:if="${#lists.isEmpty(recurringDefinitions)}">
-        <td colspan="5">Пока нет — появятся после импорта файла со строками типа RECURRING</td>
-    </tr>
-    </tbody>
-</table>
+        <div class="card form-card">
+            <form th:action="@{/schedule/import}" method="post" enctype="multipart/form-data">
+                <strong>Импорт плановых работ</strong>
+                <label>
+                    Файл (.csv или .xlsx)
+                    <input type="file" name="file" accept=".csv,.xlsx" required>
+                </label>
+                <p>Колонки: type,title,duration_minutes,date,interval_months</p>
+                <button type="submit">Импортировать</button>
+            </form>
+        </div>
+    </div>
+
+    <h2>Повторяющиеся работы</h2>
+    <div class="card">
+        <form th:action="@{/schedule/distribute}" method="post" style="margin-bottom: 16px;">
+            <button type="submit">Распределить по расписанию</button>
+        </form>
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Название</th>
+                <th>Длительность</th>
+                <th>Периодичность</th>
+                <th>Следующее распределение</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="def : ${recurringDefinitions}">
+                <td th:text="${def.id}"></td>
+                <td th:text="${def.title}"></td>
+                <td th:text="${def.durationMinutes} + ' мин'"></td>
+                <td th:text="'раз в ' + ${def.intervalMonths} + ' мес.'"></td>
+                <td th:text="${def.nextDueDate} ? ${#temporals.format(def.nextDueDate, 'dd.MM.yyyy')} : 'ещё не распределялась'"></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(recurringDefinitions)}">
+                <td colspan="5">Пока нет — появятся после импорта файла со строками типа RECURRING</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+</main>
 
 </body>
 </html>
