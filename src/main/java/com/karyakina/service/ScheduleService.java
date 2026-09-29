@@ -33,11 +33,6 @@ public class ScheduleService {
 
     @Transactional
     public void addUrgentTask(SupportTask task) {
-        if (task.getDurationMinutes() > SupportTask.URGENT_MAX_DURATION_MINUTES) {
-            throw new IllegalArgumentException(
-                    "Срочная заявка не может занимать больше " + SupportTask.URGENT_MAX_DURATION_MINUTES + " минут");
-        }
-
         LocalDateTime now = LocalDateTime.now(clock);
         if (task.getStartTime() == null) {
             task.setStartTime(now);
@@ -48,6 +43,12 @@ public class ScheduleService {
     }
 
     private void addTask(SupportTask task) {
+        if (task.getDurationMinutes() > SupportTask.MAX_TASK_DURATION_MINUTES) {
+            throw new IllegalArgumentException(
+                    "Задача не может занимать больше " + SupportTask.MAX_TASK_DURATION_MINUTES
+                            + " минут — один человек на линии не тратит на одно обращение больше времени");
+        }
+
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
         repository.save(task);
         resolveOverlaps();

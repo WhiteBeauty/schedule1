@@ -37,20 +37,21 @@ public class PageController {
 
     @GetMapping({"/", "/schedule"})
     public String schedulePage(Model model) {
-        TaskRequest urgentRequest = new TaskRequest();
-        urgentRequest.setDurationMinutes(15);
-
         model.addAttribute("tasks", scheduleService.getTasks());
         model.addAttribute("recurringDefinitions", recurringRepository.findAll());
         model.addAttribute("plannedRequest", new TaskRequest());
-        model.addAttribute("urgentRequest", urgentRequest);
+        model.addAttribute("urgentRequest", new TaskRequest());
         return "schedule";
     }
 
     @PostMapping("/schedule/planned")
-    public String addPlanned(@ModelAttribute TaskRequest plannedRequest) {
-        scheduleService.addPlannedTask(new SupportTask(plannedRequest.getTitle(),
-                TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.getDurationMinutes()));
+    public String addPlanned(@ModelAttribute TaskRequest plannedRequest, RedirectAttributes redirectAttributes) {
+        try {
+            scheduleService.addPlannedTask(new SupportTask(plannedRequest.getTitle(),
+                    TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.getDurationMinutes()));
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+        }
         return "redirect:/schedule";
     }
 

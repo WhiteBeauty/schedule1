@@ -59,37 +59,44 @@ class ScheduleServiceTest {
 
     @Test
     void plannedTasksWithoutOverlapKeepTheirTime() {
-        SupportTask taskA = new SupportTask("A", TaskType.PLANNED, nineAm, 60);
-        SupportTask taskB = new SupportTask("B", TaskType.PLANNED, nineAm.plusHours(1), 30);
+        SupportTask taskA = new SupportTask("A", TaskType.PLANNED, nineAm, 20);
+        SupportTask taskB = new SupportTask("B", TaskType.PLANNED, nineAm.plusMinutes(20), 15);
 
         scheduleService.addPlannedTask(taskA);
         scheduleService.addPlannedTask(taskB);
 
         assertEquals(nineAm, taskA.getStartTime());
-        assertEquals(nineAm.plusHours(1), taskB.getStartTime());
+        assertEquals(nineAm.plusMinutes(20), taskB.getStartTime());
     }
 
     @Test
     void overlappingPlannedTaskGetsPushedAfterThePreviousOne() {
-        SupportTask taskA = new SupportTask("A", TaskType.PLANNED, nineAm, 60);
-        SupportTask taskB = new SupportTask("B", TaskType.PLANNED, nineAm.plusMinutes(30), 30);
+        SupportTask taskA = new SupportTask("A", TaskType.PLANNED, nineAm, 20);
+        SupportTask taskB = new SupportTask("B", TaskType.PLANNED, nineAm.plusMinutes(10), 15);
 
         scheduleService.addPlannedTask(taskA);
         scheduleService.addPlannedTask(taskB);
 
-        assertEquals(nineAm.plusHours(1), taskB.getStartTime());
+        assertEquals(nineAm.plusMinutes(20), taskB.getStartTime());
     }
 
     @Test
     void urgentTaskPushesOverlappingPlannedTaskEvenIfPlannedStartedEarlier() {
-        SupportTask planned = new SupportTask("Planned", TaskType.PLANNED, nineAm, 60);
-        SupportTask urgent = new SupportTask("Urgent", TaskType.URGENT, nineAm.plusMinutes(20), 15);
+        SupportTask planned = new SupportTask("Planned", TaskType.PLANNED, nineAm, 20);
+        SupportTask urgent = new SupportTask("Urgent", TaskType.URGENT, nineAm.plusMinutes(10), 15);
 
         scheduleService.addPlannedTask(planned);
         scheduleService.addUrgentTask(urgent);
 
-        assertEquals(nineAm.plusMinutes(20), urgent.getStartTime());
+        assertEquals(nineAm.plusMinutes(10), urgent.getStartTime());
         assertEquals(urgent.getEndTime(), planned.getStartTime());
+    }
+
+    @Test
+    void plannedTaskLongerThanTwentyMinutesIsRejected() {
+        SupportTask tooLong = new SupportTask("Слишком долго", TaskType.PLANNED, nineAm, 25);
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.addPlannedTask(tooLong));
     }
 
     @Test

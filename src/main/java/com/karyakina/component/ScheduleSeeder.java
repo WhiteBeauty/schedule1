@@ -28,8 +28,8 @@ public class ScheduleSeeder implements CommandLineRunner {
 
         LocalDateTime today9am = LocalDateTime.now().withHour(9).withMinute(0).withSecond(0).withNano(0);
 
-        scheduleService.addPlannedTask(new SupportTask("Обновление ПО на серверах", TaskType.PLANNED, today9am, 60));
-        scheduleService.addPlannedTask(new SupportTask("Резервное копирование БД", TaskType.PLANNED, today9am.plusHours(1), 30));
-        scheduleService.addPlannedTask(new SupportTask("Профилактика сети", TaskType.PLANNED, today9am.plusHours(2), 45));
+        scheduleService.addPlannedTask(new SupportTask("Проверка сервера обновлений", TaskType.PLANNED, today9am, 20));
+        scheduleService.addPlannedTask(new SupportTask("Резервное копирование БД", TaskType.PLANNED, today9am.plusMinutes(20), 15));
+        scheduleService.addPlannedTask(new SupportTask("Профилактика сети", TaskType.PLANNED, today9am.plusMinutes(35), 20));
     }
 }

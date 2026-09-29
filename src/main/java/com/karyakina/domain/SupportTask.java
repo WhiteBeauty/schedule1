@@ -14,8 +14,8 @@ import java.time.LocalDateTime;
 @Entity
 public class SupportTask {
 
-    /** Срочная заявка не может занимать больше — таково правило колл-центра: один человек, максимум 20 минут на обращение. */
-    public static final int URGENT_MAX_DURATION_MINUTES = 20;
+    /** Правило колл-центра: один человек на линии тратит максимум 20 минут на любое обращение — и плановое, и срочное. */
+    public static final int MAX_TASK_DURATION_MINUTES = 20;
 
     /** Целевое время реакции: заявка должна встать в расписание не позже, чем через столько минут после поступления. */
     public static final int URGENT_REACTION_TARGET_MINUTES = 15;

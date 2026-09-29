@@ -41,8 +41,8 @@ class RecurringPlacementServiceTest {
 
     @Test
     void distributesTwoDefinitionsOntoDifferentDaysInsteadOfClustering() {
-        definitionRepository.save(new RecurringTaskDefinition("Проверка A", 30, 1));
-        definitionRepository.save(new RecurringTaskDefinition("Проверка B", 30, 1));
+        definitionRepository.save(new RecurringTaskDefinition("Проверка A", 15, 1));
+        definitionRepository.save(new RecurringTaskDefinition("Проверка B", 15, 1));
 
         int placed = recurringPlacementService.placeDueRecurringTasks(referenceMonday);
         assertEquals(2, placed);
@@ -57,7 +57,7 @@ class RecurringPlacementServiceTest {
     @Test
     void setsNextDueDateAfterPlacement() {
         RecurringTaskDefinition definition = definitionRepository.save(
-                new RecurringTaskDefinition("Аудит", 60, 2));
+                new RecurringTaskDefinition("Аудит", 20, 2));
 
         recurringPlacementService.placeDueRecurringTasks(referenceMonday);
 
@@ -68,7 +68,7 @@ class RecurringPlacementServiceTest {
 
     @Test
     void definitionNotYetDueIsSkipped() {
-        RecurringTaskDefinition definition = new RecurringTaskDefinition("Позже", 30, 1);
+        RecurringTaskDefinition definition = new RecurringTaskDefinition("Позже", 15, 1);
         definition.setNextDueDate(referenceMonday.plusYears(1));
         definitionRepository.save(definition);
 

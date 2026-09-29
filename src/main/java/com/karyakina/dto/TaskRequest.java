@@ -11,7 +11,7 @@ public class TaskRequest {
     @DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm")
     private LocalDateTime startTime;
 
-    private int durationMinutes = 30;
+    private int durationMinutes = 15;
 
     public String getTitle() {
         return title;
