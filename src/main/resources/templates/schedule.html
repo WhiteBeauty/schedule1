@@ -55,6 +55,7 @@
     <div class="forms">
         <div class="card form-card">
             <form th:action="@{/schedule/planned}" th:object="${plannedRequest}" method="post">
+                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                 <strong>Плановая работа</strong>
                 <label>
                     Название
@@ -74,6 +75,7 @@
 
         <div class="card form-card">
             <form th:action="@{/schedule/urgent}" th:object="${urgentRequest}" method="post">
+                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                 <strong>Срочная заявка</strong>
                 <label>
                     Название
@@ -90,6 +92,7 @@
 
         <div class="card form-card">
             <form th:action="@{/schedule/import}" method="post" enctype="multipart/form-data">
+                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                 <strong>Импорт плановых работ</strong>
                 <label>
                     Файл (.csv или .xlsx)
@@ -104,6 +107,7 @@
     <h2>Повторяющиеся работы</h2>
     <div class="card">
         <form th:action="@{/schedule/distribute}" method="post" style="margin-bottom: 16px;">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
             <button type="submit">Распределить по расписанию</button>
         </form>
         <table>

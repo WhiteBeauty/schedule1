@@ -7,6 +7,13 @@
         <a th:href="@{/schedule}" th:classappend="${active == 'list'} ? ' active'">Список</a>
         <a th:href="@{/schedule/calendar/week}" th:classappend="${active == 'week'} ? ' active'">Неделя</a>
         <a th:href="@{/schedule/calendar/month}" th:classappend="${active == 'month'} ? ' active'">Месяц</a>
+        <form th:action="@{/logout}" method="post">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <button type="submit"
+                    style="background:none;border:none;color:var(--danger);cursor:pointer;padding:10px 20px;font-size:14px;width:100%;text-align:left;">
+                Выйти
+            </button>
+        </form>
     </nav>
 </aside>
 </body>

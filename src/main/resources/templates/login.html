@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Вход — Техподдержка</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <style>
+        body {
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-card {
+            width: 320px;
+        }
+
+        .login-card h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card login-card form-card">
+    <h1>Техподдержка</h1>
+
+    <div class="message error" th:if="${param.error}">Неверный логин или пароль</div>
+    <div class="message success" th:if="${param.logout}">Вы вышли из системы</div>
+
+    <form th:action="@{/login}" method="post">
+        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+        <label>
+            Логин
+            <input type="text" name="username" required autofocus>
+        </label>
+        <label>
+            Пароль
+            <input type="password" name="password" required>
+        </label>
+        <button type="submit">Войти</button>
+    </form>
+</div>
+
+</body>
+</html>
