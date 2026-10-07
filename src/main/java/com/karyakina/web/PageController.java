@@ -12,6 +12,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
@@ -89,6 +90,49 @@ public class PageController {
     public String distributeRecurringTasks(RedirectAttributes redirectAttributes) {
         int placed = recurringPlacementService.placeDueRecurringTasks();
         redirectAttributes.addFlashAttribute("importMessage", "Распределено задач: " + placed);
+        return "redirect:/schedule";
+    }
+
+    @GetMapping("/schedule/{id}/edit")
+    public String editTaskForm(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
+        try {
+            SupportTask task = scheduleService.getTask(id);
+
+            TaskRequest editRequest = new TaskRequest();
+            editRequest.setTitle(task.getTitle());
+            editRequest.setDurationMinutes(task.getDurationMinutes());
+            editRequest.setStartTime(task.getStartTime());
+
+            model.addAttribute("task", task);
+            model.addAttribute("editRequest", editRequest);
+            return "edit-task";
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+            return "redirect:/schedule";
+        }
+    }
+
+    @PostMapping("/schedule/{id}/edit")
+    public String editTask(@PathVariable Long id, @ModelAttribute TaskRequest editRequest,
+                            RedirectAttributes redirectAttributes) {
+        try {
+            scheduleService.updateTask(id, editRequest.getTitle(), editRequest.getDurationMinutes(),
+                    editRequest.getStartTime());
+            redirectAttributes.addFlashAttribute("importMessage", "Задача обновлена");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+        }
+        return "redirect:/schedule";
+    }
+
+    @PostMapping("/schedule/{id}/delete")
+    public String deleteTask(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            scheduleService.deleteTask(id);
+            redirectAttributes.addFlashAttribute("importMessage", "Задача удалена");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+        }
         return "redirect:/schedule";
     }
 }

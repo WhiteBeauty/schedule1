@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Статистика SLA</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <style>
+        .summary-cards {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .summary-card {
+            flex: 1;
+            text-align: center;
+        }
+
+        .summary-card .value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .summary-card .value.danger {
+            color: var(--danger);
+        }
+
+        .summary-card .label {
+            font-size: 13px;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 14px;
+            height: 160px;
+            padding: 0 10px;
+        }
+
+        .chart-column {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+        }
+
+        .chart-bar-wrap {
+            flex: 1;
+            display: flex;
+            align-items: flex-end;
+            width: 100%;
+        }
+
+        .chart-bar {
+            width: 100%;
+            min-height: 2px;
+            border-radius: 4px 4px 0 0;
+            background: var(--primary);
+        }
+
+        .chart-bar.has-breach {
+            background: var(--danger);
+        }
+
+        .chart-value {
+            font-size: 11px;
+            color: var(--muted);
+            margin-top: 6px;
+        }
+
+        .chart-day {
+            font-size: 12px;
+            margin-top: 4px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<div th:replace="~{fragments/sidebar :: sidebar('stats')}"></div>
+
+<main class="content">
+
+    <h1>Статистика по SLA срочных заявок</h1>
+
+    <div class="period-nav">
+        <a th:href="@{/schedule/stats(date=${prevDate})}">← Пред. неделя</a>
+        <strong th:text="${weekLabel}"></strong>
+        <a th:href="@{/schedule/stats(date=${nextDate})}">След. неделя →</a>
+    </div>
+
+    <div class="card summary-cards">
+        <div class="summary-card">
+            <div class="value" th:text="${stats.totalUrgent}"></div>
+            <div class="label">Всего срочных заявок</div>
+        </div>
+        <div class="summary-card">
+            <div class="value" th:classappend="${stats.breachedCount > 0} ? 'danger'" th:text="${stats.breachedCount}"></div>
+            <div class="label">Нарушений SLA (&gt;15 мин)</div>
+        </div>
+        <div class="summary-card">
+            <div class="value" th:classappend="${stats.breachPercentage > 0} ? 'danger'"
+                 th:text="${#numbers.formatDecimal(stats.breachPercentage, 1, 1)} + '%'"></div>
+            <div class="label">Доля нарушений</div>
+        </div>
+        <div class="summary-card">
+            <div class="value"
+                 th:text="${stats.averageReactionMinutes != null} ? ${#numbers.formatDecimal(stats.averageReactionMinutes, 1, 1)} + ' мин' : '—'"></div>
+            <div class="label">Средняя реакция</div>
+        </div>
+    </div>
+
+    <h2>Средняя реакция по дням</h2>
+    <div class="card">
+        <div class="chart">
+            <div class="chart-column" th:each="day : ${stats.days}">
+                <div class="chart-value" th:if="${day.total > 0}" th:text="${#numbers.formatDecimal(day.averageReactionMinutes, 1, 0)} + ' мин'"></div>
+                <div class="chart-value" th:if="${day.total == 0}">—</div>
+                <div class="chart-bar-wrap">
+                    <div class="chart-bar" th:if="${day.total > 0}"
+                         th:classappend="${day.breached > 0} ? 'has-breach'"
+                         th:style="'height:' + ${T(java.lang.Math).min(day.averageReactionMinutes * 100.0 / 30, 100.0)} + '%;'"></div>
+                </div>
+                <div class="chart-day" th:text="${#temporals.format(day.day, 'dd.MM')}"></div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+</body>
+</html>

@@ -26,6 +26,11 @@ public class ScheduleService {
         return repository.findAllByOrderByStartTimeAsc();
     }
 
+    public SupportTask getTask(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Задача не найдена"));
+    }
+
     @Transactional
     public void addPlannedTask(SupportTask task) {
         addTask(task);
@@ -42,16 +47,56 @@ public class ScheduleService {
         addTask(task);
     }
 
-    private void addTask(SupportTask task) {
-        if (task.getDurationMinutes() > SupportTask.MAX_TASK_DURATION_MINUTES) {
-            throw new IllegalArgumentException(
-                    "Задача не может занимать больше " + SupportTask.MAX_TASK_DURATION_MINUTES
-                            + " минут — один человек на линии не тратит на одно обращение больше времени");
+    @Transactional
+    public void updateTask(Long id, String title, int durationMinutes, LocalDateTime newStartTime) {
+        SupportTask task = getTask(id);
+
+        validateTitle(title);
+        validateDuration(durationMinutes);
+
+        task.setTitle(title);
+        task.setDurationMinutes(durationMinutes);
+
+        LocalDateTime targetStart = (task.getType() == TaskType.PLANNED && newStartTime != null)
+                ? newStartTime
+                : task.getStartTime();
+        task.setStartTime(WorkCalendar.fitIntoWorkingWindow(targetStart, durationMinutes));
+
+        resolveOverlaps();
+    }
+
+    @Transactional
+    public void deleteTask(Long id) {
+        if (!repository.existsById(id)) {
+            throw new IllegalArgumentException("Задача не найдена");
         }
+        repository.deleteById(id);
+    }
+
+    private void addTask(SupportTask task) {
+        validateTitle(task.getTitle());
+        validateDuration(task.getDurationMinutes());
 
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
         repository.save(task);
         resolveOverlaps();
+    }
+
+    private void validateTitle(String title) {
+        if (title == null || title.isBlank()) {
+            throw new IllegalArgumentException("Название задачи не может быть пустым");
+        }
+    }
+
+    private void validateDuration(int durationMinutes) {
+        if (durationMinutes <= 0) {
+            throw new IllegalArgumentException("Длительность должна быть больше нуля");
+        }
+        if (durationMinutes > SupportTask.MAX_TASK_DURATION_MINUTES) {
+            throw new IllegalArgumentException(
+                    "Задача не может занимать больше " + SupportTask.MAX_TASK_DURATION_MINUTES
+                            + " минут — один человек на линии не тратит на одно обращение больше времени");
+        }
     }
 
     private void resolveOverlaps() {

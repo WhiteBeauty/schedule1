@@ -140,4 +140,53 @@ class ScheduleServiceTest {
         assertEquals(20L, second.getReactionMinutes());
         assertTrue(second.isSlaBreached());
     }
+
+    @Test
+    void blankTitleIsRejected() {
+        SupportTask blank = new SupportTask("   ", TaskType.PLANNED, nineAm, 15);
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.addPlannedTask(blank));
+    }
+
+    @Test
+    void updateTaskChangesFieldsAndResolvesNewOverlaps() {
+        SupportTask taskA = new SupportTask("A", TaskType.PLANNED, nineAm, 15);
+        SupportTask taskB = new SupportTask("B", TaskType.PLANNED, nineAm.plusMinutes(15), 15);
+        scheduleService.addPlannedTask(taskA);
+        scheduleService.addPlannedTask(taskB);
+
+        scheduleService.updateTask(taskA.getId(), "A (испр.)", 20, null);
+
+        SupportTask reloadedA = scheduleService.getTask(taskA.getId());
+        SupportTask reloadedB = scheduleService.getTask(taskB.getId());
+
+        assertEquals("A (испр.)", reloadedA.getTitle());
+        assertEquals(20, reloadedA.getDurationMinutes());
+        // A теперь занимает 15 мин дольше — B должна была уступить место
+        assertEquals(reloadedA.getEndTime(), reloadedB.getStartTime());
+    }
+
+    @Test
+    void updateTaskRejectsTooLongDuration() {
+        SupportTask task = new SupportTask("A", TaskType.PLANNED, nineAm, 15);
+        scheduleService.addPlannedTask(task);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> scheduleService.updateTask(task.getId(), "A", 25, null));
+    }
+
+    @Test
+    void deleteTaskRemovesIt() {
+        SupportTask task = new SupportTask("Удалить меня", TaskType.PLANNED, nineAm, 15);
+        scheduleService.addPlannedTask(task);
+
+        scheduleService.deleteTask(task.getId());
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.getTask(task.getId()));
+    }
+
+    @Test
+    void deletingMissingTaskThrows() {
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.deleteTask(999_999L));
+    }
 }

@@ -54,6 +54,10 @@ public class SupportTask {
         return title;
     }
 
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
     public TaskType getType() {
         return type;
     }
@@ -68,6 +72,10 @@ public class SupportTask {
 
     public int getDurationMinutes() {
         return durationMinutes;
+    }
+
+    public void setDurationMinutes(int durationMinutes) {
+        this.durationMinutes = durationMinutes;
     }
 
     public LocalDateTime getRequestedAt() {

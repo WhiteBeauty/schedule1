@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Редактирование задачи</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+
+<div th:replace="~{fragments/sidebar :: sidebar('list')}"></div>
+
+<main class="content">
+
+    <h1>Редактирование задачи</h1>
+
+    <div class="card form-card" style="max-width: 360px;">
+        <span class="badge" th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
+              th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"
+              style="margin-bottom: 16px;"></span>
+
+        <form th:action="@{/schedule/{id}/edit(id=${task.id})}" th:object="${editRequest}" method="post">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+            <label>
+                Название
+                <input type="text" th:field="*{title}" required>
+            </label>
+            <label>
+                Длительность, мин (не больше 20)
+                <input type="number" th:field="*{durationMinutes}" min="1" max="20" required>
+            </label>
+            <label th:if="${task.type.name() == 'PLANNED'}">
+                Начало
+                <input type="datetime-local" th:field="*{startTime}" required>
+            </label>
+            <p th:if="${task.type.name() == 'URGENT'}">
+                Время начала у срочных задач не редактируется — оно отражает момент фактической обработки.
+            </p>
+
+            <button type="submit">Сохранить</button>
+            <a th:href="@{/schedule}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; margin-top:10px; text-align:center;">Отмена</a>
+        </form>
+    </div>
+
+</main>
+
+</body>
+</html>
