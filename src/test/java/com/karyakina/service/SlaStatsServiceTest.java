@@ -2,8 +2,10 @@ package com.karyakina.service;
 
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
+import com.karyakina.domain.User;
 import com.karyakina.dto.WeekSlaStats;
 import com.karyakina.repository.SupportTaskRepository;
+import com.karyakina.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +29,9 @@ class SlaStatsServiceTest {
 
     @Autowired
     private SupportTaskRepository repository;
+
+    @Autowired
+    private UserRepository userRepository;
 
     private LocalDate referenceMonday;
 
@@ -71,8 +76,12 @@ class SlaStatsServiceTest {
     }
 
     private void saveUrgent(String title, LocalDateTime startTime, int reactionMinutes) {
+        User operator = userRepository.findAll().stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException("В тестовой БД нет ни одного пользователя"));
+
         SupportTask task = new SupportTask(title, TaskType.URGENT, startTime, 10);
         task.setRequestedAt(startTime.minusMinutes(reactionMinutes));
+        task.setOperator(operator);
         repository.save(task);
     }
 }

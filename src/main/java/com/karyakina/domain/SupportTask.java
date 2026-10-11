@@ -1,11 +1,15 @@
 package com.karyakina.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Transient;
 
 import java.time.Duration;
@@ -35,6 +39,16 @@ public class SupportTask {
 
     /** Момент поступления заявки — только для URGENT, чтобы потом посчитать реальное время реакции. */
     private LocalDateTime requestedAt;
+
+    /**
+     * Кто из операторов ведёт эту задачу — назначается автоматически при создании
+     * (см. ScheduleService). @JsonIgnore — иначе в REST API утёк бы весь User
+     * целиком, включая хеш пароля; наружу отдаём только имя через getOperatorUsername().
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "operator_id", nullable = false)
+    @JsonIgnore
+    private User operator;
 
     protected SupportTask() {
     }
@@ -84,6 +98,19 @@ public class SupportTask {
 
     public void setRequestedAt(LocalDateTime requestedAt) {
         this.requestedAt = requestedAt;
+    }
+
+    public User getOperator() {
+        return operator;
+    }
+
+    public void setOperator(User operator) {
+        this.operator = operator;
+    }
+
+    @Transient
+    public String getOperatorUsername() {
+        return operator != null ? operator.getUsername() : null;
     }
 
     @Transient

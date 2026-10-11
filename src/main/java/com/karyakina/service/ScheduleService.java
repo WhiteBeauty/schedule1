@@ -2,7 +2,9 @@ package com.karyakina.service;
 
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
+import com.karyakina.domain.User;
 import com.karyakina.repository.SupportTaskRepository;
+import com.karyakina.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,15 +12,19 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class ScheduleService {
 
     private final SupportTaskRepository repository;
+    private final UserRepository userRepository;
     private final Clock clock;
 
-    public ScheduleService(SupportTaskRepository repository, Clock clock) {
+    public ScheduleService(SupportTaskRepository repository, UserRepository userRepository, Clock clock) {
         this.repository = repository;
+        this.userRepository = userRepository;
         this.clock = clock;
     }
 
@@ -77,9 +83,31 @@ public class ScheduleService {
         validateTitle(task.getTitle());
         validateDuration(task.getDurationMinutes());
 
+        task.setOperator(pickLeastLoadedOperator());
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
         repository.save(task);
         resolveOverlaps();
+    }
+
+    /**
+     * Пока нет смен и ролей — оператор это любой зарегистрированный пользователь,
+     * все считаются одинаково доступными. Новая заявка уходит тому, у кого сейчас
+     * меньше всего задач в расписании.
+     */
+    private User pickLeastLoadedOperator() {
+        List<User> operators = userRepository.findAll();
+        if (operators.isEmpty()) {
+            throw new IllegalStateException("Нет зарегистрированных операторов — некому назначить задачу");
+        }
+
+        Map<Long, Long> loadByOperatorId = repository.findAllByOrderByStartTimeAsc().stream()
+                .filter(task -> task.getOperator() != null)
+                .collect(Collectors.groupingBy(task -> task.getOperator().getId(), Collectors.counting()));
+
+        return operators.stream()
+                .min(Comparator.comparingLong((User user) -> loadByOperatorId.getOrDefault(user.getId(), 0L))
+                        .thenComparing(User::getId))
+                .orElseThrow();
     }
 
     private void validateTitle(String title) {
@@ -99,9 +127,21 @@ public class ScheduleService {
         }
     }
 
+    /**
+     * Конфликты разрешаются отдельно для каждого оператора — у каждого своя
+     * независимая шкала времени. Задачи разных операторов друг другу не мешают,
+     * даже если по времени пересекаются: их обрабатывают разные люди параллельно.
+     */
     private void resolveOverlaps() {
-        List<SupportTask> tasks = repository.findAllByOrderByStartTimeAsc();
+        Map<Long, List<SupportTask>> byOperator = repository.findAllByOrderByStartTimeAsc().stream()
+                .collect(Collectors.groupingBy(task -> task.getOperator().getId()));
 
+        for (List<SupportTask> operatorTasks : byOperator.values()) {
+            resolveOverlapsForOneOperator(operatorTasks);
+        }
+    }
+
+    private void resolveOverlapsForOneOperator(List<SupportTask> tasks) {
         boolean changed = true;
         while (changed) {
             changed = false;

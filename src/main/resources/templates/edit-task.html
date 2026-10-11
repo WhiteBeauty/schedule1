@@ -18,6 +18,10 @@
               th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"
               style="margin-bottom: 16px;"></span>
 
+        <p style="font-size:13px; color:var(--muted); margin-top:0;">
+            Оператор: <strong th:text="${task.operatorUsername}"></strong>
+        </p>
+
         <form th:action="@{/schedule/{id}/edit(id=${task.id})}" th:object="${editRequest}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 

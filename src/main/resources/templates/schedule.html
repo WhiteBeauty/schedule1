@@ -50,6 +50,7 @@
                 <th>ID</th>
                 <th>Тип</th>
                 <th>Задача</th>
+                <th>Оператор</th>
                 <th>Начало</th>
                 <th>Конец</th>
                 <th>Длительность</th>
@@ -66,6 +67,7 @@
                           th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                 </td>
                 <td th:text="${task.title}"></td>
+                <td th:text="${task.operatorUsername}"></td>
                 <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                 <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
                 <td th:text="${task.durationMinutes} + ' мин'"></td>
