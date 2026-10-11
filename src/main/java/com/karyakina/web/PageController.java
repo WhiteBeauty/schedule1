@@ -8,6 +8,7 @@ import com.karyakina.repository.RecurringTaskDefinitionRepository;
 import com.karyakina.service.RecurringPlacementService;
 import com.karyakina.service.ScheduleImportService;
 import com.karyakina.service.ScheduleService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.time.LocalDate;
+import java.util.List;
 
 @Controller
 public class PageController {
@@ -37,8 +41,25 @@ public class PageController {
     }
 
     @GetMapping({"/", "/schedule"})
-    public String schedulePage(Model model) {
-        model.addAttribute("tasks", scheduleService.getTasks());
+    public String schedulePage(@RequestParam(required = false) String type,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                @RequestParam(required = false, defaultValue = "false") boolean onlyBreached,
+                                Model model) {
+        TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
+
+        List<SupportTask> tasks = scheduleService.getTasks().stream()
+                .filter(task -> filterType == null || task.getType() == filterType)
+                .filter(task -> from == null || !task.getStartTime().toLocalDate().isBefore(from))
+                .filter(task -> to == null || !task.getStartTime().toLocalDate().isAfter(to))
+                .filter(task -> !onlyBreached || task.isSlaBreached())
+                .toList();
+
+        model.addAttribute("tasks", tasks);
+        model.addAttribute("filterType", filterType);
+        model.addAttribute("filterFrom", from);
+        model.addAttribute("filterTo", to);
+        model.addAttribute("filterOnlyBreached", onlyBreached);
         model.addAttribute("recurringDefinitions", recurringRepository.findAll());
         model.addAttribute("plannedRequest", new TaskRequest());
         model.addAttribute("urgentRequest", new TaskRequest());

@@ -17,6 +17,33 @@
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
     <div class="card">
+        <form method="get" th:action="@{/schedule}" class="filter-form">
+            <label class="field">
+                Тип
+                <select name="type">
+                    <option value="" th:selected="${filterType == null}">Все</option>
+                    <option value="PLANNED" th:selected="${filterType != null and filterType.name() == 'PLANNED'}">Плановая</option>
+                    <option value="URGENT" th:selected="${filterType != null and filterType.name() == 'URGENT'}">Срочная</option>
+                </select>
+            </label>
+            <label class="field">
+                С
+                <input type="date" name="from" th:value="${filterFrom}">
+            </label>
+            <label class="field">
+                По
+                <input type="date" name="to" th:value="${filterTo}">
+            </label>
+            <label class="field checkbox-field">
+                <input type="checkbox" name="onlyBreached" value="true" th:checked="${filterOnlyBreached}">
+                Только нарушения SLA
+            </label>
+            <button type="submit">Применить</button>
+            <a th:href="@{/schedule}" class="btn-muted">Сбросить</a>
+        </form>
+    </div>
+
+    <div class="card">
         <table>
             <thead>
             <tr>
