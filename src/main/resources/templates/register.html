@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация — Техподдержка</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <style>
+        body {
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-card {
+            flex: none;
+            width: 320px;
+        }
+
+        .login-card h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card login-card form-card">
+    <h1>Регистрация</h1>
+
+    <div class="message error" th:if="${registerError}" th:text="${registerError}"></div>
+
+    <form th:action="@{/register}" th:object="${registerRequest}" method="post">
+        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+        <label>
+            Логин
+            <input type="text" th:field="*{username}" required autofocus>
+        </label>
+        <label>
+            Пароль (минимум 6 символов)
+            <input type="password" th:field="*{password}" required>
+        </label>
+        <label>
+            Повторите пароль
+            <input type="password" th:field="*{confirmPassword}" required>
+        </label>
+        <button type="submit">Зарегистрироваться</button>
+    </form>
+
+    <p style="text-align:center; font-size:13px; margin-top:16px; margin-bottom:0;">
+        Уже есть аккаунт? <a th:href="@{/login}" style="color:var(--primary);">Войти</a>
+    </p>
+</div>
+
+</body>
+</html>
