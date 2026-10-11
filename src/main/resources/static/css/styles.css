@@ -266,6 +266,11 @@ button:hover, .btn:hover {
     padding: 6px 8px;
     margin-bottom: 6px;
     font-size: 12px;
+    transition: filter .1s;
+}
+
+.task-card:hover {
+    filter: brightness(0.93);
 }
 
 .task-card.urgent {
@@ -309,6 +314,11 @@ button:hover, .btn:hover {
     padding: 2px 6px;
     margin-bottom: 3px;
     font-size: 11px;
+    transition: filter .1s;
+}
+
+.task-chip:hover {
+    filter: brightness(0.93);
 }
 
 .task-chip.urgent {
