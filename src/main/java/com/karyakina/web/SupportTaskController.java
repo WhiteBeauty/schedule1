@@ -35,6 +35,11 @@ public class SupportTaskController {
                 TaskType.URGENT, request.getStartTime(), request.getDurationMinutes()));
         return scheduleService.getTasks();
     }
+    @DeleteMapping("/{id}")
+    public List<SupportTask> delete(@PathVariable Long id) {
+        scheduleService.deleteTask(id);
+        return scheduleService.getTasks();
+    }
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleValidationError(IllegalArgumentException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
