@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('admin-users', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
+<body>
+
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Пользователи</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
+
+<div th:fragment="pageContent" class="app-content">
+
+    <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
+    <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
+
+    <div class="card">
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Логин</th>
+                <th>Роль</th>
+                <th>Изменить роль</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="u : ${users}">
+                <td th:text="${u.id}"></td>
+                <td th:text="${u.username}"></td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${u.role.name() == 'ADMIN'} ? 'badge-breach' : (${u.role.name() == 'OPERATOR'} ? 'badge-planned' : 'badge-ok')"
+                          th:text="${u.role.name() == 'ADMIN'} ? 'Администратор' : (${u.role.name() == 'OPERATOR'} ? 'Оператор' : 'Пользователь')"></span>
+                </td>
+                <td>
+                    <form th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post" style="display:flex; gap:8px; align-items:center;">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <select name="role" style="width:auto;">
+                            <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == u.role}"></option>
+                        </select>
+                        <button type="submit">Сохранить</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+</body>
+</html>

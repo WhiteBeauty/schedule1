@@ -27,6 +27,14 @@
                 <span th:replace="~{fragments/icons :: grid}"></span>Месяц</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'stats'} ? ' active' : ''" th:href="@{/schedule/stats}">
                 <span th:replace="~{fragments/icons :: bar-chart}"></span>Статистика</a></li>
+
+            <li class="sidebar-divider" sec:authorize="hasRole('ADMIN')"></li>
+            <li sec:authorize="hasRole('ADMIN')">
+                <a class="sidebar-link" th:classappend="${activeNav == 'admin-users'} ? ' active' : ''" th:href="@{/admin/users}">
+                    <span th:replace="~{fragments/icons :: users}"></span>Пользователи</a></li>
+            <li sec:authorize="hasRole('ADMIN')">
+                <a class="sidebar-link" th:classappend="${activeNav == 'admin-settings'} ? ' active' : ''" th:href="@{/admin/settings}">
+                    <span th:replace="~{fragments/icons :: settings}"></span>Настройки</a></li>
         </ul>
 
         <div class="sidebar-user" sec:authorize="isAuthenticated()">

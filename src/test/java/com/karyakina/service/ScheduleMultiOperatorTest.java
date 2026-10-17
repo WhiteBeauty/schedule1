@@ -47,10 +47,14 @@ class ScheduleMultiOperatorTest {
                 .with(TemporalAdjusters.next(DayOfWeek.MONDAY))
                 .withHour(9).withMinute(0).withSecond(0).withNano(0);
 
-        // Очищаем в рамках транзакции теста (откатится после) — иначе задачи,
-        // которые сидер заново подсаживает первому оператору при пустой таблице,
-        // искажают расчёт "наименее загруженного" для этого теста.
+        // Очищаем в рамках транзакции теста (откатится после) — иначе задачи
+        // и операторы, реально существующие в БД (сидер, чужие живые аккаунты
+        // из ручного тестирования), искажают расчёт "наименее загруженного"
+        // для этого теста: он должен видеть ровно двух операторов, которых
+        // сам же завёл.
         taskRepository.deleteAll();
+        userRepository.deleteAll();
+        userRepository.save(new User("operator_" + UUID.randomUUID(), "irrelevant-hash"));
         userRepository.save(new User("operator_" + UUID.randomUUID(), "irrelevant-hash"));
     }
 

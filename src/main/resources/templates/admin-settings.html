@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('admin-settings', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
+<body>
+
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Настройки</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
+
+<div th:fragment="pageContent" class="app-content">
+
+    <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
+    <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
+
+    <div class="card form-card" style="max-width: 420px;">
+        <strong>Дневной лимит заявок на оператора</strong>
+        <p>
+            Как только оператор наберёт столько задач на сегодняшний день, кнопка
+            «Взять» в общем списке становится ему недоступна (см. день 25).
+        </p>
+        <form th:action="@{/admin/settings}" method="post">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <label>
+                Заявок в день
+                <input type="number" name="operatorDailyTaskLimit" th:value="${operatorDailyTaskLimit}" min="1" required>
+            </label>
+            <button type="submit">Сохранить</button>
+        </form>
+    </div>
+
+</div>
+
+</body>
+</html>
