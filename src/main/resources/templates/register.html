@@ -1,54 +1,63 @@
 <!DOCTYPE html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Регистрация — Техподдержка</title>
     <link rel="stylesheet" th:href="@{/css/styles.css}">
-    <style>
-        body {
-            align-items: center;
-            justify-content: center;
-        }
-
-        .login-card {
-            flex: none;
-            width: 320px;
-        }
-
-        .login-card h1 {
-            text-align: center;
-            margin-bottom: 20px;
-        }
-    </style>
 </head>
 <body>
+<div class="auth-shell">
+    <div class="auth-hero">
+        <div class="auth-hero-grid">
+            <span th:each="i : ${#numbers.sequence(1, 48)}"></span>
+        </div>
+        <div class="auth-hero-content">
+            <div class="sidebar-brand">
+                <div class="sidebar-brand-mark">Т</div>
+                <div>
+                    <div class="sidebar-brand-name">Техподдержка</div>
+                    <div class="sidebar-brand-sub">Центр заявок</div>
+                </div>
+            </div>
+            <h1 class="auth-hero-title">Расписание техподдержки без путаницы, кто что взял</h1>
+            <p class="auth-hero-text">
+                Срочные и плановые заявки, общий список с кнопкой «Взять», личное расписание
+                оператора и статистика по SLA — в одном месте.
+            </p>
+        </div>
+        <div class="auth-hero-footer">© Техподдержка, 2026</div>
+    </div>
 
-<div class="card login-card form-card">
-    <h1>Регистрация</h1>
+    <div class="auth-form-side">
+        <div class="auth-form">
+            <h1>Регистрация</h1>
+            <p class="auth-form-sub">Создайте учётную запись, чтобы работать с расписанием.</p>
 
-    <div class="message error" th:if="${registerError}" th:text="${registerError}"></div>
+            <div th:if="${registerError}" class="auth-notice error" th:text="${registerError}"></div>
 
-    <form th:action="@{/register}" th:object="${registerRequest}" method="post">
-        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-        <label>
-            Логин
-            <input type="text" th:field="*{username}" required autofocus>
-        </label>
-        <label>
-            Пароль (минимум 6 символов)
-            <input type="password" th:field="*{password}" required>
-        </label>
-        <label>
-            Повторите пароль
-            <input type="password" th:field="*{confirmPassword}" required>
-        </label>
-        <button type="submit">Зарегистрироваться</button>
-    </form>
+            <form th:action="@{/register}" th:object="${registerRequest}" method="post">
+                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <label>
+                    Логин
+                    <input type="text" th:field="*{username}" required autofocus>
+                </label>
+                <label>
+                    Пароль (минимум 6 символов)
+                    <input type="password" th:field="*{password}" required>
+                </label>
+                <label>
+                    Повторите пароль
+                    <input type="password" th:field="*{confirmPassword}" required>
+                </label>
+                <button type="submit">Зарегистрироваться</button>
+            </form>
 
-    <p style="text-align:center; font-size:13px; margin-top:16px; margin-bottom:0;">
-        Уже есть аккаунт? <a th:href="@{/login}" style="color:var(--primary);">Войти</a>
-    </p>
+            <p class="auth-footnote">
+                Уже есть аккаунт? <a class="auth-link" th:href="@{/login}">Войти</a>
+            </p>
+        </div>
+    </div>
 </div>
-
 </body>
 </html>

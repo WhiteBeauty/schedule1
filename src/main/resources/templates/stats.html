@@ -1,91 +1,15 @@
 <!DOCTYPE html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Статистика SLA</title>
-    <link rel="stylesheet" th:href="@{/css/styles.css}">
-    <style>
-        .summary-cards {
-            display: flex;
-            gap: 16px;
-            margin-bottom: 24px;
-        }
-
-        .summary-card {
-            flex: 1;
-            text-align: center;
-        }
-
-        .summary-card .value {
-            font-size: 28px;
-            font-weight: 700;
-            color: var(--primary);
-        }
-
-        .summary-card .value.danger {
-            color: var(--danger);
-        }
-
-        .summary-card .label {
-            font-size: 13px;
-            color: var(--muted);
-            margin-top: 4px;
-        }
-
-        .chart {
-            display: flex;
-            align-items: flex-end;
-            gap: 14px;
-            height: 160px;
-            padding: 0 10px;
-        }
-
-        .chart-column {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            height: 100%;
-        }
-
-        .chart-bar-wrap {
-            flex: 1;
-            display: flex;
-            align-items: flex-end;
-            width: 100%;
-        }
-
-        .chart-bar {
-            width: 100%;
-            min-height: 2px;
-            border-radius: 4px 4px 0 0;
-            background: var(--primary);
-        }
-
-        .chart-bar.has-breach {
-            background: var(--danger);
-        }
-
-        .chart-value {
-            font-size: 11px;
-            color: var(--muted);
-            margin-top: 6px;
-        }
-
-        .chart-day {
-            font-size: 12px;
-            margin-top: 4px;
-            font-weight: 600;
-        }
-    </style>
-</head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('stats', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
 <body>
 
-<div th:replace="~{fragments/sidebar :: sidebar('stats')}"></div>
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Статистика по SLA срочных заявок</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
 
-<main class="content">
-
-    <h1>Статистика по SLA срочных заявок</h1>
+<div th:fragment="pageContent" class="app-content">
 
     <div class="period-nav">
         <a th:href="@{/schedule/stats(date=${prevDate})}">← Пред. неделя</a>
@@ -130,7 +54,7 @@
         </div>
     </div>
 
-</main>
+</div>
 
 </body>
 </html>

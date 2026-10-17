@@ -1,17 +1,15 @@
 <!DOCTYPE html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Расписание — месяц</title>
-    <link rel="stylesheet" th:href="@{/css/styles.css}">
-</head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('month', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
 <body>
 
-<div th:replace="~{fragments/sidebar :: sidebar('month')}"></div>
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Расписание — месяц</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
 
-<main class="content">
-
-    <h1>Расписание техподдержки</h1>
+<div th:fragment="pageContent" class="app-content">
 
     <div class="period-nav">
         <a th:href="@{/schedule/calendar/month(date=${prevDate})}">← Пред. месяц</a>
@@ -48,7 +46,7 @@
         </table>
     </div>
 
-</main>
+</div>
 
 </body>
 </html>

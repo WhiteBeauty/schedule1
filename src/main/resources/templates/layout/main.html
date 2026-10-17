@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:fragment="page(activeNav, topbarLeft, topbarRight, content)" lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Техподдержка</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <div class="sidebar-brand-mark">Т</div>
+            <div>
+                <div class="sidebar-brand-name">Техподдержка</div>
+                <div class="sidebar-brand-sub">Центр заявок</div>
+            </div>
+        </div>
+
+        <ul class="sidebar-nav">
+            <li><a class="sidebar-link" th:classappend="${activeNav == 'list'} ? ' active' : ''" th:href="@{/schedule}">
+                <span th:replace="~{fragments/icons :: list}"></span>Список</a></li>
+            <li><a class="sidebar-link" th:classappend="${activeNav == 'week'} ? ' active' : ''" th:href="@{/schedule/calendar/week}">
+                <span th:replace="~{fragments/icons :: calendar}"></span>Неделя</a></li>
+            <li><a class="sidebar-link" th:classappend="${activeNav == 'month'} ? ' active' : ''" th:href="@{/schedule/calendar/month}">
+                <span th:replace="~{fragments/icons :: grid}"></span>Месяц</a></li>
+            <li><a class="sidebar-link" th:classappend="${activeNav == 'stats'} ? ' active' : ''" th:href="@{/schedule/stats}">
+                <span th:replace="~{fragments/icons :: bar-chart}"></span>Статистика</a></li>
+        </ul>
+
+        <div class="sidebar-user" sec:authorize="isAuthenticated()">
+            <div class="sidebar-user-avatar" th:text="${#strings.toUpperCase(#strings.substring(#authentication.name, 0, 1))}">О</div>
+            <div>
+                <div class="sidebar-user-name" th:text="${#authentication.name}">Оператор</div>
+                <div class="sidebar-user-role">Оператор</div>
+            </div>
+            <form th:action="@{/logout}" method="post" style="margin-left:auto;">
+                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="sidebar-logout" title="Выйти" aria-label="Выйти"
+                        style="background:transparent;padding:6px;">
+                    <span th:replace="~{fragments/icons :: log-out}"></span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="app-main">
+        <header class="topbar">
+            <div th:replace="${topbarLeft}"></div>
+            <div th:replace="${topbarRight}"></div>
+        </header>
+        <main th:replace="${content}"></main>
+    </div>
+</div>
+</body>
+</html>

@@ -1,17 +1,15 @@
 <!DOCTYPE html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Редактирование задачи</title>
-    <link rel="stylesheet" th:href="@{/css/styles.css}">
-</head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('list', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
 <body>
 
-<div th:replace="~{fragments/sidebar :: sidebar('list')}"></div>
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Редактирование задачи</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
 
-<main class="content">
-
-    <h1>Редактирование задачи</h1>
+<div th:fragment="pageContent" class="app-content">
 
     <div class="card form-card" style="max-width: 360px;">
         <span class="badge" th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
@@ -53,7 +51,7 @@
         </form>
     </div>
 
-</main>
+</div>
 
 </body>
 </html>

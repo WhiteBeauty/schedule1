@@ -1,52 +1,61 @@
 <!DOCTYPE html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Вход — Техподдержка</title>
     <link rel="stylesheet" th:href="@{/css/styles.css}">
-    <style>
-        body {
-            align-items: center;
-            justify-content: center;
-        }
-
-        .login-card {
-            flex: none;
-            width: 320px;
-        }
-
-        .login-card h1 {
-            text-align: center;
-            margin-bottom: 20px;
-        }
-    </style>
 </head>
 <body>
+<div class="auth-shell">
+    <div class="auth-hero">
+        <div class="auth-hero-grid">
+            <span th:each="i : ${#numbers.sequence(1, 48)}"></span>
+        </div>
+        <div class="auth-hero-content">
+            <div class="sidebar-brand">
+                <div class="sidebar-brand-mark">Т</div>
+                <div>
+                    <div class="sidebar-brand-name">Техподдержка</div>
+                    <div class="sidebar-brand-sub">Центр заявок</div>
+                </div>
+            </div>
+            <h1 class="auth-hero-title">Расписание техподдержки без путаницы, кто что взял</h1>
+            <p class="auth-hero-text">
+                Срочные и плановые заявки, общий список с кнопкой «Взять», личное расписание
+                оператора и статистика по SLA — в одном месте.
+            </p>
+        </div>
+        <div class="auth-hero-footer">© Техподдержка, 2026</div>
+    </div>
 
-<div class="card login-card form-card">
-    <h1>Техподдержка</h1>
+    <div class="auth-form-side">
+        <div class="auth-form">
+            <h1>Вход в систему</h1>
+            <p class="auth-form-sub">Введите логин и пароль, чтобы открыть расписание.</p>
 
-    <div class="message error" th:if="${param.error}">Неверный логин или пароль</div>
-    <div class="message success" th:if="${param.logout}">Вы вышли из системы</div>
-    <div class="message success" th:if="${registered}">Регистрация прошла успешно, теперь войдите</div>
+            <div th:if="${param.error}" class="auth-notice error">Неверный логин или пароль</div>
+            <div th:if="${param.logout}" class="auth-notice success">Вы вышли из системы</div>
+            <div th:if="${registered}" class="auth-notice success">Регистрация прошла успешно, теперь войдите</div>
 
-    <form th:action="@{/login}" method="post">
-        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-        <label>
-            Логин
-            <input type="text" name="username" required autofocus>
-        </label>
-        <label>
-            Пароль
-            <input type="password" name="password" required>
-        </label>
-        <button type="submit">Войти</button>
-    </form>
+            <form th:action="@{/login}" method="post">
+                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <label>
+                    Логин
+                    <input type="text" name="username" required autofocus>
+                </label>
+                <label>
+                    Пароль
+                    <input type="password" name="password" required>
+                </label>
+                <button type="submit">Войти</button>
+            </form>
 
-    <p style="text-align:center; font-size:13px; margin-top:16px; margin-bottom:0;">
-        Нет аккаунта? <a th:href="@{/register}" style="color:var(--primary);">Зарегистрироваться</a>
-    </p>
+            <p class="auth-footnote">
+                Нет аккаунта? <a class="auth-link" th:href="@{/register}">Зарегистрироваться</a>
+            </p>
+        </div>
+    </div>
 </div>
-
 </body>
 </html>

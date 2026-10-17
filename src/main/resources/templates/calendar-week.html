@@ -1,17 +1,15 @@
 <!DOCTYPE html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Расписание — неделя</title>
-    <link rel="stylesheet" th:href="@{/css/styles.css}">
-</head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('week', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
 <body>
 
-<div th:replace="~{fragments/sidebar :: sidebar('week')}"></div>
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Расписание — неделя</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
 
-<main class="content">
-
-    <h1>Расписание техподдержки</h1>
+<div th:fragment="pageContent" class="app-content">
 
     <div class="period-nav">
         <a th:href="@{/schedule/calendar/week(date=${prevDate})}">← Пред. неделя</a>
@@ -32,7 +30,7 @@
                      th:text="${#temporals.format(task.startTime, 'HH:mm')} + '–' + ${#temporals.format(task.endTime, 'HH:mm')}"></div>
                 <div th:text="${task.title}"></div>
                 <div style="opacity:.7;" th:text="${task.operatorUsername}"></div>
-                <div th:if="${task.slaBreached}" style="color:#dc2626; font-weight:700; font-size:11px;">SLA: +<span
+                <div th:if="${task.slaBreached}" style="color:var(--danger); font-weight:700; font-size:11px;">SLA: +<span
                         th:text="${task.reactionMinutes}"></span> мин</div>
             </a>
 
@@ -40,7 +38,7 @@
         </div>
     </div>
 
-</main>
+</div>
 
 </body>
 </html>
