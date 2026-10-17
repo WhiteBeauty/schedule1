@@ -1,6 +1,7 @@
 package com.karyakina.service;
 
 import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.repository.SupportTaskRepository;
@@ -37,9 +38,16 @@ public class ScheduleService {
                 .orElseThrow(() -> new IllegalArgumentException("Задача не найдена"));
     }
 
+    /**
+     * Автоматическое размещение без адресации — для системных источников задач
+     * (повторяющиеся по расписанию, импорт из файла, сидер): там нет человека,
+     * который выбирает конкретного оператора, поэтому система сама берёт
+     * наименее загруженного. Человеческая форма создания заявки использует
+     * {@link #addPlannedTask(SupportTask, Long)} с явной адресацией.
+     */
     @Transactional
     public void addPlannedTask(SupportTask task) {
-        addTask(task);
+        addTaskAutoAssigned(task);
     }
 
     @Transactional
@@ -50,18 +58,46 @@ public class ScheduleService {
         }
         task.setRequestedAt(now);
 
-        addTask(task);
+        addTaskAutoAssigned(task);
+    }
+
+    /** Плановая задача обязательно адресуется конкретному оператору при создании. */
+    @Transactional
+    public void addPlannedTask(SupportTask task, Long addressedToId) {
+        addTaskAddressed(task, addressedToId, true);
+    }
+
+    /**
+     * Срочная задача может быть адресована конкретному оператору (сразу попадает
+     * в его личное расписание) или оставлена без адресата — тогда она висит в
+     * общем списке со статусом UNASSIGNED, пока кто-то из операторов её не возьмёт
+     * (см. день 25).
+     */
+    @Transactional
+    public void addUrgentTask(SupportTask task, Long addressedToId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (task.getStartTime() == null) {
+            task.setStartTime(now);
+        }
+        task.setRequestedAt(now);
+
+        addTaskAddressed(task, addressedToId, false);
     }
 
     @Transactional
-    public void updateTask(Long id, String title, int durationMinutes, LocalDateTime newStartTime) {
+    public void updateTask(Long id, String title, int durationMinutes, LocalDateTime newStartTime,
+                            String department, int priority) {
         SupportTask task = getTask(id);
 
         validateTitle(title);
         validateDuration(durationMinutes);
+        validatePriority(priority);
+        validateDepartment(department);
 
         task.setTitle(title);
         task.setDurationMinutes(durationMinutes);
+        task.setDepartment(department);
+        task.setPriority(priority);
 
         LocalDateTime targetStart = (task.getType() == TaskType.PLANNED && newStartTime != null)
                 ? newStartTime
@@ -79,14 +115,47 @@ public class ScheduleService {
         repository.deleteById(id);
     }
 
-    private void addTask(SupportTask task) {
+    private void addTaskAutoAssigned(SupportTask task) {
         validateTitle(task.getTitle());
         validateDuration(task.getDurationMinutes());
+        validatePriority(task.getPriority());
 
         task.setOperator(pickLeastLoadedOperator());
+        task.setStatus(TaskStatus.ASSIGNED);
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
         repository.save(task);
         resolveOverlaps();
+    }
+
+    private void addTaskAddressed(SupportTask task, Long addressedToId, boolean addressingRequired) {
+        validateTitle(task.getTitle());
+        validateDuration(task.getDurationMinutes());
+        validatePriority(task.getPriority());
+        validateDepartment(task.getDepartment());
+
+        if (addressedToId != null) {
+            User operator = requireOperator(addressedToId);
+            task.setAddressedTo(operator);
+            task.setOperator(operator);
+            task.setStatus(TaskStatus.ASSIGNED);
+            task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
+        } else if (addressingRequired) {
+            throw new IllegalArgumentException("Плановую задачу нужно адресовать конкретному оператору");
+        } else {
+            task.setStatus(TaskStatus.UNASSIGNED);
+        }
+
+        repository.save(task);
+        resolveOverlaps();
+    }
+
+    private User requireOperator(Long operatorId) {
+        User user = userRepository.findById(operatorId)
+                .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
+        if (user.getRole() != User.Role.OPERATOR) {
+            throw new IllegalArgumentException("Адресовать заявку можно только оператору");
+        }
+        return user;
     }
 
     /**
@@ -117,6 +186,19 @@ public class ScheduleService {
         }
     }
 
+    private void validateDepartment(String department) {
+        if (department == null || department.isBlank()) {
+            throw new IllegalArgumentException("Нужно указать отдел");
+        }
+    }
+
+    private void validatePriority(int priority) {
+        if (priority < SupportTask.MIN_PRIORITY || priority > SupportTask.MAX_PRIORITY) {
+            throw new IllegalArgumentException(
+                    "Приоритет должен быть от " + SupportTask.MIN_PRIORITY + " до " + SupportTask.MAX_PRIORITY);
+        }
+    }
+
     private void validateDuration(int durationMinutes) {
         if (durationMinutes <= 0) {
             throw new IllegalArgumentException("Длительность должна быть больше нуля");
@@ -132,9 +214,12 @@ public class ScheduleService {
      * Конфликты разрешаются отдельно для каждого оператора — у каждого своя
      * независимая шкала времени. Задачи разных операторов друг другу не мешают,
      * даже если по времени пересекаются: их обрабатывают разные люди параллельно.
+     * Неадресованные задачи (operator == null, висят в общем списке) в разрешении
+     * конфликтов не участвуют — у них ещё нет места в чьём-либо расписании.
      */
     private void resolveOverlaps() {
         Map<Long, List<SupportTask>> byOperator = repository.findAllByOrderByStartTimeAsc().stream()
+                .filter(task -> task.getOperator() != null)
                 .collect(Collectors.groupingBy(task -> task.getOperator().getId()));
 
         for (List<SupportTask> operatorTasks : byOperator.values()) {

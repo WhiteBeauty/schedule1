@@ -13,6 +13,37 @@ public class TaskRequest {
 
     private int durationMinutes = 15;
 
+    private String department;
+
+    private int priority;
+
+    /** Кому адресована заявка — null для срочной означает "в общий список, без адресата". */
+    private Long addressedToId;
+
+    public String getDepartment() {
+        return department;
+    }
+
+    public void setDepartment(String department) {
+        this.department = department;
+    }
+
+    public int getPriority() {
+        return priority;
+    }
+
+    public void setPriority(int priority) {
+        this.priority = priority;
+    }
+
+    public Long getAddressedToId() {
+        return addressedToId;
+    }
+
+    public void setAddressedToId(Long addressedToId) {
+        this.addressedToId = addressedToId;
+    }
+
     public String getTitle() {
         return title;
     }

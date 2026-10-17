@@ -38,6 +38,16 @@
             <p th:if="${task.type.name() == 'URGENT'}">
                 Время начала у срочных задач не редактируется — оно отражает момент фактической обработки.
             </p>
+            <label>
+                Отдел
+                <input type="text" th:field="*{department}" required>
+            </label>
+            <label>
+                Приоритет (0 — низший, 7 — высший)
+                <select th:field="*{priority}">
+                    <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
+                </select>
+            </label>
 
             <button type="submit">Сохранить</button>
             <a th:href="@{/schedule}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; margin-top:10px; text-align:center;">Отмена</a>

@@ -52,11 +52,13 @@ class SupportTaskControllerTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private String token;
+    private Long operatorId;
 
     @BeforeEach
     void setUp() {
         String username = "api_test_" + UUID.randomUUID();
-        userRepository.save(new User(username, passwordEncoder.encode("irrelevant")));
+        User operator = userRepository.save(new User(username, passwordEncoder.encode("irrelevant")));
+        operatorId = operator.getId();
         token = jwtService.generateToken(username);
     }
 
@@ -113,7 +115,8 @@ class SupportTaskControllerTest {
         String responseBody = mockMvc.perform(post("/api/tasks/planned")
                         .header("Authorization", "Bearer " + token)
                         .contentType("application/json")
-                        .content("{\"title\":\"" + title + "\",\"durationMinutes\":15,\"startTime\":\"" + startTime + "\"}"))
+                        .content("{\"title\":\"" + title + "\",\"durationMinutes\":15,\"startTime\":\"" + startTime
+                                + "\",\"department\":\"IT\",\"priority\":2,\"addressedToId\":" + operatorId + "}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 

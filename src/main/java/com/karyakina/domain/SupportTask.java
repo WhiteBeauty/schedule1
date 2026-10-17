@@ -24,6 +24,9 @@ public class SupportTask {
     /** Целевое время реакции: заявка должна встать в расписание не позже, чем через столько минут после поступления. */
     public static final int URGENT_REACTION_TARGET_MINUTES = 15;
 
+    public static final int MIN_PRIORITY = 0;
+    public static final int MAX_PRIORITY = 7;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -40,13 +43,44 @@ public class SupportTask {
     /** Момент поступления заявки — только для URGENT, чтобы потом посчитать реальное время реакции. */
     private LocalDateTime requestedAt;
 
+    /** Отдел, от которого заявка. */
+    private String department;
+
+    /** Приоритет 0 (низший) — 7 (высший), у каждого своя цветовая легенда в интерфейсе (день 25). */
+    private int priority;
+
+    @Enumerated(EnumType.STRING)
+    private TaskStatus status = TaskStatus.UNASSIGNED;
+
     /**
-     * Кто из операторов ведёт эту задачу — назначается автоматически при создании
-     * (см. ScheduleService). @JsonIgnore — иначе в REST API утёк бы весь User
-     * целиком, включая хеш пароля; наружу отдаём только имя через getOperatorUsername().
+     * Кто завёл заявку. Null для задач, которые завела сама система (повторяющиеся
+     * по расписанию, импорт из файла) — у них нет человека-создателя.
      */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "operator_id", nullable = false)
+    @JoinColumn(name = "created_by_id")
+    @JsonIgnore
+    private User createdBy;
+
+    /**
+     * Кому адресована заявка при создании (плановая — всегда, срочная — по желанию
+     * создателя). Пока адресат совпадает с operator в момент создания, но это два
+     * разных понятия: addressedTo — осознанный выбор создателя, operator — кто
+     * реально ведёт задачу сейчас (может стать тем же оператором через "Взять",
+     * если задача не была адресована).
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "addressed_to_id")
+    @JsonIgnore
+    private User addressedTo;
+
+    /**
+     * Кто из операторов ведёт эту задачу. Null, пока неадресованная срочная заявка
+     * висит в общем списке (status=UNASSIGNED) и её ещё никто не взял.
+     * @JsonIgnore — иначе в REST API утёк бы весь User целиком, включая хеш
+     * пароля; наружу отдаём только имя через getOperatorUsername().
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "operator_id")
     @JsonIgnore
     private User operator;
 
@@ -98,6 +132,51 @@ public class SupportTask {
 
     public void setRequestedAt(LocalDateTime requestedAt) {
         this.requestedAt = requestedAt;
+    }
+
+    public String getDepartment() {
+        return department;
+    }
+
+    public void setDepartment(String department) {
+        this.department = department;
+    }
+
+    public int getPriority() {
+        return priority;
+    }
+
+    public void setPriority(int priority) {
+        this.priority = priority;
+    }
+
+    public TaskStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(TaskStatus status) {
+        this.status = status;
+    }
+
+    public User getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(User createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    @Transient
+    public String getCreatedByUsername() {
+        return createdBy != null ? createdBy.getUsername() : null;
+    }
+
+    public User getAddressedTo() {
+        return addressedTo;
+    }
+
+    public void setAddressedTo(User addressedTo) {
+        this.addressedTo = addressedTo;
     }
 
     public User getOperator() {

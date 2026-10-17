@@ -2,10 +2,13 @@ package com.karyakina.web;
 
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
+import com.karyakina.domain.User;
 import com.karyakina.dto.TaskRequest;
+import com.karyakina.repository.UserRepository;
 import com.karyakina.service.ScheduleService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,33 +18,53 @@ import java.util.Map;
 @RequestMapping("/api/tasks")
 public class SupportTaskController {
     private final ScheduleService scheduleService;
-    public SupportTaskController(ScheduleService scheduleService) {
+    private final UserRepository userRepository;
+
+    public SupportTaskController(ScheduleService scheduleService, UserRepository userRepository) {
         this.scheduleService = scheduleService;
+        this.userRepository = userRepository;
     }
+
     @GetMapping
     public List<SupportTask> getAll() {
         return scheduleService.getTasks();
     }
+
     @PostMapping("/planned")
-    public List<SupportTask> addPlanned(@RequestBody TaskRequest request) {
-        scheduleService.addPlannedTask(new SupportTask(request.getTitle(),
-                TaskType.PLANNED, request.getStartTime(), request.getDurationMinutes()));
+    public List<SupportTask> addPlanned(@RequestBody TaskRequest request, Authentication authentication) {
+        SupportTask task = new SupportTask(request.getTitle(),
+                TaskType.PLANNED, request.getStartTime(), request.getDurationMinutes());
+        task.setDepartment(request.getDepartment());
+        task.setPriority(request.getPriority());
+        task.setCreatedBy(currentUser(authentication));
+        scheduleService.addPlannedTask(task, request.getAddressedToId());
         return scheduleService.getTasks();
     }
 
     @PostMapping("/urgent")
-    public List<SupportTask> addUrgent(@RequestBody TaskRequest request) {
-        scheduleService.addUrgentTask(new SupportTask(request.getTitle(),
-                TaskType.URGENT, request.getStartTime(), request.getDurationMinutes()));
+    public List<SupportTask> addUrgent(@RequestBody TaskRequest request, Authentication authentication) {
+        SupportTask task = new SupportTask(request.getTitle(),
+                TaskType.URGENT, request.getStartTime(), request.getDurationMinutes());
+        task.setDepartment(request.getDepartment());
+        task.setPriority(request.getPriority());
+        task.setCreatedBy(currentUser(authentication));
+        scheduleService.addUrgentTask(task, request.getAddressedToId());
         return scheduleService.getTasks();
     }
+
     @DeleteMapping("/{id}")
     public List<SupportTask> delete(@PathVariable Long id) {
         scheduleService.deleteTask(id);
         return scheduleService.getTasks();
     }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleValidationError(IllegalArgumentException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
+    }
+
+    private User currentUser(Authentication authentication) {
+        return userRepository.findByUsername(authentication.getName())
+                .orElseThrow(() -> new IllegalStateException("Текущий пользователь не найден: " + authentication.getName()));
     }
 }

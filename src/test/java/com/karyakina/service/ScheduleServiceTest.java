@@ -155,7 +155,7 @@ class ScheduleServiceTest {
         scheduleService.addPlannedTask(taskA);
         scheduleService.addPlannedTask(taskB);
 
-        scheduleService.updateTask(taskA.getId(), "A (испр.)", 20, null);
+        scheduleService.updateTask(taskA.getId(), "A (испр.)", 20, null, "IT", 0);
 
         SupportTask reloadedA = scheduleService.getTask(taskA.getId());
         SupportTask reloadedB = scheduleService.getTask(taskB.getId());
@@ -172,7 +172,7 @@ class ScheduleServiceTest {
         scheduleService.addPlannedTask(task);
 
         assertThrows(IllegalArgumentException.class,
-                () -> scheduleService.updateTask(task.getId(), "A", 25, null));
+                () -> scheduleService.updateTask(task.getId(), "A", 25, null, "IT", 0));
     }
 
     @Test
