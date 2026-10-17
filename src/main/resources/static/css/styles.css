@@ -789,7 +789,7 @@ button:disabled, .btn:disabled {
     color: var(--text);
 }
 
-.auth-form input {
+.auth-form input, .auth-form select {
     display: block;
     width: 100%;
     margin-top: 6px;
@@ -799,6 +799,7 @@ button:disabled, .btn:disabled {
     font-size: 14px;
     color: var(--text);
     font-family: var(--font-body);
+    background: var(--card);
 }
 
 .auth-form button {

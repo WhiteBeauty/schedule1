@@ -20,7 +20,7 @@ public class RegistrationService {
     }
 
     @Transactional
-    public void register(String username, String password, String confirmPassword) {
+    public void register(String username, String password, String confirmPassword, User.Role role) {
         if (username == null || username.isBlank()) {
             throw new IllegalArgumentException("Логин не может быть пустым");
         }
@@ -33,7 +33,11 @@ public class RegistrationService {
         if (!password.equals(confirmPassword)) {
             throw new IllegalArgumentException("Пароли не совпадают");
         }
+        if (role == User.Role.ADMIN) {
+            throw new IllegalArgumentException("Регистрация с ролью администратора недоступна");
+        }
 
-        repository.save(new User(username, passwordEncoder.encode(password)));
+        User.Role effectiveRole = role != null ? role : User.Role.USER;
+        repository.save(new User(username, passwordEncoder.encode(password), effectiveRole));
     }
 }

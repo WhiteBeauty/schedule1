@@ -23,6 +23,8 @@ public class UserSeeder implements CommandLineRunner {
             return;
         }
 
-        repository.save(new User("operator", passwordEncoder.encode("operator123")));
+        repository.save(new User("admin", passwordEncoder.encode("admin123"), User.Role.ADMIN));
+        repository.save(new User("operator", passwordEncoder.encode("operator123"), User.Role.OPERATOR));
+        repository.save(new User("user", passwordEncoder.encode("user123"), User.Role.USER));
     }
 }

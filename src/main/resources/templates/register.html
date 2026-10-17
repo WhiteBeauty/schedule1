@@ -50,6 +50,13 @@
                     Повторите пароль
                     <input type="password" th:field="*{confirmPassword}" required>
                 </label>
+                <label>
+                    Я регистрируюсь как
+                    <select th:field="*{role}">
+                        <option value="USER">Пользователь — создаю заявки</option>
+                        <option value="OPERATOR">Оператор — беру заявки в работу</option>
+                    </select>
+                </label>
                 <button type="submit">Зарегистрироваться</button>
             </form>
 

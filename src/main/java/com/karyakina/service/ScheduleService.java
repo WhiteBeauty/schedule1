@@ -90,12 +90,13 @@ public class ScheduleService {
     }
 
     /**
-     * Пока нет смен и ролей — оператор это любой зарегистрированный пользователь,
-     * все считаются одинаково доступными. Новая заявка уходит тому, у кого сейчас
-     * меньше всего задач в расписании.
+     * Пока нет смен — операторы считаются одинаково доступными все рабочие часы.
+     * Новая заявка уходит тому из пользователей с ролью OPERATOR, у кого сейчас
+     * меньше всего задач в расписании (администраторы и обычные пользователи
+     * заявки не ведут — см. User.Role).
      */
     private User pickLeastLoadedOperator() {
-        List<User> operators = userRepository.findAll();
+        List<User> operators = userRepository.findByRole(User.Role.OPERATOR);
         if (operators.isEmpty()) {
             throw new IllegalStateException("Нет зарегистрированных операторов — некому назначить задачу");
         }

@@ -2,6 +2,8 @@ package com.karyakina.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -11,6 +13,14 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "app_user")
 public class User {
+
+    /**
+     * USER — создаёт заявки; OPERATOR — берёт их в работу и ведёт расписание;
+     * ADMIN — управляет пользователями и общими настройками (день 23).
+     */
+    public enum Role {
+        USER, OPERATOR, ADMIN
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,12 +33,24 @@ public class User {
     @Column(nullable = false)
     private String password;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Role role;
+
     protected User() {
     }
 
+    /** Старый двухаргументный конструктор по умолчанию заводит оператора — так исторически было
+     * у всех зарегистрированных пользователей, пока не появились роли; используется там, где роль
+     * не важна (сидеры задач, тесты расписания). Для регистрации с явным выбором роли — см. ниже. */
     public User(String username, String password) {
+        this(username, password, Role.OPERATOR);
+    }
+
+    public User(String username, String password, Role role) {
         this.username = username;
         this.password = password;
+        this.role = role;
     }
 
     public Long getId() {
@@ -41,5 +63,9 @@ public class User {
 
     public String getPassword() {
         return password;
+    }
+
+    public Role getRole() {
+        return role;
     }
 }

@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,7 +27,7 @@ class RegistrationServiceTest {
     void registersNewUserWithHashedPassword() {
         String username = "user_" + UUID.randomUUID();
 
-        registrationService.register(username, "secret1", "secret1");
+        registrationService.register(username, "secret1", "secret1", User.Role.USER);
 
         User saved = userRepository.findByUsername(username).orElseThrow();
         assertTrue(saved.getPassword().startsWith("$2")); // BCrypt-хеш, не сам пароль
@@ -35,10 +36,10 @@ class RegistrationServiceTest {
     @Test
     void rejectsDuplicateUsername() {
         String username = "user_" + UUID.randomUUID();
-        registrationService.register(username, "secret1", "secret1");
+        registrationService.register(username, "secret1", "secret1", User.Role.USER);
 
         assertThrows(IllegalArgumentException.class,
-                () -> registrationService.register(username, "secret2", "secret2"));
+                () -> registrationService.register(username, "secret2", "secret2", User.Role.USER));
     }
 
     @Test
@@ -46,7 +47,7 @@ class RegistrationServiceTest {
         String username = "user_" + UUID.randomUUID();
 
         assertThrows(IllegalArgumentException.class,
-                () -> registrationService.register(username, "abc", "abc"));
+                () -> registrationService.register(username, "abc", "abc", User.Role.USER));
     }
 
     @Test
@@ -54,12 +55,40 @@ class RegistrationServiceTest {
         String username = "user_" + UUID.randomUUID();
 
         assertThrows(IllegalArgumentException.class,
-                () -> registrationService.register(username, "secret1", "secret2"));
+                () -> registrationService.register(username, "secret1", "secret2", User.Role.USER));
     }
 
     @Test
     void rejectsBlankUsername() {
         assertThrows(IllegalArgumentException.class,
-                () -> registrationService.register("   ", "secret1", "secret1"));
+                () -> registrationService.register("   ", "secret1", "secret1", User.Role.USER));
+    }
+
+    @Test
+    void storesChosenRole() {
+        String username = "user_" + UUID.randomUUID();
+
+        registrationService.register(username, "secret1", "secret1", User.Role.OPERATOR);
+
+        User saved = userRepository.findByUsername(username).orElseThrow();
+        assertEquals(User.Role.OPERATOR, saved.getRole());
+    }
+
+    @Test
+    void defaultsToUserRoleWhenRoleNotProvided() {
+        String username = "user_" + UUID.randomUUID();
+
+        registrationService.register(username, "secret1", "secret1", null);
+
+        User saved = userRepository.findByUsername(username).orElseThrow();
+        assertEquals(User.Role.USER, saved.getRole());
+    }
+
+    @Test
+    void rejectsSelfRegistrationAsAdmin() {
+        String username = "user_" + UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> registrationService.register(username, "secret1", "secret1", User.Role.ADMIN));
     }
 }

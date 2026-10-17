@@ -34,7 +34,7 @@ public class AuthController {
                             RedirectAttributes redirectAttributes) {
         try {
             registrationService.register(registerRequest.getUsername(), registerRequest.getPassword(),
-                    registerRequest.getConfirmPassword());
+                    registerRequest.getConfirmPassword(), registerRequest.getRole());
             redirectAttributes.addFlashAttribute("registered", true);
             return "redirect:/login";
         } catch (IllegalArgumentException e) {

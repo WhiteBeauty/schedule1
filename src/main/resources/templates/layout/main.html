@@ -33,7 +33,11 @@
             <div class="sidebar-user-avatar" th:text="${#strings.toUpperCase(#strings.substring(#authentication.name, 0, 1))}">О</div>
             <div>
                 <div class="sidebar-user-name" th:text="${#authentication.name}">Оператор</div>
-                <div class="sidebar-user-role">Оператор</div>
+                <div class="sidebar-user-role">
+                    <span sec:authorize="hasRole('ADMIN')">Администратор</span>
+                    <span sec:authorize="hasRole('OPERATOR')">Оператор</span>
+                    <span sec:authorize="hasRole('USER')">Пользователь</span>
+                </div>
             </div>
             <form th:action="@{/logout}" method="post" style="margin-left:auto;">
                 <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
