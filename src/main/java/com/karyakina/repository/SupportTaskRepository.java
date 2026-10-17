@@ -1,8 +1,13 @@
 package com.karyakina.repository;
 
 import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
+import com.karyakina.domain.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,4 +19,19 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
     List<SupportTask> findAllByStartTimeBetween(LocalDateTime from, LocalDateTime to);
 
     List<SupportTask> findAllByTypeAndStartTimeBetween(TaskType type, LocalDateTime from, LocalDateTime to);
+
+    List<SupportTask> findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus status);
+
+    /**
+     * Атомарно "берёт" неадресованную заявку: назначает оператора и ставит
+     * реальное место в расписании, но только если заявка ещё правда UNASSIGNED.
+     * Если строк затронуто 0 — значит кто-то другой успел взять её первым
+     * (классическая гонка "два оператора нажали 'Взять' одновременно") —
+     * этим и достигается защита от двойного взятия, а не только UI-поллингом.
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("update SupportTask t set t.operator = :operator, t.status = com.karyakina.domain.TaskStatus.ASSIGNED, "
+            + "t.startTime = :startTime "
+            + "where t.id = :id and t.status = com.karyakina.domain.TaskStatus.UNASSIGNED")
+    int claim(@Param("id") Long id, @Param("operator") User operator, @Param("startTime") LocalDateTime startTime);
 }

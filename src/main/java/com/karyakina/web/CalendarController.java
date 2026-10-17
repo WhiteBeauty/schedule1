@@ -1,6 +1,7 @@
 package com.karyakina.web;
 
 import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskStatus;
 import com.karyakina.repository.SupportTaskRepository;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -60,6 +61,7 @@ public class CalendarController {
         model.addAttribute("weekLabel", formatRange(weekStart, weekStart.plusDays(6)));
         model.addAttribute("prevDate", weekStart.minusDays(7));
         model.addAttribute("nextDate", weekStart.plusDays(7));
+        model.addAttribute("weekStart", weekStart);
 
         return "calendar-week";
     }
@@ -89,6 +91,7 @@ public class CalendarController {
         model.addAttribute("monthLabel", MONTH_NAMES[firstOfMonth.getMonthValue() - 1] + " " + firstOfMonth.getYear());
         model.addAttribute("prevDate", firstOfMonth.minusMonths(1));
         model.addAttribute("nextDate", firstOfMonth.plusMonths(1));
+        model.addAttribute("monthAnchor", firstOfMonth);
 
         return "calendar-month";
     }
@@ -96,7 +99,10 @@ public class CalendarController {
     private Map<LocalDate, List<SupportTask>> groupByDay(List<LocalDate> days) {
         LocalDate from = days.get(0);
         LocalDate toExclusive = days.get(days.size() - 1).plusDays(1);
-        List<SupportTask> tasks = taskRepository.findAllByStartTimeBetween(from.atStartOfDay(), toExclusive.atStartOfDay());
+        // UNASSIGNED ещё ни у кого в расписании не стоит по-настоящему (место появится
+        // только когда её возьмут, см. ScheduleService.claimTask) — в календаре не показываем.
+        List<SupportTask> tasks = taskRepository.findAllByStartTimeBetween(from.atStartOfDay(), toExclusive.atStartOfDay())
+                .stream().filter(t -> t.getStatus() != TaskStatus.UNASSIGNED).toList();
 
         Map<LocalDate, List<SupportTask>> result = new LinkedHashMap<>();
         for (LocalDate day : days) {

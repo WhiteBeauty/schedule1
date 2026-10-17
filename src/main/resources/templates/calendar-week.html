@@ -24,7 +24,7 @@
 
             <a class="task-card" th:each="task : ${tasksByDay.get(day)}"
                th:classappend="${task.type.name() == 'URGENT'} ? 'urgent' : 'planned'"
-               th:href="@{/schedule/{id}/edit(id=${task.id})}"
+               th:href="@{/schedule/{id}/edit(id=${task.id}, from='week', date=${weekStart})}"
                style="display:block; text-decoration:none; color:inherit; cursor:pointer;">
                 <div class="time"
                      th:text="${#temporals.format(task.startTime, 'HH:mm')} + '–' + ${#temporals.format(task.endTime, 'HH:mm')}"></div>

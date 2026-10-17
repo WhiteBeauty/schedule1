@@ -176,6 +176,16 @@ class ScheduleServiceTest {
     }
 
     @Test
+    void updateTaskRejectsWeekendStartTime() {
+        SupportTask task = new SupportTask("A", TaskType.PLANNED, nineAm, 15);
+        scheduleService.addPlannedTask(task);
+        LocalDateTime saturday = nineAm.minusDays(2);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> scheduleService.updateTask(task.getId(), "A", 15, saturday, "IT", 0));
+    }
+
+    @Test
     void deleteTaskRemovesIt() {
         SupportTask task = new SupportTask("Удалить меня", TaskType.PLANNED, nineAm, 15);
         scheduleService.addPlannedTask(task);

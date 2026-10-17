@@ -121,4 +121,32 @@ class ScheduleServiceAddressingTest {
         assertEquals(TaskStatus.UNASSIGNED, task.getStatus());
         assertNull(task.getOperator());
     }
+
+    @Test
+    void plannedTaskOnWeekendIsRejected() {
+        SupportTask task = newTask(TaskType.PLANNED);
+        task.setStartTime(saturday());
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.addPlannedTask(task, operator.getId()));
+    }
+
+    @Test
+    void addressedUrgentTaskOnWeekendIsRejected() {
+        SupportTask task = newTask(TaskType.URGENT);
+        task.setStartTime(saturday());
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.addUrgentTask(task, operator.getId()));
+    }
+
+    @Test
+    void unaddressedUrgentTaskOnWeekendIsRejected() {
+        SupportTask task = newTask(TaskType.URGENT);
+        task.setStartTime(saturday());
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.addUrgentTask(task, null));
+    }
+
+    private LocalDateTime saturday() {
+        return nineAm.minusDays(2);
+    }
 }

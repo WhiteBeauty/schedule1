@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -21,16 +22,24 @@ public class ScheduleService {
 
     private final SupportTaskRepository repository;
     private final UserRepository userRepository;
+    private final SettingsService settingsService;
     private final Clock clock;
 
-    public ScheduleService(SupportTaskRepository repository, UserRepository userRepository, Clock clock) {
+    public ScheduleService(SupportTaskRepository repository, UserRepository userRepository,
+                            SettingsService settingsService, Clock clock) {
         this.repository = repository;
         this.userRepository = userRepository;
+        this.settingsService = settingsService;
         this.clock = clock;
     }
 
     public List<SupportTask> getTasks() {
         return repository.findAllByOrderByStartTimeAsc();
+    }
+
+    /** Общий список — пул неадресованных срочных заявок, которые ещё никто не взял. */
+    public List<SupportTask> getUnassignedTasks() {
+        return repository.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.UNASSIGNED);
     }
 
     public SupportTask getTask(Long id) {
@@ -102,9 +111,62 @@ public class ScheduleService {
         LocalDateTime targetStart = (task.getType() == TaskType.PLANNED && newStartTime != null)
                 ? newStartTime
                 : task.getStartTime();
+        validateWorkingDay(targetStart);
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(targetStart, durationMinutes));
 
         resolveOverlaps();
+    }
+
+    /**
+     * Оператор берёт неадресованную заявку из общего списка в своё личное
+     * расписание. Проверяет дневной лимит и атомарно клеймит задачу на уровне
+     * БД ({@link SupportTaskRepository#claim}) — если два оператора жмут
+     * "Взять" одновременно, второй получит понятную ошибку, а не задвоение.
+     * Реальное место в расписании задача получает только сейчас (в момент
+     * взятия), а не в момент создания — до этого она нигде не стояла.
+     */
+    @Transactional
+    public void claimTask(Long taskId, Long operatorId) {
+        User operator = requireOperator(operatorId);
+
+        SupportTask task = getTask(taskId);
+        if (task.getStatus() != TaskStatus.UNASSIGNED) {
+            throw new IllegalArgumentException("Заявка уже взята или недоступна для взятия");
+        }
+
+        // Сначала считаем реальное место в расписании (в выходные "сейчас" сдвигается на
+        // ближайший рабочий день), а дневной лимит проверяем именно на тот день, куда задача
+        // в итоге встанет — иначе в выходные подсчёт "на сегодня" и фактическое размещение
+        // расходятся, и лимит можно было бы обойти.
+        LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindow(
+                LocalDateTime.now(clock), task.getDurationMinutes());
+
+        int limit = settingsService.getOperatorDailyTaskLimit();
+        if (countActiveTasksOnDay(operator, placedStart.toLocalDate()) >= limit) {
+            throw new IllegalArgumentException("Дневной лимит заявок исчерпан (" + limit + " в день)");
+        }
+
+        int updated = repository.claim(taskId, operator, placedStart);
+        if (updated == 0) {
+            throw new IllegalArgumentException("Заявку уже взяли — обновите список");
+        }
+
+        resolveOverlaps();
+    }
+
+    /** Сколько активных (не DONE) задач уже стоит сегодня у оператора — для дневного лимита. */
+    public long countActiveTasksToday(User operator) {
+        return countActiveTasksOnDay(operator, LocalDateTime.now(clock).toLocalDate());
+    }
+
+    private long countActiveTasksOnDay(User operator, LocalDate day) {
+        LocalDateTime startOfDay = day.atStartOfDay();
+        LocalDateTime endOfDay = startOfDay.plusDays(1);
+
+        return repository.findAllByStartTimeBetween(startOfDay, endOfDay).stream()
+                .filter(t -> t.getOperator() != null && t.getOperator().getId().equals(operator.getId()))
+                .filter(t -> t.getStatus() != TaskStatus.DONE)
+                .count();
     }
 
     @Transactional
@@ -132,6 +194,7 @@ public class ScheduleService {
         validateDuration(task.getDurationMinutes());
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
+        validateWorkingDay(task.getStartTime());
 
         if (addressedToId != null) {
             User operator = requireOperator(addressedToId);
@@ -196,6 +259,12 @@ public class ScheduleService {
         if (priority < SupportTask.MIN_PRIORITY || priority > SupportTask.MAX_PRIORITY) {
             throw new IllegalArgumentException(
                     "Приоритет должен быть от " + SupportTask.MIN_PRIORITY + " до " + SupportTask.MAX_PRIORITY);
+        }
+    }
+
+    private void validateWorkingDay(LocalDateTime startTime) {
+        if (!WorkCalendar.isWorkingDay(startTime)) {
+            throw new IllegalArgumentException("Нельзя поставить задачу на выходной — рабочие дни пн–пт");
         }
     }
 

@@ -35,6 +35,16 @@
     --color-sidebar-divider: #E5E7EB;
     --color-sidebar-hover: #F3F4F6;
 
+    /* Приоритет заявки 0 (низший) — 7 (высший): от спокойного зелёного к тревожному тёмно-красному. */
+    --priority-0: #15803D;
+    --priority-1: #4D7C0F;
+    --priority-2: #A16207;
+    --priority-3: #C2410C;
+    --priority-4: #EA580C;
+    --priority-5: #DC2626;
+    --priority-6: #B91C1C;
+    --priority-7: #7F1D1D;
+
     --radius-card: 10px;
     --radius-control: 6px;
     --radius-pill: 999px;
@@ -657,6 +667,40 @@ button:disabled, .btn:disabled {
     height: 12px;
     border-radius: 3px;
     flex-shrink: 0;
+}
+
+/* Легенда приоритетов в топбаре — всегда на виду, не часть прокручиваемого списка. */
+.legend-topbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.legend-topbar .priority-dot {
+    width: 9px;
+    height: 9px;
+}
+
+.priority-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+}
+
+.priority-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.btn-claim:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* ===== Метрики / дашборд (используется начиная с дня 23/30) ===== */

@@ -20,7 +20,10 @@
 
         <ul class="sidebar-nav">
             <li><a class="sidebar-link" th:classappend="${activeNav == 'list'} ? ' active' : ''" th:href="@{/schedule}">
-                <span th:replace="~{fragments/icons :: list}"></span>Список</a></li>
+                <span th:replace="~{fragments/icons :: list}"></span>Общий список</a></li>
+            <li sec:authorize="hasAnyRole('USER','OPERATOR')">
+                <a class="sidebar-link" th:classappend="${activeNav == 'mytasks'} ? ' active' : ''" th:href="@{/my-tasks}">
+                    <span th:replace="~{fragments/icons :: users}"></span>Моё расписание</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'week'} ? ' active' : ''" th:href="@{/schedule/calendar/week}">
                 <span th:replace="~{fragments/icons :: calendar}"></span>Неделя</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'month'} ? ' active' : ''" th:href="@{/schedule/calendar/month}">

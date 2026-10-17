@@ -3,14 +3,12 @@ package com.karyakina.web;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
-import com.karyakina.dto.ImportSummary;
 import com.karyakina.dto.TaskRequest;
-import com.karyakina.repository.RecurringTaskDefinitionRepository;
 import com.karyakina.repository.UserRepository;
-import com.karyakina.service.RecurringPlacementService;
-import com.karyakina.service.ScheduleImportService;
 import com.karyakina.service.ScheduleService;
+import com.karyakina.service.SettingsService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,10 +16,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -29,32 +25,27 @@ import java.util.List;
 public class PageController {
 
     private final ScheduleService scheduleService;
-    private final ScheduleImportService scheduleImportService;
-    private final RecurringPlacementService recurringPlacementService;
-    private final RecurringTaskDefinitionRepository recurringRepository;
+    private final SettingsService settingsService;
     private final UserRepository userRepository;
 
     public PageController(ScheduleService scheduleService,
-                           ScheduleImportService scheduleImportService,
-                           RecurringPlacementService recurringPlacementService,
-                           RecurringTaskDefinitionRepository recurringRepository,
+                           SettingsService settingsService,
                            UserRepository userRepository) {
         this.scheduleService = scheduleService;
-        this.scheduleImportService = scheduleImportService;
-        this.recurringPlacementService = recurringPlacementService;
-        this.recurringRepository = recurringRepository;
+        this.settingsService = settingsService;
         this.userRepository = userRepository;
     }
 
+    /** Общий список — пул неадресованных срочных заявок, доступных "Взять" любому оператору. */
     @GetMapping({"/", "/schedule"})
     public String schedulePage(@RequestParam(required = false) String type,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                 @RequestParam(required = false, defaultValue = "false") boolean onlyBreached,
-                                Model model) {
+                                Model model, Authentication authentication) {
         TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
 
-        List<SupportTask> tasks = scheduleService.getTasks().stream()
+        List<SupportTask> tasks = scheduleService.getUnassignedTasks().stream()
                 .filter(task -> filterType == null || task.getType() == filterType)
                 .filter(task -> from == null || !task.getStartTime().toLocalDate().isBefore(from))
                 .filter(task -> to == null || !task.getStartTime().toLocalDate().isAfter(to))
@@ -66,73 +57,35 @@ public class PageController {
         model.addAttribute("filterFrom", from);
         model.addAttribute("filterTo", to);
         model.addAttribute("filterOnlyBreached", onlyBreached);
-        model.addAttribute("recurringDefinitions", recurringRepository.findAll());
-        model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
-        model.addAttribute("plannedRequest", new TaskRequest());
-        model.addAttribute("urgentRequest", new TaskRequest());
+
+        boolean isOperator = authentication != null
+                && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_OPERATOR"));
+        model.addAttribute("isOperator", isOperator);
+        if (isOperator) {
+            User me = currentUser(authentication);
+            model.addAttribute("dailyLimit", settingsService.getOperatorDailyTaskLimit());
+            model.addAttribute("myTodayCount", scheduleService.countActiveTasksToday(me));
+        }
+
         return "schedule";
     }
 
-    @PostMapping("/schedule/planned")
-    public String addPlanned(@ModelAttribute TaskRequest plannedRequest, Principal principal,
-                              RedirectAttributes redirectAttributes) {
+    @PostMapping("/schedule/{id}/claim")
+    public String claimTask(@PathVariable Long id, Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
-            SupportTask task = new SupportTask(plannedRequest.getTitle(),
-                    TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.getDurationMinutes());
-            task.setDepartment(plannedRequest.getDepartment());
-            task.setPriority(plannedRequest.getPriority());
-            task.setCreatedBy(currentUser(principal));
-            scheduleService.addPlannedTask(task, plannedRequest.getAddressedToId());
+            scheduleService.claimTask(id, currentUser(authentication).getId());
+            redirectAttributes.addFlashAttribute("importMessage", "Заявка взята в работу");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }
-        return "redirect:/schedule";
-    }
-
-    @PostMapping("/schedule/urgent")
-    public String addUrgent(@ModelAttribute TaskRequest urgentRequest, Principal principal,
-                             RedirectAttributes redirectAttributes) {
-        try {
-            SupportTask task = new SupportTask(urgentRequest.getTitle(),
-                    TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.getDurationMinutes());
-            task.setDepartment(urgentRequest.getDepartment());
-            task.setPriority(urgentRequest.getPriority());
-            task.setCreatedBy(currentUser(principal));
-            scheduleService.addUrgentTask(task, urgentRequest.getAddressedToId());
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("importError", e.getMessage());
-        }
-        return "redirect:/schedule";
-    }
-
-    @PostMapping("/schedule/import")
-    public String importFile(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttributes) {
-        if (file.isEmpty()) {
-            redirectAttributes.addFlashAttribute("importError", "Файл не выбран");
-            return "redirect:/schedule";
-        }
-
-        try {
-            ImportSummary summary = scheduleImportService.importFile(file);
-            redirectAttributes.addFlashAttribute("importMessage",
-                    "Импортировано: " + summary.fixedCount() + " плановых, "
-                            + summary.recurringCount() + " повторяющихся шаблонов");
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("importError", e.getMessage());
-        }
-
-        return "redirect:/schedule";
-    }
-
-    @PostMapping("/schedule/distribute")
-    public String distributeRecurringTasks(RedirectAttributes redirectAttributes) {
-        int placed = recurringPlacementService.placeDueRecurringTasks();
-        redirectAttributes.addFlashAttribute("importMessage", "Распределено задач: " + placed);
         return "redirect:/schedule";
     }
 
     @GetMapping("/schedule/{id}/edit")
-    public String editTaskForm(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
+    public String editTaskForm(@PathVariable Long id,
+                                @RequestParam(required = false) String from,
+                                @RequestParam(required = false) String date,
+                                Model model, RedirectAttributes redirectAttributes) {
         try {
             SupportTask task = scheduleService.getTask(id);
 
@@ -145,6 +98,9 @@ public class PageController {
 
             model.addAttribute("task", task);
             model.addAttribute("editRequest", editRequest);
+            model.addAttribute("from", from);
+            model.addAttribute("date", date);
+            model.addAttribute("returnUrl", returnUrl(from, date));
             return "edit-task";
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
@@ -154,6 +110,8 @@ public class PageController {
 
     @PostMapping("/schedule/{id}/edit")
     public String editTask(@PathVariable Long id, @ModelAttribute TaskRequest editRequest,
+                            @RequestParam(required = false) String from,
+                            @RequestParam(required = false) String date,
                             RedirectAttributes redirectAttributes) {
         try {
             scheduleService.updateTask(id, editRequest.getTitle(), editRequest.getDurationMinutes(),
@@ -162,22 +120,40 @@ public class PageController {
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }
-        return "redirect:/schedule";
+        return "redirect:" + returnUrl(from, date);
     }
 
     @PostMapping("/schedule/{id}/delete")
-    public String deleteTask(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+    public String deleteTask(@PathVariable Long id,
+                              @RequestParam(required = false) String from,
+                              @RequestParam(required = false) String date,
+                              RedirectAttributes redirectAttributes) {
         try {
             scheduleService.deleteTask(id);
             redirectAttributes.addFlashAttribute("importMessage", "Задача удалена");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }
-        return "redirect:/schedule";
+        return "redirect:" + returnUrl(from, date);
     }
 
-    private User currentUser(Principal principal) {
-        return userRepository.findByUsername(principal.getName())
-                .orElseThrow(() -> new IllegalStateException("Текущий пользователь не найден: " + principal.getName()));
+    /** Куда вернуться после изменения/удаления задачи — туда же, откуда пришли. */
+    static String returnUrl(String from, String date) {
+        String dateQuery = (date != null && !date.isBlank()) ? "?date=" + date : "";
+        if ("week".equals(from)) {
+            return "/schedule/calendar/week" + dateQuery;
+        }
+        if ("month".equals(from)) {
+            return "/schedule/calendar/month" + dateQuery;
+        }
+        if ("mytasks".equals(from)) {
+            return "/my-tasks";
+        }
+        return "/schedule";
+    }
+
+    private User currentUser(Authentication authentication) {
+        return userRepository.findByUsername(authentication.getName())
+                .orElseThrow(() -> new IllegalStateException("Текущий пользователь не найден: " + authentication.getName()));
     }
 }

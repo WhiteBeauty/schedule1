@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Компактная легенда для топбара — всегда на виду, не прокручивается со списком. -->
+<div th:fragment="topbar" class="legend-topbar">
+    <span>Приоритет:</span>
+    <span th:each="p : ${#numbers.sequence(0, 7)}" title="Приоритет" style="display:inline-flex;align-items:center;gap:2px;">
+        <span class="priority-dot" th:style="'background: var(--priority-' + ${p} + ')'"></span>
+        <span th:text="${p}"></span>
+    </span>
+</div>
+
+<!-- Развёрнутая легенда — для форм создания заявки. -->
+<div th:fragment="full" class="legend">
+    <div class="legend-item" th:each="p : ${#numbers.sequence(0, 7)}">
+        <span class="legend-swatch" th:style="'background: var(--priority-' + ${p} + ')'"></span>
+        <span th:text="${p} + (${p == 0} ? ' — низший' : (${p == 7} ? ' — высший' : ''))"></span>
+    </div>
+</div>
+
+</body>
+</html>

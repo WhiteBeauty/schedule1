@@ -1,0 +1,142 @@
+package com.karyakina.web;
+
+import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskStatus;
+import com.karyakina.domain.TaskType;
+import com.karyakina.domain.User;
+import com.karyakina.dto.ImportSummary;
+import com.karyakina.dto.TaskRequest;
+import com.karyakina.repository.RecurringTaskDefinitionRepository;
+import com.karyakina.repository.UserRepository;
+import com.karyakina.service.RecurringPlacementService;
+import com.karyakina.service.ScheduleImportService;
+import com.karyakina.service.ScheduleService;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
+
+/**
+ * "Моё расписание" — личная страница: тут пользователь создаёт заявки и видит
+ * свои (активные/завершённые), а оператор видит, что сейчас у него на руках.
+ * Общий список (/schedule) — только пул неадресованных задач для "Взять".
+ */
+@Controller
+@RequestMapping("/my-tasks")
+public class MyTasksController {
+
+    private final ScheduleService scheduleService;
+    private final ScheduleImportService scheduleImportService;
+    private final RecurringPlacementService recurringPlacementService;
+    private final RecurringTaskDefinitionRepository recurringRepository;
+    private final UserRepository userRepository;
+
+    public MyTasksController(ScheduleService scheduleService,
+                              ScheduleImportService scheduleImportService,
+                              RecurringPlacementService recurringPlacementService,
+                              RecurringTaskDefinitionRepository recurringRepository,
+                              UserRepository userRepository) {
+        this.scheduleService = scheduleService;
+        this.scheduleImportService = scheduleImportService;
+        this.recurringPlacementService = recurringPlacementService;
+        this.recurringRepository = recurringRepository;
+        this.userRepository = userRepository;
+    }
+
+    @GetMapping
+    public String myTasksPage(Model model, Authentication authentication) {
+        User me = currentUser(authentication);
+        boolean isOperator = hasRole(authentication, "ROLE_OPERATOR");
+
+        List<SupportTask> mine = scheduleService.getTasks().stream()
+                .filter(task -> isOperator
+                        ? (task.getOperator() != null && task.getOperator().getId().equals(me.getId()))
+                        : (task.getCreatedBy() != null && task.getCreatedBy().getId().equals(me.getId())))
+                .toList();
+
+        model.addAttribute("activeTasks", mine.stream().filter(t -> t.getStatus() != TaskStatus.DONE).toList());
+        model.addAttribute("completedTasks", mine.stream().filter(t -> t.getStatus() == TaskStatus.DONE).toList());
+        model.addAttribute("isOperator", isOperator);
+        model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
+        model.addAttribute("recurringDefinitions", recurringRepository.findAll());
+        model.addAttribute("plannedRequest", new TaskRequest());
+        model.addAttribute("urgentRequest", new TaskRequest());
+        return "my-tasks";
+    }
+
+    @PostMapping("/planned")
+    public String addPlanned(@ModelAttribute TaskRequest plannedRequest, Authentication authentication,
+                              RedirectAttributes redirectAttributes) {
+        try {
+            SupportTask task = new SupportTask(plannedRequest.getTitle(),
+                    TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.getDurationMinutes());
+            task.setDepartment(plannedRequest.getDepartment());
+            task.setPriority(plannedRequest.getPriority());
+            task.setCreatedBy(currentUser(authentication));
+            scheduleService.addPlannedTask(task, plannedRequest.getAddressedToId());
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+        }
+        return "redirect:/my-tasks";
+    }
+
+    @PostMapping("/urgent")
+    public String addUrgent(@ModelAttribute TaskRequest urgentRequest, Authentication authentication,
+                             RedirectAttributes redirectAttributes) {
+        try {
+            SupportTask task = new SupportTask(urgentRequest.getTitle(),
+                    TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.getDurationMinutes());
+            task.setDepartment(urgentRequest.getDepartment());
+            task.setPriority(urgentRequest.getPriority());
+            task.setCreatedBy(currentUser(authentication));
+            scheduleService.addUrgentTask(task, urgentRequest.getAddressedToId());
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+        }
+        return "redirect:/my-tasks";
+    }
+
+    @PostMapping("/import")
+    public String importFile(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttributes) {
+        if (file.isEmpty()) {
+            redirectAttributes.addFlashAttribute("importError", "Файл не выбран");
+            return "redirect:/my-tasks";
+        }
+
+        try {
+            ImportSummary summary = scheduleImportService.importFile(file);
+            redirectAttributes.addFlashAttribute("importMessage",
+                    "Импортировано: " + summary.fixedCount() + " плановых, "
+                            + summary.recurringCount() + " повторяющихся шаблонов");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+        }
+
+        return "redirect:/my-tasks";
+    }
+
+    @PostMapping("/distribute")
+    public String distributeRecurringTasks(RedirectAttributes redirectAttributes) {
+        int placed = recurringPlacementService.placeDueRecurringTasks();
+        redirectAttributes.addFlashAttribute("importMessage", "Распределено задач: " + placed);
+        return "redirect:/my-tasks";
+    }
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals(role));
+    }
+
+    private User currentUser(Authentication authentication) {
+        return userRepository.findByUsername(authentication.getName())
+                .orElseThrow(() -> new IllegalStateException("Текущий пользователь не найден: " + authentication.getName()));
+    }
+}
