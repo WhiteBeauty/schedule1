@@ -169,6 +169,37 @@ public class ScheduleService {
                 .count();
     }
 
+    /**
+     * Завершить заявку может либо оператор, который её ведёт, либо пользователь,
+     * который её создал — больше никто. Завершить можно только то, что уже
+     * взято в работу (ASSIGNED); неадресованную заявку из общего списка
+     * завершать нечего — над ней ещё никто не работает.
+     */
+    @Transactional
+    public void completeTask(Long taskId, Long currentUserId) {
+        SupportTask task = getTask(taskId);
+
+        if (task.getStatus() == TaskStatus.UNASSIGNED) {
+            throw new IllegalArgumentException("Заявку сначала нужно взять в работу");
+        }
+        if (task.getStatus() == TaskStatus.DONE) {
+            throw new IllegalArgumentException("Заявка уже завершена");
+        }
+
+        boolean isAssignedOperator = task.getOperator() != null && task.getOperator().getId().equals(currentUserId);
+        boolean isCreator = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(currentUserId);
+        if (!isAssignedOperator && !isCreator) {
+            throw new IllegalArgumentException("Завершить заявку может только оператор, который её ведёт, или её создатель");
+        }
+
+        User currentUser = userRepository.findById(currentUserId)
+                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
+
+        task.setStatus(TaskStatus.DONE);
+        task.setCompletedAt(LocalDateTime.now(clock));
+        task.setCompletedBy(currentUser);
+    }
+
     @Transactional
     public void deleteTask(Long id) {
         if (!repository.existsById(id)) {
@@ -285,10 +316,12 @@ public class ScheduleService {
      * даже если по времени пересекаются: их обрабатывают разные люди параллельно.
      * Неадресованные задачи (operator == null, висят в общем списке) в разрешении
      * конфликтов не участвуют — у них ещё нет места в чьём-либо расписании.
+     * Завершённые (DONE) тоже не участвуют — это уже история, их слот свободен.
      */
     private void resolveOverlaps() {
         Map<Long, List<SupportTask>> byOperator = repository.findAllByOrderByStartTimeAsc().stream()
                 .filter(task -> task.getOperator() != null)
+                .filter(task -> task.getStatus() != TaskStatus.DONE)
                 .collect(Collectors.groupingBy(task -> task.getOperator().getId()));
 
         for (List<SupportTask> operatorTasks : byOperator.values()) {

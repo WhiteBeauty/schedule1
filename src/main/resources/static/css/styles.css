@@ -541,6 +541,10 @@ button:disabled, .btn:disabled {
 }
 
 .task-card {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
     border-radius: var(--radius-mini);
     padding: 6px 8px;
     margin-bottom: 6px;
@@ -562,6 +566,11 @@ button:disabled, .btn:disabled {
 
 .task-card .time {
     font-weight: 700;
+}
+
+.task-card.task-done, .task-chip.task-done {
+    opacity: 0.55;
+    text-decoration: line-through;
 }
 
 .empty {
@@ -589,6 +598,10 @@ button:disabled, .btn:disabled {
 }
 
 .task-chip {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
     border-radius: var(--radius-mini);
     padding: 2px 6px;
     margin-bottom: 3px;

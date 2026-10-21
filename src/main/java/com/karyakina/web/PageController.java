@@ -1,6 +1,7 @@
 package com.karyakina.web;
 
 import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.dto.TaskRequest;
@@ -85,7 +86,7 @@ public class PageController {
     public String editTaskForm(@PathVariable Long id,
                                 @RequestParam(required = false) String from,
                                 @RequestParam(required = false) String date,
-                                Model model, RedirectAttributes redirectAttributes) {
+                                Model model, Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
             SupportTask task = scheduleService.getTask(id);
 
@@ -101,11 +102,26 @@ public class PageController {
             model.addAttribute("from", from);
             model.addAttribute("date", date);
             model.addAttribute("returnUrl", returnUrl(from, date));
+            model.addAttribute("canComplete", canComplete(task, authentication));
             return "edit-task";
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
             return "redirect:/schedule";
         }
+    }
+
+    @PostMapping("/schedule/{id}/complete")
+    public String completeTask(@PathVariable Long id, Authentication authentication,
+                                @RequestParam(required = false) String from,
+                                @RequestParam(required = false) String date,
+                                RedirectAttributes redirectAttributes) {
+        try {
+            scheduleService.completeTask(id, currentUser(authentication).getId());
+            redirectAttributes.addFlashAttribute("importMessage", "Заявка завершена");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+        }
+        return "redirect:" + returnUrl(from, date);
     }
 
     @PostMapping("/schedule/{id}/edit")
@@ -150,6 +166,16 @@ public class PageController {
             return "/my-tasks";
         }
         return "/schedule";
+    }
+
+    private boolean canComplete(SupportTask task, Authentication authentication) {
+        if (authentication == null || task.getStatus() != TaskStatus.ASSIGNED) {
+            return false;
+        }
+        User me = currentUser(authentication);
+        boolean isAssignedOperator = task.getOperator() != null && task.getOperator().getId().equals(me.getId());
+        boolean isCreator = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(me.getId());
+        return isAssignedOperator || isCreator;
     }
 
     private User currentUser(Authentication authentication) {

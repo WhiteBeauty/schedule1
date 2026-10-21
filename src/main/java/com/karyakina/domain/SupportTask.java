@@ -84,6 +84,14 @@ public class SupportTask {
     @JsonIgnore
     private User operator;
 
+    private LocalDateTime completedAt;
+
+    /** Завершить может либо оператор, который ведёт задачу, либо создатель заявки. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "completed_by_id")
+    @JsonIgnore
+    private User completedBy;
+
     protected SupportTask() {
     }
 
@@ -190,6 +198,27 @@ public class SupportTask {
     @Transient
     public String getOperatorUsername() {
         return operator != null ? operator.getUsername() : null;
+    }
+
+    public LocalDateTime getCompletedAt() {
+        return completedAt;
+    }
+
+    public void setCompletedAt(LocalDateTime completedAt) {
+        this.completedAt = completedAt;
+    }
+
+    public User getCompletedBy() {
+        return completedBy;
+    }
+
+    public void setCompletedBy(User completedBy) {
+        this.completedBy = completedBy;
+    }
+
+    @Transient
+    public String getCompletedByUsername() {
+        return completedBy != null ? completedBy.getUsername() : null;
     }
 
     @Transient

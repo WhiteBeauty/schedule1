@@ -57,6 +57,12 @@
                 <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                 <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
                 <td style="white-space: nowrap;">
+                    <form th:if="${task.status.name() == 'ASSIGNED'}" th:action="@{/schedule/{id}/complete(id=${task.id}, from='mytasks')}" method="post"
+                          style="display:inline;" onsubmit="return confirm('Завершить заявку?');">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" style="background:none;border:none;color:var(--success);cursor:pointer;padding:0;font-size:14px;">Завершить</button>
+                    </form>
+                    &nbsp;
                     <a th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks')}">Изменить</a>
                     &nbsp;
                     <form th:action="@{/schedule/{id}/delete(id=${task.id}, from='mytasks')}" method="post"

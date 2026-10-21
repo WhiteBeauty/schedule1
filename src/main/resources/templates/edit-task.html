@@ -17,7 +17,14 @@
               style="margin-bottom: 16px;"></span>
 
         <p style="font-size:13px; color:var(--muted); margin-top:0;">
-            Оператор: <strong th:text="${task.operatorUsername}"></strong>
+            Оператор: <strong th:text="${task.operatorUsername} ?: '—'"></strong><br>
+            Статус:
+            <span class="badge" th:classappend="${task.status.name() == 'DONE'} ? 'badge-ok' : (${task.status.name() == 'UNASSIGNED'} ? 'badge-breach' : 'badge-planned')"
+                  th:text="${task.status.name() == 'DONE'} ? 'Завершена' : (${task.status.name() == 'UNASSIGNED'} ? 'В общем списке' : 'Взята')"></span>
+        </p>
+        <p th:if="${task.status.name() == 'DONE'}" style="font-size:13px; color:var(--muted);">
+            Завершил(а) <strong th:text="${task.completedByUsername} ?: '—'"></strong>
+            <span th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></span>
         </p>
 
         <form th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
@@ -51,6 +58,13 @@
 
             <button type="submit">Сохранить</button>
             <a th:href="${returnUrl}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; margin-top:10px; text-align:center;">Отмена</a>
+        </form>
+
+        <form th:if="${canComplete}" th:action="@{/schedule/{id}/complete(id=${task.id}, from=${from}, date=${date})}" method="post"
+              style="margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px;"
+              onsubmit="return confirm('Завершить заявку?');">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <button type="submit" style="background:var(--success); width:100%;">Завершить заявку</button>
         </form>
 
         <form th:action="@{/schedule/{id}/delete(id=${task.id}, from=${from}, date=${date})}" method="post"

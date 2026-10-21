@@ -36,9 +36,8 @@
                     th:classappend="(${day.dayOfWeek.value >= 6} ? ' weekend' : '') + (${day.monthValue != currentMonth} ? ' outside' : '')">
                     <div class="day-number" th:text="${day.dayOfMonth}"></div>
                     <a class="task-chip" th:each="task : ${tasksByDay.get(day)}"
-                       th:classappend="${task.type.name() == 'URGENT'} ? 'urgent' : 'planned'"
+                       th:classappend="(${task.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${task.status.name() == 'DONE'} ? ' task-done' : '')"
                        th:href="@{/schedule/{id}/edit(id=${task.id}, from='month', date=${monthAnchor})}"
-                       style="display:block; text-decoration:none; color:inherit; cursor:pointer;"
                        th:text="(${task.slaBreached} ? '⚠ ' : '') + ${#temporals.format(task.startTime, 'HH:mm')} + ' ' + ${task.title}"></a>
                 </td>
             </tr>
