@@ -27,10 +27,12 @@
             <li sec:authorize="hasRole('OPERATOR')">
                 <a class="sidebar-link" th:classappend="${activeNav == 'mytasks'} ? ' active' : ''" th:href="@{/my-tasks}">
                     <span th:replace="~{fragments/icons :: users}"></span>Моё расписание</a></li>
-            <li><a class="sidebar-link" th:classappend="${activeNav == 'week'} ? ' active' : ''" th:href="@{/schedule/calendar/week}">
-                <span th:replace="~{fragments/icons :: calendar}"></span>Неделя</a></li>
-            <li><a class="sidebar-link" th:classappend="${activeNav == 'month'} ? ' active' : ''" th:href="@{/schedule/calendar/month}">
-                <span th:replace="~{fragments/icons :: grid}"></span>Месяц</a></li>
+            <li sec:authorize="hasAnyRole('OPERATOR','ADMIN')">
+                <a class="sidebar-link" th:classappend="${activeNav == 'week'} ? ' active' : ''" th:href="@{/schedule/calendar/week}">
+                    <span th:replace="~{fragments/icons :: calendar}"></span>Неделя</a></li>
+            <li sec:authorize="hasAnyRole('OPERATOR','ADMIN')">
+                <a class="sidebar-link" th:classappend="${activeNav == 'month'} ? ' active' : ''" th:href="@{/schedule/calendar/month}">
+                    <span th:replace="~{fragments/icons :: grid}"></span>Месяц</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'stats'} ? ' active' : ''" th:href="@{/schedule/stats}">
                 <span th:replace="~{fragments/icons :: bar-chart}"></span>Статистика</a></li>
 

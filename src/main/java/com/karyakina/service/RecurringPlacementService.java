@@ -1,10 +1,13 @@
 package com.karyakina.service;
 
+import com.karyakina.domain.RecurrenceUnit;
 import com.karyakina.domain.RecurringTaskDefinition;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
+import com.karyakina.domain.User;
 import com.karyakina.repository.RecurringTaskDefinitionRepository;
 import com.karyakina.repository.SupportTaskRepository;
+import com.karyakina.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,13 +30,47 @@ public class RecurringPlacementService {
     private final RecurringTaskDefinitionRepository definitionRepository;
     private final SupportTaskRepository taskRepository;
     private final ScheduleService scheduleService;
+    private final UserRepository userRepository;
 
     public RecurringPlacementService(RecurringTaskDefinitionRepository definitionRepository,
                                       SupportTaskRepository taskRepository,
-                                      ScheduleService scheduleService) {
+                                      ScheduleService scheduleService,
+                                      UserRepository userRepository) {
         this.definitionRepository = definitionRepository;
         this.taskRepository = taskRepository;
         this.scheduleService = scheduleService;
+        this.userRepository = userRepository;
+    }
+
+    /**
+     * Регистрирует новую циклическую плановую работу по чекбоксу «Цикличная» в
+     * форме — сразу создаёт первый экземпляр (адресованный конкретному оператору,
+     * как и любая плановая задача) и заводит определение цикла для последующих.
+     * Валидация — те же правила, что у обычной плановой заявки.
+     */
+    @Transactional
+    public RecurringTaskDefinition registerRecurringPlanned(String title, int durationMinutes, String department,
+                                                              int priority, Long addressedToId, Long createdById,
+                                                              int intervalAmount, RecurrenceUnit recurrenceUnit) {
+        scheduleService.validateTitle(title);
+        scheduleService.validateDuration(durationMinutes);
+        scheduleService.validatePriority(priority);
+        scheduleService.validateDepartment(department);
+
+        User operator = scheduleService.requireOperator(addressedToId);
+        User createdBy = createdById != null
+                ? userRepository.findById(createdById).orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"))
+                : null;
+
+        RecurringTaskDefinition definition = new RecurringTaskDefinition(title, durationMinutes, intervalAmount, recurrenceUnit);
+        definition.setDepartment(department);
+        definition.setPriority(priority);
+        definition.setAddressedTo(operator);
+        definition.setCreatedBy(createdBy);
+        definitionRepository.save(definition);
+
+        placeOneInstance(definition, LocalDate.now());
+        return definition;
     }
 
     @Transactional
@@ -55,23 +92,45 @@ public class RecurringPlacementService {
                 continue;
             }
 
-            LocalDate windowStart = definition.getNextDueDate() != null ? definition.getNextDueDate() : referenceDate;
-            LocalDate windowEnd = windowStart.plusMonths(definition.getIntervalMonths());
-
-            LocalDate targetDay = pickLeastBusyWorkingDay(windowStart, windowEnd);
-            if (targetDay == null) {
-                continue;
+            if (placeOneInstance(definition, referenceDate)) {
+                placedCount++;
             }
-
-            SupportTask task = new SupportTask(definition.getTitle(), TaskType.PLANNED,
-                    targetDay.atTime(WorkCalendar.WORK_START), definition.getDurationMinutes());
-            scheduleService.addPlannedTask(task);
-
-            definition.setNextDueDate(task.getStartTime().toLocalDate().plusMonths(definition.getIntervalMonths()));
-            placedCount++;
         }
 
         return placedCount;
+    }
+
+    /**
+     * Размещает один экземпляр цикла в наименее загруженный рабочий день окна
+     * [windowStart, windowEnd), где windowEnd — следующая дата по periodicности
+     * ({@link RecurringTaskDefinition#advanceDate}). Если адресат определён
+     * (createdBy/addressedTo из формы) — задача адресуется ему напрямую, иначе
+     * (импорт из файла, без человека-инициатора) — автоподбор наименее
+     * загруженного оператора, как раньше.
+     */
+    private boolean placeOneInstance(RecurringTaskDefinition definition, LocalDate referenceDate) {
+        LocalDate windowStart = definition.getNextDueDate() != null ? definition.getNextDueDate() : referenceDate;
+        LocalDate windowEnd = definition.advanceDate(windowStart);
+
+        LocalDate targetDay = pickLeastBusyWorkingDay(windowStart, windowEnd);
+        if (targetDay == null) {
+            return false;
+        }
+
+        SupportTask task = new SupportTask(definition.getTitle(), TaskType.PLANNED,
+                targetDay.atTime(WorkCalendar.WORK_START), definition.getDurationMinutes());
+        task.setDepartment(definition.getDepartment());
+        task.setPriority(definition.getPriority());
+        task.setCreatedBy(definition.getCreatedBy());
+
+        if (definition.getAddressedTo() != null) {
+            scheduleService.addPlannedTask(task, definition.getAddressedTo().getId());
+        } else {
+            scheduleService.addPlannedTask(task);
+        }
+
+        definition.setNextDueDate(definition.advanceDate(task.getStartTime().toLocalDate()));
+        return true;
     }
 
     private LocalDate pickLeastBusyWorkingDay(LocalDate from, LocalDate to) {

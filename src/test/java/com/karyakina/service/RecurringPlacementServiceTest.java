@@ -1,5 +1,6 @@
 package com.karyakina.service;
 
+import com.karyakina.domain.RecurrenceUnit;
 import com.karyakina.domain.RecurringTaskDefinition;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.repository.RecurringTaskDefinitionRepository;
@@ -41,8 +42,8 @@ class RecurringPlacementServiceTest {
 
     @Test
     void distributesTwoDefinitionsOntoDifferentDaysInsteadOfClustering() {
-        definitionRepository.save(new RecurringTaskDefinition("Проверка A", 15, 1));
-        definitionRepository.save(new RecurringTaskDefinition("Проверка B", 15, 1));
+        definitionRepository.save(new RecurringTaskDefinition("Проверка A", 15, 1, RecurrenceUnit.MONTH));
+        definitionRepository.save(new RecurringTaskDefinition("Проверка B", 15, 1, RecurrenceUnit.MONTH));
 
         int placed = recurringPlacementService.placeDueRecurringTasks(referenceMonday);
         assertEquals(2, placed);
@@ -55,9 +56,9 @@ class RecurringPlacementServiceTest {
     }
 
     @Test
-    void setsNextDueDateAfterPlacement() {
+    void setsNextDueDateAfterPlacementForMonthUnit() {
         RecurringTaskDefinition definition = definitionRepository.save(
-                new RecurringTaskDefinition("Аудит", 20, 2));
+                new RecurringTaskDefinition("Аудит", 20, 2, RecurrenceUnit.MONTH));
 
         recurringPlacementService.placeDueRecurringTasks(referenceMonday);
 
@@ -67,8 +68,46 @@ class RecurringPlacementServiceTest {
     }
 
     @Test
+    void setsNextDueDateAfterPlacementForDayUnit() {
+        RecurringTaskDefinition definition = definitionRepository.save(
+                new RecurringTaskDefinition("Полив", 10, 3, RecurrenceUnit.DAY));
+
+        recurringPlacementService.placeDueRecurringTasks(referenceMonday);
+
+        RecurringTaskDefinition reloaded = definitionRepository.findById(definition.getId()).orElseThrow();
+        assertNotNull(reloaded.getNextDueDate());
+        // окно поиска дня — [referenceMonday, referenceMonday+3), значит nextDueDate не дальше +3+3 дней
+        assertTrue(reloaded.getNextDueDate().isBefore(referenceMonday.plusDays(7)));
+    }
+
+    @Test
+    void setsNextDueDateAfterPlacementForYearUnit() {
+        RecurringTaskDefinition definition = definitionRepository.save(
+                new RecurringTaskDefinition("Годовой техосмотр", 20, 1, RecurrenceUnit.YEAR));
+
+        recurringPlacementService.placeDueRecurringTasks(referenceMonday);
+
+        RecurringTaskDefinition reloaded = definitionRepository.findById(definition.getId()).orElseThrow();
+        assertNotNull(reloaded.getNextDueDate());
+        assertTrue(reloaded.getNextDueDate().isAfter(referenceMonday.plusMonths(11)));
+    }
+
+    @Test
+    void minuteAndHourUnitsRoundUpToNextDayBecauseDistributionRunsOnceADay() {
+        RecurringTaskDefinition definition = definitionRepository.save(
+                new RecurringTaskDefinition("Проверка датчика", 5, 30, RecurrenceUnit.MINUTE));
+
+        recurringPlacementService.placeDueRecurringTasks(referenceMonday);
+
+        RecurringTaskDefinition reloaded = definitionRepository.findById(definition.getId()).orElseThrow();
+        assertNotNull(reloaded.getNextDueDate());
+        // окно для поиска дня размещения — всего один день (from..from+1), раньше следующего дня не продвинется
+        assertTrue(reloaded.getNextDueDate().isAfter(referenceMonday));
+    }
+
+    @Test
     void definitionNotYetDueIsSkipped() {
-        RecurringTaskDefinition definition = new RecurringTaskDefinition("Позже", 15, 1);
+        RecurringTaskDefinition definition = new RecurringTaskDefinition("Позже", 15, 1, RecurrenceUnit.MONTH);
         definition.setNextDueDate(referenceMonday.plusYears(1));
         definitionRepository.save(definition);
 

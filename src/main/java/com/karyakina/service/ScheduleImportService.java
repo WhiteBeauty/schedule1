@@ -1,5 +1,6 @@
 package com.karyakina.service;
 
+import com.karyakina.domain.RecurrenceUnit;
 import com.karyakina.domain.RecurringTaskDefinition;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
@@ -49,7 +50,8 @@ public class ScheduleImportService {
                 scheduleService.addPlannedTask(new SupportTask(row.title(), TaskType.PLANNED, row.startTime(), row.durationMinutes()));
                 fixedCount++;
             } else {
-                recurringRepository.save(new RecurringTaskDefinition(row.title(), row.durationMinutes(), row.intervalMonths()));
+                recurringRepository.save(new RecurringTaskDefinition(
+                        row.title(), row.durationMinutes(), row.intervalMonths(), RecurrenceUnit.MONTH));
                 recurringCount++;
             }
         }

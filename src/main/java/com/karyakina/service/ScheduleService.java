@@ -264,7 +264,7 @@ public class ScheduleService {
         resolveOverlaps();
     }
 
-    private User requireOperator(Long operatorId) {
+    User requireOperator(Long operatorId) {
         User user = userRepository.findById(operatorId)
                 .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
         if (user.getRole() != User.Role.OPERATOR) {
@@ -295,19 +295,19 @@ public class ScheduleService {
                 .orElseThrow();
     }
 
-    private void validateTitle(String title) {
+    void validateTitle(String title) {
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException("Название задачи не может быть пустым");
         }
     }
 
-    private void validateDepartment(String department) {
+    void validateDepartment(String department) {
         if (department == null || department.isBlank()) {
             throw new IllegalArgumentException("Нужно указать отдел");
         }
     }
 
-    private void validatePriority(int priority) {
+    void validatePriority(int priority) {
         if (priority < SupportTask.MIN_PRIORITY || priority > SupportTask.MAX_PRIORITY) {
             throw new IllegalArgumentException(
                     "Приоритет должен быть от " + SupportTask.MIN_PRIORITY + " до " + SupportTask.MAX_PRIORITY);
@@ -320,7 +320,7 @@ public class ScheduleService {
         }
     }
 
-    private void validateDuration(int durationMinutes) {
+    void validateDuration(int durationMinutes) {
         if (durationMinutes <= 0) {
             throw new IllegalArgumentException("Длительность должна быть больше нуля");
         }

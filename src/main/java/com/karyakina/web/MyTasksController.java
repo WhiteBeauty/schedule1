@@ -81,12 +81,19 @@ public class MyTasksController {
                               RedirectAttributes redirectAttributes) {
         try {
             requireUserRole(authentication);
-            SupportTask task = new SupportTask(plannedRequest.getTitle(),
-                    TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.getDurationMinutes());
-            task.setDepartment(plannedRequest.getDepartment());
-            task.setPriority(plannedRequest.getPriority());
-            task.setCreatedBy(currentUser(authentication));
-            scheduleService.addPlannedTask(task, plannedRequest.getAddressedToId());
+            if (plannedRequest.isRecurring()) {
+                recurringPlacementService.registerRecurringPlanned(
+                        plannedRequest.getTitle(), plannedRequest.getDurationMinutes(), plannedRequest.getDepartment(),
+                        plannedRequest.getPriority(), plannedRequest.getAddressedToId(), currentUser(authentication).getId(),
+                        plannedRequest.getIntervalAmount(), plannedRequest.getRecurrenceUnit());
+            } else {
+                SupportTask task = new SupportTask(plannedRequest.getTitle(),
+                        TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.getDurationMinutes());
+                task.setDepartment(plannedRequest.getDepartment());
+                task.setPriority(plannedRequest.getPriority());
+                task.setCreatedBy(currentUser(authentication));
+                scheduleService.addPlannedTask(task, plannedRequest.getAddressedToId());
+            }
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }

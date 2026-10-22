@@ -1,5 +1,6 @@
 package com.karyakina.component;
 
+import com.karyakina.domain.RecurrenceUnit;
 import com.karyakina.domain.RecurringTaskDefinition;
 import com.karyakina.repository.RecurringTaskDefinitionRepository;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,7 @@ class RecurringTaskSchedulerTest {
     @Test
     void distributeDueRecurringTasksPlacesDueDefinitions() {
         RecurringTaskDefinition definition = definitionRepository.save(
-                new RecurringTaskDefinition("Автораспределение", 15, 1));
+                new RecurringTaskDefinition("Автораспределение", 15, 1, RecurrenceUnit.MONTH));
 
         scheduler.distributeDueRecurringTasks();
 

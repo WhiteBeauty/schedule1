@@ -1,5 +1,6 @@
 package com.karyakina.dto;
 
+import com.karyakina.domain.RecurrenceUnit;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
@@ -19,6 +20,37 @@ public class TaskRequest {
 
     /** Кому адресована заявка — null для срочной означает "в общий список, без адресата". */
     private Long addressedToId;
+
+    /** Чекбокс «Цикличная» в форме плановой задачи — только для плановой заявки. */
+    private boolean recurring;
+
+    private int intervalAmount = 1;
+
+    private RecurrenceUnit recurrenceUnit = RecurrenceUnit.MONTH;
+
+    public boolean isRecurring() {
+        return recurring;
+    }
+
+    public void setRecurring(boolean recurring) {
+        this.recurring = recurring;
+    }
+
+    public int getIntervalAmount() {
+        return intervalAmount;
+    }
+
+    public void setIntervalAmount(int intervalAmount) {
+        this.intervalAmount = intervalAmount;
+    }
+
+    public RecurrenceUnit getRecurrenceUnit() {
+        return recurrenceUnit;
+    }
+
+    public void setRecurrenceUnit(RecurrenceUnit recurrenceUnit) {
+        this.recurrenceUnit = recurrenceUnit;
+    }
 
     public String getDepartment() {
         return department;
