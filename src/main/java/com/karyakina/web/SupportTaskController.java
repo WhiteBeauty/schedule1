@@ -53,8 +53,8 @@ public class SupportTaskController {
     }
 
     @DeleteMapping("/{id}")
-    public List<SupportTask> delete(@PathVariable Long id) {
-        scheduleService.deleteTask(id);
+    public List<SupportTask> delete(@PathVariable Long id, Authentication authentication) {
+        scheduleService.deleteTask(id, currentUser(authentication).getId());
         return scheduleService.getTasks();
     }
 

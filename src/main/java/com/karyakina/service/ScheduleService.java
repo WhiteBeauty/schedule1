@@ -95,8 +95,9 @@ public class ScheduleService {
 
     @Transactional
     public void updateTask(Long id, String title, int durationMinutes, LocalDateTime newStartTime,
-                            String department, int priority) {
+                            String department, int priority, Long currentUserId) {
         SupportTask task = getTask(id);
+        requireCanManage(task, currentUserId);
 
         validateTitle(title);
         validateDuration(durationMinutes);
@@ -201,11 +202,31 @@ public class ScheduleService {
     }
 
     @Transactional
-    public void deleteTask(Long id) {
-        if (!repository.existsById(id)) {
-            throw new IllegalArgumentException("Задача не найдена");
-        }
+    public void deleteTask(Long id, Long currentUserId) {
+        SupportTask task = getTask(id);
+        requireCanManage(task, currentUserId);
         repository.deleteById(id);
+    }
+
+    /**
+     * Редактировать/удалять свою заявку можно только пока её не взял оператор
+     * (status == UNASSIGNED) — дальше ей распоряжается тот, кто её ведёт.
+     * Администратор может управлять любой заявкой в любом статусе.
+     */
+    public boolean canEditOrDelete(SupportTask task, Long userId) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (user != null && user.getRole() == User.Role.ADMIN) {
+            return true;
+        }
+        boolean isCreator = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(userId);
+        return isCreator && task.getStatus() == TaskStatus.UNASSIGNED;
+    }
+
+    private void requireCanManage(SupportTask task, Long currentUserId) {
+        if (!canEditOrDelete(task, currentUserId)) {
+            throw new IllegalArgumentException(
+                    "Редактировать или удалить можно только свою заявку, пока её не взял оператор");
+        }
     }
 
     private void addTaskAutoAssigned(SupportTask task) {

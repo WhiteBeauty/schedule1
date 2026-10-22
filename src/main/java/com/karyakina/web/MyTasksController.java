@@ -65,6 +65,7 @@ public class MyTasksController {
         model.addAttribute("activeTasks", mine.stream().filter(t -> t.getStatus() != TaskStatus.DONE).toList());
         model.addAttribute("completedTasks", mine.stream().filter(t -> t.getStatus() == TaskStatus.DONE).toList());
         model.addAttribute("isOperator", isOperator);
+        model.addAttribute("meId", me.getId());
         model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
         model.addAttribute("recurringDefinitions", recurringRepository.findAll());
         model.addAttribute("plannedRequest", new TaskRequest());

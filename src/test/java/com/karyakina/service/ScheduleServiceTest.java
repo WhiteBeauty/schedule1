@@ -2,6 +2,8 @@ package com.karyakina.service;
 
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
+import com.karyakina.domain.User;
+import com.karyakina.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -16,6 +19,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -35,6 +39,12 @@ class ScheduleServiceTest {
     @Autowired
     private ScheduleService scheduleService;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     /** Фиксированные часы — иначе тесты на SLA были бы недетерминированными в зависимости от реального времени запуска. */
     @TestConfiguration
     static class FixedClockConfig {
@@ -49,12 +59,17 @@ class ScheduleServiceTest {
     }
 
     private LocalDateTime nineAm;
+    private Long adminId;
 
     @BeforeEach
     void setUp() {
         nineAm = LocalDateTime.now()
                 .with(TemporalAdjusters.next(DayOfWeek.MONDAY))
                 .withHour(9).withMinute(0).withSecond(0).withNano(0);
+        // Задачи в этом тесте создаются системным (auto-assign) путём без createdBy —
+        // управлять ими в updateTask/deleteTask может только админ (см. canEditOrDelete).
+        adminId = userRepository.save(new User("admin_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.ADMIN)).getId();
     }
 
     @Test
@@ -155,7 +170,7 @@ class ScheduleServiceTest {
         scheduleService.addPlannedTask(taskA);
         scheduleService.addPlannedTask(taskB);
 
-        scheduleService.updateTask(taskA.getId(), "A (испр.)", 20, null, "IT", 0);
+        scheduleService.updateTask(taskA.getId(), "A (испр.)", 20, null, "IT", 0, adminId);
 
         SupportTask reloadedA = scheduleService.getTask(taskA.getId());
         SupportTask reloadedB = scheduleService.getTask(taskB.getId());
@@ -172,7 +187,7 @@ class ScheduleServiceTest {
         scheduleService.addPlannedTask(task);
 
         assertThrows(IllegalArgumentException.class,
-                () -> scheduleService.updateTask(task.getId(), "A", 25, null, "IT", 0));
+                () -> scheduleService.updateTask(task.getId(), "A", 25, null, "IT", 0, adminId));
     }
 
     @Test
@@ -182,7 +197,7 @@ class ScheduleServiceTest {
         LocalDateTime saturday = nineAm.minusDays(2);
 
         assertThrows(IllegalArgumentException.class,
-                () -> scheduleService.updateTask(task.getId(), "A", 15, saturday, "IT", 0));
+                () -> scheduleService.updateTask(task.getId(), "A", 15, saturday, "IT", 0, adminId));
     }
 
     @Test
@@ -190,13 +205,13 @@ class ScheduleServiceTest {
         SupportTask task = new SupportTask("Удалить меня", TaskType.PLANNED, nineAm, 15);
         scheduleService.addPlannedTask(task);
 
-        scheduleService.deleteTask(task.getId());
+        scheduleService.deleteTask(task.getId(), adminId);
 
         assertThrows(IllegalArgumentException.class, () -> scheduleService.getTask(task.getId()));
     }
 
     @Test
     void deletingMissingTaskThrows() {
-        assertThrows(IllegalArgumentException.class, () -> scheduleService.deleteTask(999_999L));
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.deleteTask(999_999L, adminId));
     }
 }

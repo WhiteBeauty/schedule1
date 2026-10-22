@@ -27,7 +27,7 @@
             <span th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></span>
         </p>
 
-        <form th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
+        <form th:if="${canManage}" th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 
             <label>
@@ -60,6 +60,13 @@
             <a th:href="${returnUrl}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; margin-top:10px; text-align:center;">Отмена</a>
         </form>
 
+        <div th:unless="${canManage}">
+            <p style="font-size:13px; color:var(--muted);">
+                Редактировать или удалить эту заявку нельзя: либо она не ваша, либо её уже взял оператор.
+            </p>
+            <a th:href="${returnUrl}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; text-align:center;">Назад</a>
+        </div>
+
         <form th:if="${canComplete}" th:action="@{/schedule/{id}/complete(id=${task.id}, from=${from}, date=${date})}" method="post"
               style="margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px;"
               onsubmit="return confirm('Завершить заявку?');">
@@ -67,7 +74,7 @@
             <button type="submit" style="background:var(--success); width:100%;">Завершить заявку</button>
         </form>
 
-        <form th:action="@{/schedule/{id}/delete(id=${task.id}, from=${from}, date=${date})}" method="post"
+        <form th:if="${canManage}" th:action="@{/schedule/{id}/delete(id=${task.id}, from=${from}, date=${date})}" method="post"
               style="margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px;"
               onsubmit="return confirm('Удалить задачу?');">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>

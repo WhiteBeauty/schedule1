@@ -63,11 +63,12 @@
                         <button type="submit" style="background:none;border:none;color:var(--success);cursor:pointer;padding:0;font-size:14px;">Завершить</button>
                     </form>
                     &nbsp;
-                    <a th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks')}">Изменить</a>
-                    &nbsp;
-                    <form th:action="@{/schedule/{id}/delete(id=${task.id}, from='mytasks')}" method="post"
+                    <a th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks')}"
+                       th:text="${@scheduleService.canEditOrDelete(task, meId)} ? 'Изменить' : 'Открыть'"></a>
+                    <form th:if="${@scheduleService.canEditOrDelete(task, meId)}" th:action="@{/schedule/{id}/delete(id=${task.id}, from='mytasks')}" method="post"
                           style="display:inline;" onsubmit="return confirm('Удалить задачу?');">
                         <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        &nbsp;
                         <button type="submit"
                                 style="background:none;border:none;color:var(--danger);cursor:pointer;padding:0;font-size:14px;">
                             Удалить

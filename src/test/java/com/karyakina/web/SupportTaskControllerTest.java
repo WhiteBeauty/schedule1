@@ -52,6 +52,7 @@ class SupportTaskControllerTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private String token;
+    private String adminToken;
     private Long operatorId;
 
     @BeforeEach
@@ -60,6 +61,10 @@ class SupportTaskControllerTest {
         User operator = userRepository.save(new User(username, passwordEncoder.encode("irrelevant")));
         operatorId = operator.getId();
         token = jwtService.generateToken(username);
+
+        String adminUsername = "api_admin_" + UUID.randomUUID();
+        userRepository.save(new User(adminUsername, passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
+        adminToken = jwtService.generateToken(adminUsername);
     }
 
     @Test
@@ -94,8 +99,10 @@ class SupportTaskControllerTest {
                 .filter(task -> "Удалить меня".equals(task.get("title")))
                 .findFirst().orElseThrow().get("id");
 
+        // Задача уже взята (ASSIGNED, адресована себе же) — удалить свою заявку можно только
+        // пока её не взял оператор (см. canEditOrDelete), поэтому здесь удаляем от имени админа.
         String responseBody = mockMvc.perform(delete("/api/tasks/" + createdId)
-                        .header("Authorization", "Bearer " + token))
+                        .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 

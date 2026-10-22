@@ -62,10 +62,13 @@ public class PageController {
         boolean isOperator = authentication != null
                 && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_OPERATOR"));
         model.addAttribute("isOperator", isOperator);
-        if (isOperator) {
+        if (authentication != null) {
             User me = currentUser(authentication);
-            model.addAttribute("dailyLimit", settingsService.getOperatorDailyTaskLimit());
-            model.addAttribute("myTodayCount", scheduleService.countActiveTasksToday(me));
+            model.addAttribute("meId", me.getId());
+            if (isOperator) {
+                model.addAttribute("dailyLimit", settingsService.getOperatorDailyTaskLimit());
+                model.addAttribute("myTodayCount", scheduleService.countActiveTasksToday(me));
+            }
         }
 
         return "schedule";
@@ -103,6 +106,8 @@ public class PageController {
             model.addAttribute("date", date);
             model.addAttribute("returnUrl", returnUrl(from, date));
             model.addAttribute("canComplete", canComplete(task, authentication));
+            model.addAttribute("canManage", authentication != null
+                    && scheduleService.canEditOrDelete(task, currentUser(authentication).getId()));
             return "edit-task";
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
@@ -128,10 +133,11 @@ public class PageController {
     public String editTask(@PathVariable Long id, @ModelAttribute TaskRequest editRequest,
                             @RequestParam(required = false) String from,
                             @RequestParam(required = false) String date,
-                            RedirectAttributes redirectAttributes) {
+                            Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
             scheduleService.updateTask(id, editRequest.getTitle(), editRequest.getDurationMinutes(),
-                    editRequest.getStartTime(), editRequest.getDepartment(), editRequest.getPriority());
+                    editRequest.getStartTime(), editRequest.getDepartment(), editRequest.getPriority(),
+                    currentUser(authentication).getId());
             redirectAttributes.addFlashAttribute("importMessage", "Задача обновлена");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
@@ -143,9 +149,9 @@ public class PageController {
     public String deleteTask(@PathVariable Long id,
                               @RequestParam(required = false) String from,
                               @RequestParam(required = false) String date,
-                              RedirectAttributes redirectAttributes) {
+                              Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
-            scheduleService.deleteTask(id);
+            scheduleService.deleteTask(id, currentUser(authentication).getId());
             redirectAttributes.addFlashAttribute("importMessage", "Задача удалена");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());

@@ -91,11 +91,12 @@
                         <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                         <button type="submit" class="btn-claim" th:disabled="${myTodayCount >= dailyLimit}">Взять</button>
                     </form>
-                    <a th:href="@{/schedule/{id}/edit(id=${task.id})}">Изменить</a>
-                    &nbsp;
-                    <form th:action="@{/schedule/{id}/delete(id=${task.id})}" method="post"
+                    <a th:href="@{/schedule/{id}/edit(id=${task.id})}"
+                       th:text="${meId != null and @scheduleService.canEditOrDelete(task, meId)} ? 'Изменить' : 'Открыть'"></a>
+                    <form th:if="${meId != null and @scheduleService.canEditOrDelete(task, meId)}" th:action="@{/schedule/{id}/delete(id=${task.id})}" method="post"
                           style="display:inline;" onsubmit="return confirm('Удалить задачу?');">
                         <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        &nbsp;
                         <button type="submit"
                                 style="background:none;border:none;color:var(--danger);cursor:pointer;padding:0;font-size:14px;">
                             Удалить
