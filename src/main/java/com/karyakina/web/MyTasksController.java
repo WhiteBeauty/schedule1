@@ -55,6 +55,7 @@ public class MyTasksController {
     public String myTasksPage(Model model, Authentication authentication) {
         User me = currentUser(authentication);
         boolean isOperator = hasRole(authentication, "ROLE_OPERATOR");
+        boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
         boolean isUser = hasRole(authentication, "ROLE_USER");
 
         List<SupportTask> mine = scheduleService.getTasks().stream()
@@ -67,6 +68,7 @@ public class MyTasksController {
         model.addAttribute("completedTasks", mine.stream().filter(t -> t.getStatus() == TaskStatus.DONE).toList());
         model.addAttribute("isOperator", isOperator);
         model.addAttribute("isUser", isUser);
+        model.addAttribute("canCreateTasks", isUser || isAdmin);
         model.addAttribute("meId", me.getId());
         model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
         model.addAttribute("recurringDefinitions", recurringRepository.findAll());
@@ -75,12 +77,12 @@ public class MyTasksController {
         return "my-tasks";
     }
 
-    /** Заявки создаёт только пользователь (роль USER) — оператор только выполняет. */
+    /** Заявки создаёт пользователь или админ — оператор только выполняет (может назначать админ, см. фидбэк 22.10.2026). */
     @PostMapping("/planned")
     public String addPlanned(@ModelAttribute TaskRequest plannedRequest, Authentication authentication,
                               RedirectAttributes redirectAttributes) {
         try {
-            requireUserRole(authentication);
+            requireCanCreateTasks(authentication);
             if (plannedRequest.isRecurring()) {
                 recurringPlacementService.registerRecurringPlanned(
                         plannedRequest.getTitle(), plannedRequest.getDurationMinutes(), plannedRequest.getDepartment(),
@@ -104,7 +106,7 @@ public class MyTasksController {
     public String addUrgent(@ModelAttribute TaskRequest urgentRequest, Authentication authentication,
                              RedirectAttributes redirectAttributes) {
         try {
-            requireUserRole(authentication);
+            requireCanCreateTasks(authentication);
             SupportTask task = new SupportTask(urgentRequest.getTitle(),
                     TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.getDurationMinutes());
             task.setDepartment(urgentRequest.getDepartment());
@@ -117,9 +119,9 @@ public class MyTasksController {
         return "redirect:/my-tasks";
     }
 
-    private void requireUserRole(Authentication authentication) {
-        if (!hasRole(authentication, "ROLE_USER")) {
-            throw new IllegalArgumentException("Создавать заявки может только пользователь, не оператор");
+    private void requireCanCreateTasks(Authentication authentication) {
+        if (!hasRole(authentication, "ROLE_USER") && !hasRole(authentication, "ROLE_ADMIN")) {
+            throw new IllegalArgumentException("Создавать заявки может пользователь или администратор, не оператор");
         }
     }
 

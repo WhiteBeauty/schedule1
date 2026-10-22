@@ -56,60 +56,51 @@
     </div>
 
     <div th:if="${isAdmin}">
-        <h2>По операторам — кто сколько выполнил</h2>
-        <div class="card table-scroll">
-            <table>
-                <thead>
-                <tr>
-                    <th>№</th>
-                    <th>Оператор</th>
-                    <th>Выполнено за неделю</th>
-                    <th>Нарушений SLA в его срочных</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:each="op, iter : ${operatorStats}">
-                    <td th:text="${iter.count}"></td>
-                    <td th:text="${op.username}"></td>
-                    <td th:text="${op.completedCount}"></td>
-                    <td th:text="${op.breachedCount}" th:classappend="${op.breachedCount > 0} ? 'danger'"></td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(operatorStats)}">
-                    <td colspan="4">Операторов пока нет.</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
+        <h2>По людям за неделю</h2>
+        <div class="stat-list-grid">
+            <div class="card stat-list-card" th:with="maxCompleted=${#lists.isEmpty(operatorStats) ? 0 : operatorStats[0].completedCount}">
+                <strong class="stat-list-title">Операторы — кто сколько выполнил</strong>
+                <div th:each="op, iter : ${operatorStats}" class="stat-row">
+                    <div class="stat-rank" th:text="${iter.count}"></div>
+                    <div class="stat-avatar" th:text="${#strings.toUpperCase(#strings.substring(op.username, 0, 1))}"></div>
+                    <div class="stat-row-main">
+                        <div class="stat-row-name" th:text="${op.username}"></div>
+                        <div class="stat-bar-wrap">
+                            <div class="stat-bar"
+                                 th:style="'width:' + ${maxCompleted > 0 ? (op.completedCount * 100.0 / maxCompleted) : 0} + '%;'"></div>
+                        </div>
+                    </div>
+                    <div class="stat-row-count" th:text="${op.completedCount}"></div>
+                    <span class="badge" th:classappend="${op.breachedCount > 0} ? 'badge-breach' : 'badge-ok'"
+                          th:text="${op.breachedCount} + ' наруш.'"></span>
+                </div>
+                <p th:if="${#lists.isEmpty(operatorStats)}" class="empty">Операторов пока нет.</p>
+            </div>
 
-        <h2>По пользователям — у кого сколько сломалось</h2>
-        <div class="card table-scroll">
-            <table>
-                <thead>
-                <tr>
-                    <th>№</th>
-                    <th>Пользователь</th>
-                    <th>Заявок создано за неделю</th>
-                    <th>Нарушений SLA в его срочных</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:each="u, iter : ${userStats}">
-                    <td th:text="${iter.count}"></td>
-                    <td th:text="${u.username}"></td>
-                    <td th:text="${u.createdCount}"></td>
-                    <td th:text="${u.breachedCount}" th:classappend="${u.breachedCount > 0} ? 'danger'"></td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(userStats)}">
-                    <td colspan="4">Пользователей пока нет.</td>
-                </tr>
-                </tbody>
-            </table>
+            <div class="card stat-list-card" th:with="maxCreated=${#lists.isEmpty(userStats) ? 0 : userStats[0].createdCount}">
+                <strong class="stat-list-title">Пользователи — у кого сколько сломалось</strong>
+                <div th:each="u, iter : ${userStats}" class="stat-row">
+                    <div class="stat-rank" th:text="${iter.count}"></div>
+                    <div class="stat-avatar" th:text="${#strings.toUpperCase(#strings.substring(u.username, 0, 1))}"></div>
+                    <div class="stat-row-main">
+                        <div class="stat-row-name" th:text="${u.username}"></div>
+                        <div class="stat-bar-wrap">
+                            <div class="stat-bar"
+                                 th:style="'width:' + ${maxCreated > 0 ? (u.createdCount * 100.0 / maxCreated) : 0} + '%;'"></div>
+                        </div>
+                    </div>
+                    <div class="stat-row-count" th:text="${u.createdCount}"></div>
+                    <span class="badge" th:classappend="${u.breachedCount > 0} ? 'badge-breach' : 'badge-ok'"
+                          th:text="${u.breachedCount} + ' наруш.'"></span>
+                </div>
+                <p th:if="${#lists.isEmpty(userStats)}" class="empty">Пользователей пока нет.</p>
+            </div>
         </div>
     </div>
 
     <div th:if="${isOperator}">
         <h2>Моя статистика за неделю</h2>
-        <div class="card summary-cards">
+        <div class="card summary-cards summary-cards-narrow">
             <div class="summary-card">
                 <div class="value" th:text="${myOperatorStat.completedCount}"></div>
                 <div class="label">Выполнено мной</div>
@@ -123,7 +114,7 @@
 
     <div th:if="${!isAdmin and !isOperator}">
         <h2>Моя статистика за неделю</h2>
-        <div class="card summary-cards">
+        <div class="card summary-cards summary-cards-narrow">
             <div class="summary-card">
                 <div class="value" th:text="${myUserStat.createdCount}"></div>
                 <div class="label">Заявок создано мной</div>

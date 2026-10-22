@@ -969,3 +969,106 @@ button:disabled, .btn:disabled {
     margin-top: 4px;
     font-weight: 600;
 }
+
+.summary-cards-narrow {
+    max-width: 440px;
+}
+
+/* ===== Рейтинги по людям на дашборде (день 30) ===== */
+
+.stat-list-grid {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.stat-list-card {
+    flex: 1;
+    min-width: 320px;
+}
+
+.stat-list-title {
+    display: block;
+    margin-bottom: 14px;
+    font-size: 15px;
+    font-family: var(--font-display);
+    font-weight: 600;
+}
+
+.stat-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.stat-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.stat-row:first-child {
+    padding-top: 0;
+}
+
+.stat-rank {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.stat-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.stat-row-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.stat-row-name {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+.stat-bar-wrap {
+    height: 6px;
+    background: var(--border-light);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+}
+
+.stat-bar {
+    height: 100%;
+    background: var(--primary);
+    border-radius: var(--radius-pill);
+}
+
+.stat-row-count {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 700;
+    min-width: 22px;
+    text-align: right;
+    flex-shrink: 0;
+}

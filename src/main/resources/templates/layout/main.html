@@ -21,7 +21,7 @@
         <ul class="sidebar-nav">
             <li><a class="sidebar-link" th:classappend="${activeNav == 'list'} ? ' active' : ''" th:href="@{/schedule}">
                 <span th:replace="~{fragments/icons :: list}"></span>Общий список</a></li>
-            <li sec:authorize="hasRole('USER')">
+            <li sec:authorize="hasAnyRole('USER','ADMIN')">
                 <a class="sidebar-link" th:classappend="${activeNav == 'mytasks'} ? ' active' : ''" th:href="@{/my-tasks}">
                     <span th:replace="~{fragments/icons :: users}"></span>Мои задачи</a></li>
             <li sec:authorize="hasRole('OPERATOR')">

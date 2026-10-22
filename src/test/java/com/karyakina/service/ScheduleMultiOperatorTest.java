@@ -3,6 +3,7 @@ package com.karyakina.service;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
+import com.karyakina.repository.NotificationRepository;
 import com.karyakina.repository.SupportTaskRepository;
 import com.karyakina.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +40,9 @@ class ScheduleMultiOperatorTest {
     @Autowired
     private SupportTaskRepository taskRepository;
 
+    @Autowired
+    private NotificationRepository notificationRepository;
+
     private LocalDateTime nineAm;
 
     @BeforeEach
@@ -51,7 +55,9 @@ class ScheduleMultiOperatorTest {
         // и операторы, реально существующие в БД (сидер, чужие живые аккаунты
         // из ручного тестирования), искажают расчёт "наименее загруженного"
         // для этого теста: он должен видеть ровно двух операторов, которых
-        // сам же завёл.
+        // сам же завёл. Уведомления (день 29) тоже чистим первыми — иначе их
+        // FK на app_user блокирует userRepository.deleteAll().
+        notificationRepository.deleteAll();
         taskRepository.deleteAll();
         userRepository.deleteAll();
         userRepository.save(new User("operator_" + UUID.randomUUID(), "irrelevant-hash"));
