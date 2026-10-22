@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('notifications', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
+<body>
+
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Уведомления</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
+
+<div th:fragment="pageContent" class="app-content">
+
+    <div class="message error" th:if="${importError}" th:text="${importError}"></div>
+
+    <form th:if="${!#lists.isEmpty(notifications)}" th:action="@{/notifications/mark-all-read}" method="post" style="margin-bottom: 16px;">
+        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+        <button type="submit">Отметить все прочитанными</button>
+    </form>
+
+    <div class="card table-scroll">
+        <table>
+            <thead>
+            <tr>
+                <th>№</th>
+                <th>Когда</th>
+                <th>Сообщение</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="n, iter : ${notifications}" th:style="${n.read} ? 'opacity:.6;' : ''">
+                <td th:text="${iter.count}"></td>
+                <td th:text="${#temporals.format(n.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                <td>
+                    <a th:if="${n.linkUrl}" th:href="@{${n.linkUrl}}" th:text="${n.message}"></a>
+                    <span th:unless="${n.linkUrl}" th:text="${n.message}"></span>
+                </td>
+                <td>
+                    <span class="badge" th:classappend="${n.read} ? 'badge-ok' : 'badge-breach'"
+                          th:text="${n.read} ? 'Прочитано' : 'Новое'"></span>
+                </td>
+                <td>
+                    <form th:unless="${n.read}" th:action="@{/notifications/{id}/read(id=${n.id})}" method="post" style="display:inline;">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" style="background:none;border:none;color:var(--primary);cursor:pointer;padding:0;font-size:14px;">Прочитано</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(notifications)}">
+                <td colspan="5">Пока нет уведомлений.</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+</body>
+</html>

@@ -6,9 +6,13 @@ import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.dto.TaskRequest;
 import com.karyakina.repository.UserRepository;
+import com.karyakina.service.ScheduleExportService;
 import com.karyakina.service.ScheduleService;
 import com.karyakina.service.SettingsService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,13 +31,16 @@ public class PageController {
 
     private final ScheduleService scheduleService;
     private final SettingsService settingsService;
+    private final ScheduleExportService scheduleExportService;
     private final UserRepository userRepository;
 
     public PageController(ScheduleService scheduleService,
                            SettingsService settingsService,
+                           ScheduleExportService scheduleExportService,
                            UserRepository userRepository) {
         this.scheduleService = scheduleService;
         this.settingsService = settingsService;
+        this.scheduleExportService = scheduleExportService;
         this.userRepository = userRepository;
     }
 
@@ -43,21 +50,19 @@ public class PageController {
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                 @RequestParam(required = false, defaultValue = "false") boolean onlyBreached,
+                                @RequestParam(required = false) Integer priority,
+                                @RequestParam(required = false) String department,
                                 Model model, Authentication authentication) {
         TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
-
-        List<SupportTask> tasks = scheduleService.getUnassignedTasks().stream()
-                .filter(task -> filterType == null || task.getType() == filterType)
-                .filter(task -> from == null || !task.getStartTime().toLocalDate().isBefore(from))
-                .filter(task -> to == null || !task.getStartTime().toLocalDate().isAfter(to))
-                .filter(task -> !onlyBreached || task.isSlaBreached())
-                .toList();
+        List<SupportTask> tasks = filterTasks(type, from, to, onlyBreached, priority, department);
 
         model.addAttribute("tasks", tasks);
         model.addAttribute("filterType", filterType);
         model.addAttribute("filterFrom", from);
         model.addAttribute("filterTo", to);
         model.addAttribute("filterOnlyBreached", onlyBreached);
+        model.addAttribute("filterPriority", priority);
+        model.addAttribute("filterDepartment", department);
 
         boolean isOperator = authentication != null
                 && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_OPERATOR"));
@@ -72,6 +77,40 @@ public class PageController {
         }
 
         return "schedule";
+    }
+
+    /** Экспорт в .xlsx — тот же отфильтрованный список, что сейчас на экране (те же query-параметры). */
+    @GetMapping("/schedule/export")
+    public ResponseEntity<byte[]> exportTasks(@RequestParam(required = false) String type,
+                                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                               @RequestParam(required = false, defaultValue = "false") boolean onlyBreached,
+                                               @RequestParam(required = false) Integer priority,
+                                               @RequestParam(required = false) String department) {
+        List<SupportTask> tasks = filterTasks(type, from, to, onlyBreached, priority, department);
+        byte[] xlsx = scheduleExportService.exportToExcel(tasks);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"schedule-export.xlsx\"")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(xlsx);
+    }
+
+    private List<SupportTask> filterTasks(String type, LocalDate from, LocalDate to, boolean onlyBreached,
+                                           Integer priority, String department) {
+        TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
+        String departmentFilter = (department == null || department.isBlank()) ? null : department.trim();
+
+        return scheduleService.getUnassignedTasks().stream()
+                .filter(task -> filterType == null || task.getType() == filterType)
+                .filter(task -> from == null || !task.getStartTime().toLocalDate().isBefore(from))
+                .filter(task -> to == null || !task.getStartTime().toLocalDate().isAfter(to))
+                .filter(task -> !onlyBreached || task.isSlaBreached())
+                .filter(task -> priority == null || task.getPriority() == priority)
+                .filter(task -> departmentFilter == null
+                        || (task.getDepartment() != null
+                        && task.getDepartment().toLowerCase().contains(departmentFilter.toLowerCase())))
+                .toList();
     }
 
     @PostMapping("/schedule/{id}/claim")

@@ -43,11 +43,26 @@
                 По
                 <input type="date" name="to" th:value="${filterTo}">
             </label>
+            <label class="field">
+                Приоритет
+                <select name="priority">
+                    <option value="" th:selected="${filterPriority == null}">Любой</option>
+                    <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"
+                            th:selected="${filterPriority != null and filterPriority == p}"></option>
+                </select>
+            </label>
+            <label class="field">
+                Отдел
+                <input type="text" name="department" th:value="${filterDepartment}" placeholder="любой">
+            </label>
             <label class="field checkbox-field">
                 <input type="checkbox" name="onlyBreached" value="true" th:checked="${filterOnlyBreached}">
                 Только нарушения SLA
             </label>
             <button type="submit">Применить</button>
+            <button type="submit" formmethod="get" th:formaction="@{/schedule/export}">
+                <span th:replace="~{fragments/icons :: download}"></span>Экспорт в Excel
+            </button>
             <a th:href="@{/schedule}" class="btn-muted">Сбросить</a>
         </form>
     </div>

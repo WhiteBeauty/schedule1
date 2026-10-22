@@ -1,8 +1,11 @@
 package com.karyakina.service;
 
 import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
+import com.karyakina.dto.OperatorStat;
+import com.karyakina.dto.UserCreatorStat;
 import com.karyakina.dto.WeekSlaStats;
 import com.karyakina.repository.SupportTaskRepository;
 import com.karyakina.repository.UserRepository;
@@ -10,12 +13,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -32,6 +38,9 @@ class SlaStatsServiceTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private LocalDate referenceMonday;
 
@@ -73,6 +82,71 @@ class SlaStatsServiceTest {
         assertEquals(0, stats.breachedCount());
         assertEquals(0.0, stats.breachPercentage());
         assertNull(stats.averageReactionMinutes());
+    }
+
+    @Test
+    void operatorStatsCountCompletedAndBreachedPerOperator() {
+        User operatorA = userRepository.save(new User("opA_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+        User operatorB = userRepository.save(new User("opB_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+
+        saveCompleted(operatorA, referenceMonday.atTime(9, 0));
+        saveCompleted(operatorA, referenceMonday.atTime(10, 0));
+        saveCompleted(operatorB, referenceMonday.atTime(9, 0));
+        saveBreachedUrgentForOperator(operatorA, referenceMonday.atTime(11, 0));
+
+        List<OperatorStat> stats = slaStatsService.computeOperatorStats(referenceMonday);
+
+        OperatorStat statA = stats.stream().filter(s -> s.username().equals(operatorA.getUsername())).findFirst().orElseThrow();
+        OperatorStat statB = stats.stream().filter(s -> s.username().equals(operatorB.getUsername())).findFirst().orElseThrow();
+        assertEquals(2, statA.completedCount());
+        assertEquals(1, statA.breachedCount());
+        assertEquals(1, statB.completedCount());
+        assertEquals(0, statB.breachedCount());
+    }
+
+    @Test
+    void singleOperatorStatMatchesOwnRowInFullList() {
+        User operator = userRepository.save(new User("op_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+        saveCompleted(operator, referenceMonday.atTime(9, 0));
+
+        OperatorStat stat = slaStatsService.computeOperatorStat(referenceMonday, operator.getId());
+
+        assertEquals(operator.getUsername(), stat.username());
+        assertEquals(1, stat.completedCount());
+    }
+
+    @Test
+    void userStatsCountCreatedAndBreachedPerUser() {
+        User user = userRepository.save(new User("usr_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.USER));
+
+        SupportTask task = new SupportTask("Заявка пользователя", TaskType.URGENT, referenceMonday.atTime(9, 0), 10);
+        task.setRequestedAt(referenceMonday.atTime(9, 0).minusMinutes(20));
+        task.setCreatedBy(user);
+        repository.save(task);
+
+        List<UserCreatorStat> stats = slaStatsService.computeUserStats(referenceMonday);
+        UserCreatorStat stat = stats.stream().filter(s -> s.username().equals(user.getUsername())).findFirst().orElseThrow();
+
+        assertEquals(1, stat.createdCount());
+        assertEquals(1, stat.breachedCount());
+    }
+
+    private void saveCompleted(User operator, LocalDateTime startTime) {
+        SupportTask task = new SupportTask("Выполненная", TaskType.PLANNED, startTime, 10);
+        task.setOperator(operator);
+        task.setStatus(TaskStatus.DONE);
+        repository.save(task);
+    }
+
+    private void saveBreachedUrgentForOperator(User operator, LocalDateTime startTime) {
+        SupportTask task = new SupportTask("Нарушенная", TaskType.URGENT, startTime, 10);
+        task.setRequestedAt(startTime.minusMinutes(30));
+        task.setOperator(operator);
+        repository.save(task);
     }
 
     private void saveUrgent(String title, LocalDateTime startTime, int reactionMinutes) {

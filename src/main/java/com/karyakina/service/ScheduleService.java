@@ -1,5 +1,6 @@
 package com.karyakina.service;
 
+import com.karyakina.domain.NotificationType;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
@@ -23,13 +24,15 @@ public class ScheduleService {
     private final SupportTaskRepository repository;
     private final UserRepository userRepository;
     private final SettingsService settingsService;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     public ScheduleService(SupportTaskRepository repository, UserRepository userRepository,
-                            SettingsService settingsService, Clock clock) {
+                            SettingsService settingsService, NotificationService notificationService, Clock clock) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.settingsService = settingsService;
+        this.notificationService = notificationService;
         this.clock = clock;
     }
 
@@ -152,6 +155,12 @@ public class ScheduleService {
             throw new IllegalArgumentException("Заявку уже взяли — обновите список");
         }
 
+        if (task.getCreatedBy() != null) {
+            notificationService.notify(task.getCreatedBy(), NotificationType.TASK_CLAIMED,
+                    "Оператор " + operator.getUsername() + " взял в работу вашу заявку «" + task.getTitle() + "»",
+                    "/my-tasks");
+        }
+
         resolveOverlaps();
     }
 
@@ -254,6 +263,8 @@ public class ScheduleService {
             task.setOperator(operator);
             task.setStatus(TaskStatus.ASSIGNED);
             task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
+            notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
+                    "Вам адресована новая задача «" + task.getTitle() + "»", "/my-tasks");
         } else if (addressingRequired) {
             throw new IllegalArgumentException("Плановую задачу нужно адресовать конкретному оператору");
         } else {

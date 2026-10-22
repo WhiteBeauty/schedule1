@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('dashboard', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
+<body>
+
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Дашборд</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
+
+<div th:fragment="pageContent" class="app-content">
+
+    <div class="period-nav">
+        <a th:href="@{/dashboard(date=${prevDate})}">← Пред. неделя</a>
+        <strong th:text="${weekLabel}"></strong>
+        <a th:href="@{/dashboard(date=${nextDate})}">След. неделя →</a>
+    </div>
+
+    <h2>SLA срочных заявок</h2>
+    <div class="card summary-cards">
+        <div class="summary-card">
+            <div class="value" th:text="${stats.totalUrgent}"></div>
+            <div class="label">Всего срочных заявок</div>
+        </div>
+        <div class="summary-card">
+            <div class="value" th:classappend="${stats.breachedCount > 0} ? 'danger'" th:text="${stats.breachedCount}"></div>
+            <div class="label">Нарушений SLA (&gt;15 мин)</div>
+        </div>
+        <div class="summary-card">
+            <div class="value" th:classappend="${stats.breachPercentage > 0} ? 'danger'"
+                 th:text="${#numbers.formatDecimal(stats.breachPercentage, 1, 1)} + '%'"></div>
+            <div class="label">Доля нарушений</div>
+        </div>
+        <div class="summary-card">
+            <div class="value"
+                 th:text="${stats.averageReactionMinutes != null} ? ${#numbers.formatDecimal(stats.averageReactionMinutes, 1, 1)} + ' мин' : '—'"></div>
+            <div class="label">Средняя реакция</div>
+        </div>
+    </div>
+
+    <h2>Средняя реакция по дням</h2>
+    <div class="card">
+        <div class="chart">
+            <div class="chart-column" th:each="day : ${stats.days}">
+                <div class="chart-value" th:if="${day.total > 0}" th:text="${#numbers.formatDecimal(day.averageReactionMinutes, 1, 0)} + ' мин'"></div>
+                <div class="chart-value" th:if="${day.total == 0}">—</div>
+                <div class="chart-bar-wrap">
+                    <div class="chart-bar" th:if="${day.total > 0}"
+                         th:classappend="${day.breached > 0} ? 'has-breach'"
+                         th:style="'height:' + ${T(java.lang.Math).min(day.averageReactionMinutes * 100.0 / 30, 100.0)} + '%;'"></div>
+                </div>
+                <div class="chart-day" th:text="${#temporals.format(day.day, 'dd.MM')}"></div>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${isAdmin}">
+        <h2>По операторам — кто сколько выполнил</h2>
+        <div class="card table-scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Оператор</th>
+                    <th>Выполнено за неделю</th>
+                    <th>Нарушений SLA в его срочных</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="op, iter : ${operatorStats}">
+                    <td th:text="${iter.count}"></td>
+                    <td th:text="${op.username}"></td>
+                    <td th:text="${op.completedCount}"></td>
+                    <td th:text="${op.breachedCount}" th:classappend="${op.breachedCount > 0} ? 'danger'"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(operatorStats)}">
+                    <td colspan="4">Операторов пока нет.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>По пользователям — у кого сколько сломалось</h2>
+        <div class="card table-scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Пользователь</th>
+                    <th>Заявок создано за неделю</th>
+                    <th>Нарушений SLA в его срочных</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="u, iter : ${userStats}">
+                    <td th:text="${iter.count}"></td>
+                    <td th:text="${u.username}"></td>
+                    <td th:text="${u.createdCount}"></td>
+                    <td th:text="${u.breachedCount}" th:classappend="${u.breachedCount > 0} ? 'danger'"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(userStats)}">
+                    <td colspan="4">Пользователей пока нет.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div th:if="${isOperator}">
+        <h2>Моя статистика за неделю</h2>
+        <div class="card summary-cards">
+            <div class="summary-card">
+                <div class="value" th:text="${myOperatorStat.completedCount}"></div>
+                <div class="label">Выполнено мной</div>
+            </div>
+            <div class="summary-card">
+                <div class="value" th:classappend="${myOperatorStat.breachedCount > 0} ? 'danger'" th:text="${myOperatorStat.breachedCount}"></div>
+                <div class="label">Нарушений SLA в моих срочных</div>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${!isAdmin and !isOperator}">
+        <h2>Моя статистика за неделю</h2>
+        <div class="card summary-cards">
+            <div class="summary-card">
+                <div class="value" th:text="${myUserStat.createdCount}"></div>
+                <div class="label">Заявок создано мной</div>
+            </div>
+            <div class="summary-card">
+                <div class="value" th:classappend="${myUserStat.breachedCount > 0} ? 'danger'" th:text="${myUserStat.breachedCount}"></div>
+                <div class="label">Нарушений SLA в моих срочных</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+</body>
+</html>
