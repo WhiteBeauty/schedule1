@@ -56,7 +56,7 @@
         <table>
             <thead>
             <tr>
-                <th>ID</th>
+                <th>№</th>
                 <th>Тип</th>
                 <th>Задача</th>
                 <th>Отдел</th>
@@ -68,8 +68,8 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="task : ${tasks}">
-                <td th:text="${task.id}"></td>
+            <tr th:each="task, iter : ${tasks}">
+                <td th:text="${iter.count}"></td>
                 <td>
                     <span class="badge"
                           th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
@@ -120,7 +120,7 @@
                 if (document.visibilityState === 'visible') {
                     window.location.reload();
                 }
-            }, 10000);
+            }, 4000);
         })();
     </script>
 

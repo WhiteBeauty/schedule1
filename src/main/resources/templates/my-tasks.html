@@ -5,7 +5,7 @@
 <body>
 
 <div th:fragment="topbarLeft" class="topbar-left">
-    <span class="topbar-title">Моё расписание</span>
+    <span class="topbar-title" th:text="${isOperator} ? 'Моё расписание' : 'Мои задачи'"></span>
 </div>
 <div th:fragment="topbarRight" class="topbar-right"></div>
 
@@ -14,227 +14,249 @@
     <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
-    <h2>Активные</h2>
-    <div class="card table-scroll">
-        <table>
-            <thead>
-            <tr>
-                <th>ID</th>
-                <th>Тип</th>
-                <th>Задача</th>
-                <th>Отдел</th>
-                <th>Приоритет</th>
-                <th>Статус</th>
-                <th th:if="${!isOperator}">Оператор</th>
-                <th th:if="${isOperator}">Создал</th>
-                <th>Начало</th>
-                <th>Конец</th>
-                <th>Действия</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr th:each="task : ${activeTasks}">
-                <td th:text="${task.id}"></td>
-                <td>
-                    <span class="badge"
-                          th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
-                          th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
-                </td>
-                <td th:text="${task.title}"></td>
-                <td th:text="${task.department} ?: '—'"></td>
-                <td>
-                    <span class="priority-badge">
-                        <span class="priority-dot" th:style="'background: var(--priority-' + ${task.priority} + ')'"></span>
-                        <span th:text="${task.priority}"></span>
-                    </span>
-                </td>
-                <td>
-                    <span class="badge" th:classappend="${task.status.name() == 'UNASSIGNED'} ? 'badge-breach' : 'badge-planned'"
-                          th:text="${task.status.name() == 'UNASSIGNED'} ? 'В общем списке' : 'Взята'"></span>
-                </td>
-                <td th:if="${!isOperator}" th:text="${task.operatorUsername} ?: '—'"></td>
-                <td th:if="${isOperator}" th:text="${task.createdByUsername} ?: '—'"></td>
-                <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
-                <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
-                <td style="white-space: nowrap;">
-                    <form th:if="${task.status.name() == 'ASSIGNED'}" th:action="@{/schedule/{id}/complete(id=${task.id}, from='mytasks')}" method="post"
-                          style="display:inline;" onsubmit="return confirm('Завершить заявку?');">
-                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                        <button type="submit" style="background:none;border:none;color:var(--success);cursor:pointer;padding:0;font-size:14px;">Завершить</button>
-                    </form>
-                    &nbsp;
-                    <a th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks')}"
-                       th:text="${@scheduleService.canEditOrDelete(task, meId)} ? 'Изменить' : 'Открыть'"></a>
-                    <form th:if="${@scheduleService.canEditOrDelete(task, meId)}" th:action="@{/schedule/{id}/delete(id=${task.id}, from='mytasks')}" method="post"
-                          style="display:inline;" onsubmit="return confirm('Удалить задачу?');">
-                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <div class="segmented">
+        <button type="button" id="tabActiveBtn" class="active" onclick="showTab('active')">
+            Активные (<span th:text="${#lists.size(activeTasks)}"></span>)
+        </button>
+        <button type="button" id="tabCompletedBtn" onclick="showTab('completed')">
+            Завершённые (<span th:text="${#lists.size(completedTasks)}"></span>)
+        </button>
+    </div>
+
+    <div id="tabActive">
+        <div class="card table-scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Тип</th>
+                    <th>Задача</th>
+                    <th>Отдел</th>
+                    <th>Приоритет</th>
+                    <th>Статус</th>
+                    <th th:if="${!isOperator}">Оператор</th>
+                    <th th:if="${isOperator}">Создал</th>
+                    <th>Начало</th>
+                    <th>Конец</th>
+                    <th>Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="task, iter : ${activeTasks}">
+                    <td th:text="${iter.count}"></td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
+                              th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
+                    </td>
+                    <td th:text="${task.title}"></td>
+                    <td th:text="${task.department} ?: '—'"></td>
+                    <td>
+                        <span class="priority-badge">
+                            <span class="priority-dot" th:style="'background: var(--priority-' + ${task.priority} + ')'"></span>
+                            <span th:text="${task.priority}"></span>
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge" th:classappend="${task.status.name() == 'UNASSIGNED'} ? 'badge-breach' : 'badge-planned'"
+                              th:text="${task.status.name() == 'UNASSIGNED'} ? 'В общем списке' : 'Взята'"></span>
+                    </td>
+                    <td th:if="${!isOperator}" th:text="${task.operatorUsername} ?: '—'"></td>
+                    <td th:if="${isOperator}" th:text="${task.createdByUsername} ?: '—'"></td>
+                    <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td style="white-space: nowrap;">
+                        <form th:if="${task.status.name() == 'ASSIGNED'}" th:action="@{/schedule/{id}/complete(id=${task.id}, from='mytasks')}" method="post"
+                              style="display:inline;" onsubmit="return confirm('Завершить заявку?');">
+                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" style="background:none;border:none;color:var(--success);cursor:pointer;padding:0;font-size:14px;">Завершить</button>
+                        </form>
                         &nbsp;
-                        <button type="submit"
-                                style="background:none;border:none;color:var(--danger);cursor:pointer;padding:0;font-size:14px;">
-                            Удалить
-                        </button>
-                    </form>
-                </td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(activeTasks)}">
-                <td colspan="10">Пока пусто.</td>
-            </tr>
-            </tbody>
-        </table>
-    </div>
-
-    <h2>Завершённые</h2>
-    <div class="card table-scroll">
-        <table>
-            <thead>
-            <tr>
-                <th>ID</th>
-                <th>Тип</th>
-                <th>Задача</th>
-                <th>Отдел</th>
-                <th>Приоритет</th>
-                <th>Начало</th>
-                <th>Конец</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr th:each="task : ${completedTasks}" style="opacity:.6; text-decoration: line-through;">
-                <td th:text="${task.id}"></td>
-                <td>
-                    <span class="badge"
-                          th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
-                          th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
-                </td>
-                <td th:text="${task.title}"></td>
-                <td th:text="${task.department} ?: '—'"></td>
-                <td th:text="${task.priority}"></td>
-                <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
-                <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(completedTasks)}" style="opacity:1; text-decoration:none;">
-                <td colspan="7">Пока нет завершённых.</td>
-            </tr>
-            </tbody>
-        </table>
-    </div>
-
-    <h2>Добавить задачу</h2>
-    <div class="forms">
-        <div class="card form-card">
-            <form th:action="@{/my-tasks/planned}" th:object="${plannedRequest}" method="post">
-                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                <strong>Плановая работа</strong>
-                <label>
-                    Название
-                    <input type="text" th:field="*{title}" required>
-                </label>
-                <label>
-                    Длительность, мин (не больше 20)
-                    <input type="number" th:field="*{durationMinutes}" min="1" max="20" required>
-                </label>
-                <label>
-                    Начало
-                    <input type="datetime-local" th:field="*{startTime}" required>
-                </label>
-                <label>
-                    Отдел
-                    <input type="text" th:field="*{department}" required>
-                </label>
-                <label>
-                    Приоритет (0 — низший, 7 — высший)
-                    <select th:field="*{priority}">
-                        <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
-                    </select>
-                </label>
-                <label>
-                    Адресовать оператору
-                    <select th:field="*{addressedToId}" required>
-                        <option value="">— выберите оператора —</option>
-                        <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
-                    </select>
-                </label>
-                <button type="submit">Добавить плановую</button>
-            </form>
-        </div>
-
-        <div class="card form-card">
-            <form th:action="@{/my-tasks/urgent}" th:object="${urgentRequest}" method="post">
-                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                <strong>Срочная заявка</strong>
-                <label>
-                    Название
-                    <input type="text" th:field="*{title}" required>
-                </label>
-                <label>
-                    Длительность, мин (не больше 20)
-                    <input type="number" th:field="*{durationMinutes}" min="1" max="20" required>
-                </label>
-                <label>
-                    Отдел
-                    <input type="text" th:field="*{department}" required>
-                </label>
-                <label>
-                    Приоритет (0 — низший, 7 — высший)
-                    <select th:field="*{priority}">
-                        <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
-                    </select>
-                </label>
-                <div th:replace="~{fragments/priority-legend :: full}"></div>
-                <label>
-                    Адресовать оператору (необязательно)
-                    <select th:field="*{addressedToId}">
-                        <option value="">— не адресовать, в общий список —</option>
-                        <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
-                    </select>
-                </label>
-                <p>Время начала подставится автоматически — сейчас. Цель — реакция не дольше 15 минут.</p>
-                <button type="submit">Добавить срочную</button>
-            </form>
-        </div>
-
-        <div class="card form-card">
-            <form th:action="@{/my-tasks/import}" method="post" enctype="multipart/form-data">
-                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                <strong>Импорт плановых работ</strong>
-                <label>
-                    Файл (.csv или .xlsx)
-                    <input type="file" name="file" accept=".csv,.xlsx" required>
-                </label>
-                <p>Колонки: type,title,duration_minutes,date,interval_months</p>
-                <button type="submit">Импортировать</button>
-            </form>
+                        <a th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks')}"
+                           th:text="${@scheduleService.canEditOrDelete(task, meId)} ? 'Изменить' : 'Открыть'"></a>
+                        <form th:if="${@scheduleService.canEditOrDelete(task, meId)}" th:action="@{/schedule/{id}/delete(id=${task.id}, from='mytasks')}" method="post"
+                              style="display:inline;" onsubmit="return confirm('Удалить задачу?');">
+                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            &nbsp;
+                            <button type="submit"
+                                    style="background:none;border:none;color:var(--danger);cursor:pointer;padding:0;font-size:14px;">
+                                Удалить
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(activeTasks)}">
+                    <td colspan="10">Пока пусто.</td>
+                </tr>
+                </tbody>
+            </table>
         </div>
     </div>
 
-    <h2>Повторяющиеся работы</h2>
-    <div class="card">
-        <form th:action="@{/my-tasks/distribute}" method="post" style="margin-bottom: 16px;">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-            <button type="submit">Распределить по расписанию</button>
-        </form>
-        <table>
-            <thead>
-            <tr>
-                <th>ID</th>
-                <th>Название</th>
-                <th>Длительность</th>
-                <th>Периодичность</th>
-                <th>Следующее распределение</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr th:each="def : ${recurringDefinitions}">
-                <td th:text="${def.id}"></td>
-                <td th:text="${def.title}"></td>
-                <td th:text="${def.durationMinutes} + ' мин'"></td>
-                <td th:text="'раз в ' + ${def.intervalMonths} + ' мес.'"></td>
-                <td th:text="${def.nextDueDate} ? ${#temporals.format(def.nextDueDate, 'dd.MM.yyyy')} : 'ещё не распределялась'"></td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(recurringDefinitions)}">
-                <td colspan="5">Пока нет — появятся после импорта файла со строками типа RECURRING</td>
-            </tr>
-            </tbody>
-        </table>
+    <div id="tabCompleted" style="display:none;">
+        <div class="card table-scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Тип</th>
+                    <th>Задача</th>
+                    <th>Отдел</th>
+                    <th>Приоритет</th>
+                    <th>Начало</th>
+                    <th>Конец</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="task, iter : ${completedTasks}" style="opacity:.6; text-decoration: line-through;">
+                    <td th:text="${iter.count}"></td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
+                              th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
+                    </td>
+                    <td th:text="${task.title}"></td>
+                    <td th:text="${task.department} ?: '—'"></td>
+                    <td th:text="${task.priority}"></td>
+                    <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(completedTasks)}" style="opacity:1; text-decoration:none;">
+                    <td colspan="7">Пока нет завершённых.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function showTab(tab) {
+            document.getElementById('tabActive').style.display = tab === 'active' ? '' : 'none';
+            document.getElementById('tabCompleted').style.display = tab === 'completed' ? '' : 'none';
+            document.getElementById('tabActiveBtn').classList.toggle('active', tab === 'active');
+            document.getElementById('tabCompletedBtn').classList.toggle('active', tab === 'completed');
+        }
+    </script>
+
+    <div th:if="${isUser}">
+        <h2>Добавить задачу</h2>
+        <div class="forms">
+            <div class="card form-card">
+                <form th:action="@{/my-tasks/planned}" th:object="${plannedRequest}" method="post">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <strong>Плановая работа</strong>
+                    <label>
+                        Название
+                        <input type="text" th:field="*{title}" required>
+                    </label>
+                    <label>
+                        Длительность, мин (не больше 20)
+                        <input type="number" th:field="*{durationMinutes}" min="1" max="20" required>
+                    </label>
+                    <label>
+                        Начало
+                        <input type="datetime-local" th:field="*{startTime}" required>
+                    </label>
+                    <label>
+                        Отдел
+                        <input type="text" th:field="*{department}" required>
+                    </label>
+                    <label>
+                        Приоритет (0 — низший, 7 — высший)
+                        <select th:field="*{priority}">
+                            <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
+                        </select>
+                    </label>
+                    <label>
+                        Адресовать оператору
+                        <select th:field="*{addressedToId}" required>
+                            <option value="">— выберите оператора —</option>
+                            <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
+                        </select>
+                    </label>
+                    <button type="submit">Добавить плановую</button>
+                </form>
+            </div>
+
+            <div class="card form-card">
+                <form th:action="@{/my-tasks/urgent}" th:object="${urgentRequest}" method="post">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <strong>Срочная заявка</strong>
+                    <label>
+                        Название
+                        <input type="text" th:field="*{title}" required>
+                    </label>
+                    <label>
+                        Длительность, мин (не больше 20)
+                        <input type="number" th:field="*{durationMinutes}" min="1" max="20" required>
+                    </label>
+                    <label>
+                        Отдел
+                        <input type="text" th:field="*{department}" required>
+                    </label>
+                    <label>
+                        Приоритет (0 — низший, 7 — высший)
+                        <select th:field="*{priority}">
+                            <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
+                        </select>
+                    </label>
+                    <div th:replace="~{fragments/priority-legend :: full}"></div>
+                    <label>
+                        Адресовать оператору (необязательно)
+                        <select th:field="*{addressedToId}">
+                            <option value="">— не адресовать, в общий список —</option>
+                            <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
+                        </select>
+                    </label>
+                    <p>Время начала подставится автоматически — сейчас. Цель — реакция не дольше 15 минут.</p>
+                    <button type="submit">Добавить срочную</button>
+                </form>
+            </div>
+
+            <div class="card form-card">
+                <form th:action="@{/my-tasks/import}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <strong>Импорт плановых работ</strong>
+                    <label>
+                        Файл (.csv или .xlsx)
+                        <input type="file" name="file" accept=".csv,.xlsx" required>
+                    </label>
+                    <p>Колонки: type,title,duration_minutes,date,interval_months</p>
+                    <button type="submit">Импортировать</button>
+                </form>
+            </div>
+        </div>
+
+        <h2>Повторяющиеся работы</h2>
+        <div class="card">
+            <form th:action="@{/my-tasks/distribute}" method="post" style="margin-bottom: 16px;">
+                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit">Распределить по расписанию</button>
+            </form>
+            <table>
+                <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Название</th>
+                    <th>Длительность</th>
+                    <th>Периодичность</th>
+                    <th>Следующее распределение</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="def, iter : ${recurringDefinitions}">
+                    <td th:text="${iter.count}"></td>
+                    <td th:text="${def.title}"></td>
+                    <td th:text="${def.durationMinutes} + ' мин'"></td>
+                    <td th:text="'раз в ' + ${def.intervalMonths} + ' мес.'"></td>
+                    <td th:text="${def.nextDueDate} ? ${#temporals.format(def.nextDueDate, 'dd.MM.yyyy')} : 'ещё не распределялась'"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(recurringDefinitions)}">
+                    <td colspan="5">Пока нет — появятся после импорта файла со строками типа RECURRING</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 
 </div>

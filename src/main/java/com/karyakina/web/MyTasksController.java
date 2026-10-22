@@ -55,6 +55,7 @@ public class MyTasksController {
     public String myTasksPage(Model model, Authentication authentication) {
         User me = currentUser(authentication);
         boolean isOperator = hasRole(authentication, "ROLE_OPERATOR");
+        boolean isUser = hasRole(authentication, "ROLE_USER");
 
         List<SupportTask> mine = scheduleService.getTasks().stream()
                 .filter(task -> isOperator
@@ -65,6 +66,7 @@ public class MyTasksController {
         model.addAttribute("activeTasks", mine.stream().filter(t -> t.getStatus() != TaskStatus.DONE).toList());
         model.addAttribute("completedTasks", mine.stream().filter(t -> t.getStatus() == TaskStatus.DONE).toList());
         model.addAttribute("isOperator", isOperator);
+        model.addAttribute("isUser", isUser);
         model.addAttribute("meId", me.getId());
         model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
         model.addAttribute("recurringDefinitions", recurringRepository.findAll());
@@ -73,10 +75,12 @@ public class MyTasksController {
         return "my-tasks";
     }
 
+    /** Заявки создаёт только пользователь (роль USER) — оператор только выполняет. */
     @PostMapping("/planned")
     public String addPlanned(@ModelAttribute TaskRequest plannedRequest, Authentication authentication,
                               RedirectAttributes redirectAttributes) {
         try {
+            requireUserRole(authentication);
             SupportTask task = new SupportTask(plannedRequest.getTitle(),
                     TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.getDurationMinutes());
             task.setDepartment(plannedRequest.getDepartment());
@@ -93,6 +97,7 @@ public class MyTasksController {
     public String addUrgent(@ModelAttribute TaskRequest urgentRequest, Authentication authentication,
                              RedirectAttributes redirectAttributes) {
         try {
+            requireUserRole(authentication);
             SupportTask task = new SupportTask(urgentRequest.getTitle(),
                     TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.getDurationMinutes());
             task.setDepartment(urgentRequest.getDepartment());
@@ -103,6 +108,12 @@ public class MyTasksController {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }
         return "redirect:/my-tasks";
+    }
+
+    private void requireUserRole(Authentication authentication) {
+        if (!hasRole(authentication, "ROLE_USER")) {
+            throw new IllegalArgumentException("Создавать заявки может только пользователь, не оператор");
+        }
     }
 
     @PostMapping("/import")
