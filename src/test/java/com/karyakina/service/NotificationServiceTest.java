@@ -82,4 +82,21 @@ class NotificationServiceTest {
 
         assertEquals(0, notificationService.countUnread(recipient.getId()));
     }
+
+    @Test
+    void sendAdminMessageCreatesAdminMessageNotification() {
+        notificationService.sendAdminMessage(recipient, "  Загляните в настройки отдела.  ");
+
+        List<Notification> list = notificationService.findForUser(recipient.getId());
+        assertEquals(1, list.size());
+        assertEquals(NotificationType.ADMIN_MESSAGE, list.get(0).getType());
+        assertEquals("Загляните в настройки отдела.", list.get(0).getMessage());
+        assertFalse(list.get(0).isRead());
+    }
+
+    @Test
+    void sendAdminMessageRejectsBlankText() {
+        assertThrows(IllegalArgumentException.class, () -> notificationService.sendAdminMessage(recipient, "   "));
+        assertThrows(IllegalArgumentException.class, () -> notificationService.sendAdminMessage(recipient, null));
+    }
 }

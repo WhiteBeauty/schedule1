@@ -29,6 +29,7 @@
                 <th>Логин</th>
                 <th>Новый пароль</th>
                 <th>Роль</th>
+                <th>Сообщение</th>
                 <th>Действия</th>
             </tr>
             </thead>
@@ -45,6 +46,13 @@
                     <select name="role" th:form="'edit-form-' + ${u.id}" style="width:auto;">
                         <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == u.role}"></option>
                     </select>
+                </td>
+                <td>
+                    <form th:action="@{/admin/users/{id}/message(id=${u.id})}" method="post" style="display:flex; gap:6px;">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <input type="text" name="text" placeholder="сообщение…" required style="width:160px;">
+                        <button type="submit">Отправить</button>
+                    </form>
                 </td>
                 <td style="white-space:nowrap;">
                     <button type="submit" th:form="'edit-form-' + ${u.id}">Сохранить</button>

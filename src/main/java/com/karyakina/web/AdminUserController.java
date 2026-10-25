@@ -2,6 +2,7 @@ package com.karyakina.web;
 
 import com.karyakina.domain.User;
 import com.karyakina.repository.UserRepository;
+import com.karyakina.service.NotificationService;
 import com.karyakina.service.UserAdminService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -18,10 +19,13 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AdminUserController {
 
     private final UserAdminService userAdminService;
+    private final NotificationService notificationService;
     private final UserRepository userRepository;
 
-    public AdminUserController(UserAdminService userAdminService, UserRepository userRepository) {
+    public AdminUserController(UserAdminService userAdminService, NotificationService notificationService,
+                                UserRepository userRepository) {
         this.userAdminService = userAdminService;
+        this.notificationService = notificationService;
         this.userRepository = userRepository;
     }
 
@@ -50,6 +54,19 @@ public class AdminUserController {
         try {
             userAdminService.deleteUser(id, currentUser(authentication).getId());
             redirectAttributes.addFlashAttribute("settingsMessage", "Пользователь удалён");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
+    @PostMapping("/{id}/message")
+    public String sendMessage(@PathVariable Long id, @RequestParam String text, RedirectAttributes redirectAttributes) {
+        try {
+            User recipient = userRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
+            notificationService.sendAdminMessage(recipient, text);
+            redirectAttributes.addFlashAttribute("settingsMessage", "Сообщение отправлено");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
         }

@@ -29,6 +29,15 @@ public class NotificationService {
         repository.save(notification);
     }
 
+    /** Произвольное сообщение от админа конкретному пользователю/оператору (день 34). */
+    @Transactional
+    public void sendAdminMessage(User recipient, String text) {
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("Текст сообщения не может быть пустым");
+        }
+        notify(recipient, NotificationType.ADMIN_MESSAGE, text.trim(), null);
+    }
+
     public List<Notification> findForUser(Long userId) {
         return repository.findAllByRecipientIdOrderByCreatedAtDesc(userId);
     }
