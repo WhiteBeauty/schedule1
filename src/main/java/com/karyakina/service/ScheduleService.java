@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -388,6 +389,72 @@ public class ScheduleService {
         }
 
         resolveOverlaps();
+    }
+
+    /**
+     * Таймер на взятие срочной заявки (день 38) — чем выше приоритет, тем
+     * меньше времени даём операторам среагировать самим, прежде чем система
+     * назначит её сама на наименее загруженного. Минуты от момента, когда
+     * включился SLA-таймер ({@code requestedAt}, см. {@link #approveTask}) —
+     * не от создания, та же логика, что и у самого SLA.
+     */
+    private static int claimTimeoutMinutes(int priority) {
+        return switch (priority) {
+            case 7 -> 5;
+            case 6 -> 10;
+            case 5 -> 15;
+            case 4 -> 20;
+            case 3 -> 30;
+            case 2 -> 45;
+            case 1 -> 60;
+            default -> 90;
+        };
+    }
+
+    /**
+     * Проходит по всем неадресованным срочным заявкам в общем списке и
+     * назначает просроченные (никто не взял за отведённое по приоритету
+     * время) на наименее загруженного оператора — дневной лимит здесь
+     * намеренно не проверяем: раз никто не взял добровольно, систему это
+     * уже не должно останавливать, иначе просроченная заявка зависнет
+     * навсегда. Вызывается и по расписанию ({@code UrgentAutoAssignScheduler}),
+     * и вручную кнопкой на общем списке.
+     */
+    @Transactional
+    public int autoAssignOverdueUrgentTasks() {
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        List<SupportTask> overdue = getUnassignedTasks().stream()
+                .filter(t -> t.getType() == TaskType.URGENT)
+                .filter(t -> t.getRequestedAt() != null)
+                .filter(t -> Duration.between(t.getRequestedAt(), now).toMinutes() >= claimTimeoutMinutes(t.getPriority()))
+                .toList();
+
+        int assignedCount = 0;
+        for (SupportTask task : overdue) {
+            User operator = pickLeastLoadedOperator();
+            LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
+
+            int updated = repository.claim(task.getId(), operator, placedStart);
+            if (updated == 0) {
+                continue;
+            }
+            assignedCount++;
+
+            notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
+                    "Вам автоматически назначена просроченная заявка «" + task.getTitle()
+                            + "» — её никто не взял вовремя", "/my-tasks");
+            if (task.getCreatedBy() != null) {
+                notificationService.notify(task.getCreatedBy(), NotificationType.TASK_CLAIMED,
+                        "Заявка «" + task.getTitle() + "» автоматически назначена оператору "
+                                + operator.getUsername() + " — никто не взял её вовремя", "/my-tasks");
+            }
+        }
+
+        if (assignedCount > 0) {
+            resolveOverlaps();
+        }
+        return assignedCount;
     }
 
     /** Сколько активных (не DONE) задач уже стоит сегодня у оператора — для дневного лимита. */

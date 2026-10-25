@@ -113,6 +113,15 @@ public class PageController {
                 .toList();
     }
 
+    /** Ручной запуск автоназначения просроченных срочных (день 38) — обычно это делает планировщик раз в минуту. */
+    @PostMapping("/schedule/auto-assign-overdue")
+    public String autoAssignOverdue(RedirectAttributes redirectAttributes) {
+        int assigned = scheduleService.autoAssignOverdueUrgentTasks();
+        redirectAttributes.addFlashAttribute("importMessage",
+                assigned > 0 ? "Автоназначено просроченных заявок: " + assigned : "Просроченных заявок нет");
+        return "redirect:/schedule";
+    }
+
     @PostMapping("/schedule/{id}/claim")
     public String claimTask(@PathVariable Long id, Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
