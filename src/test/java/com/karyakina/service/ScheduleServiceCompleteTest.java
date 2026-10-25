@@ -121,4 +121,51 @@ class ScheduleServiceCompleteTest {
 
         assertThrows(IllegalArgumentException.class, () -> scheduleService.completeTask(task.getId(), operator.getId()));
     }
+
+    @Test
+    void assignedOperatorCanSetComplexity() {
+        SupportTask task = assignedTask();
+
+        scheduleService.setComplexity(task.getId(), operator.getId(), 5);
+
+        assertEquals(5, scheduleService.getTask(task.getId()).getComplexity());
+    }
+
+    @Test
+    void operatorCanChangeComplexityAfterCompletion() {
+        SupportTask task = assignedTask();
+        scheduleService.setComplexity(task.getId(), operator.getId(), 3);
+        scheduleService.completeTask(task.getId(), operator.getId());
+
+        scheduleService.setComplexity(task.getId(), operator.getId(), 7);
+
+        assertEquals(7, scheduleService.getTask(task.getId()).getComplexity());
+    }
+
+    @Test
+    void unrelatedOperatorCannotSetComplexity() {
+        SupportTask task = assignedTask();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> scheduleService.setComplexity(task.getId(), otherOperator.getId(), 4));
+    }
+
+    @Test
+    void cannotSetComplexityOnUnassignedTask() {
+        SupportTask task = new SupportTask("Заявка", TaskType.URGENT, nineAm, 15);
+        task.setDepartment("IT");
+        task.setPriority(2);
+        task.setCreatedBy(creator);
+        scheduleService.addUrgentTask(task, null);
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.setComplexity(task.getId(), operator.getId(), 4));
+    }
+
+    @Test
+    void complexityOutOfRangeIsRejected() {
+        SupportTask task = assignedTask();
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.setComplexity(task.getId(), operator.getId(), 0));
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.setComplexity(task.getId(), operator.getId(), 8));
+    }
 }

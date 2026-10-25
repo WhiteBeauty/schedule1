@@ -27,6 +27,9 @@ public class SupportTask {
     public static final int MIN_PRIORITY = 0;
     public static final int MAX_PRIORITY = 7;
 
+    public static final int MIN_COMPLEXITY = 1;
+    public static final int MAX_COMPLEXITY = 7;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -46,8 +49,15 @@ public class SupportTask {
     /** Отдел, от которого заявка. */
     private String department;
 
-    /** Приоритет 0 (низший) — 7 (высший), у каждого своя цветовая легенда в интерфейсе (день 25). */
+    /** Приоритет 0 (низший) — 7 (высший), у каждого своя цветовая легенда в интерфейсе (день 25). Ставит создатель. */
     private int priority;
+
+    /**
+     * Сложность 1 (низшая) — 7 (высшая) — субъективная оценка САМОГО ОПЕРАТОРА, который
+     * ведёт задачу (день 33), в отличие от приоритета, который ставит создатель. Null —
+     * ещё не оценена. Можно менять и после завершения, если оператор "не угадал" заранее.
+     */
+    private Integer complexity;
 
     @Enumerated(EnumType.STRING)
     private TaskStatus status = TaskStatus.UNASSIGNED;
@@ -156,6 +166,14 @@ public class SupportTask {
 
     public void setPriority(int priority) {
         this.priority = priority;
+    }
+
+    public Integer getComplexity() {
+        return complexity;
+    }
+
+    public void setComplexity(Integer complexity) {
+        this.complexity = complexity;
     }
 
     public TaskStatus getStatus() {

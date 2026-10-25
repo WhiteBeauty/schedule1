@@ -184,6 +184,23 @@ public class PageController {
         return "redirect:" + returnUrl(from, date);
     }
 
+    @PostMapping("/schedule/{id}/complexity")
+    public String setComplexity(@PathVariable Long id, @RequestParam(required = false) Integer complexity,
+                                 @RequestParam(required = false) String from,
+                                 @RequestParam(required = false) String date,
+                                 Authentication authentication, RedirectAttributes redirectAttributes) {
+        try {
+            if (complexity == null) {
+                throw new IllegalArgumentException("Выберите значение сложности");
+            }
+            scheduleService.setComplexity(id, currentUser(authentication).getId(), complexity);
+            redirectAttributes.addFlashAttribute("importMessage", "Сложность обновлена");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+        }
+        return "redirect:" + returnUrl(from, date);
+    }
+
     @PostMapping("/schedule/{id}/delete")
     public String deleteTask(@PathVariable Long id,
                               @RequestParam(required = false) String from,

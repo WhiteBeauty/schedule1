@@ -210,6 +210,30 @@ public class ScheduleService {
         task.setCompletedBy(currentUser);
     }
 
+    /**
+     * Сложность (1–7) — субъективная оценка оператора, который ведёт задачу
+     * (день 33), в отличие от приоритета, который ставит создатель. Можно
+     * указать, как только задача у него в работе (ASSIGNED), и поменять потом,
+     * даже после завершения (DONE) — если оператор "не угадал" заранее.
+     */
+    @Transactional
+    public void setComplexity(Long taskId, Long operatorId, int complexity) {
+        if (complexity < SupportTask.MIN_COMPLEXITY || complexity > SupportTask.MAX_COMPLEXITY) {
+            throw new IllegalArgumentException(
+                    "Сложность должна быть от " + SupportTask.MIN_COMPLEXITY + " до " + SupportTask.MAX_COMPLEXITY);
+        }
+
+        SupportTask task = getTask(taskId);
+        if (task.getStatus() == TaskStatus.UNASSIGNED) {
+            throw new IllegalArgumentException("Сложность можно указать только для заявки, которая уже в работе");
+        }
+        if (task.getOperator() == null || !task.getOperator().getId().equals(operatorId)) {
+            throw new IllegalArgumentException("Указать сложность может только оператор, который ведёт эту заявку");
+        }
+
+        task.setComplexity(complexity);
+    }
+
     @Transactional
     public void deleteTask(Long id, Long currentUserId) {
         SupportTask task = getTask(id);

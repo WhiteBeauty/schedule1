@@ -33,6 +33,7 @@
                     <th>Задача</th>
                     <th>Отдел</th>
                     <th>Приоритет</th>
+                    <th th:if="${isOperator}">Сложность</th>
                     <th>Статус</th>
                     <th th:if="${!isOperator}">Оператор</th>
                     <th th:if="${isOperator}">Создал</th>
@@ -56,6 +57,18 @@
                             <span class="priority-dot" th:style="'background: var(--priority-' + ${task.priority} + ')'"></span>
                             <span th:text="${task.priority}"></span>
                         </span>
+                    </td>
+                    <td th:if="${isOperator}">
+                        <form th:action="@{/schedule/{id}/complexity(id=${task.id}, from='mytasks')}" method="post"
+                              style="display:flex; gap:4px; align-items:center;">
+                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <select name="complexity" style="width:auto; padding:3px 6px;">
+                                <option value="">—</option>
+                                <option th:each="c : ${#numbers.sequence(1, 7)}" th:value="${c}" th:text="${c}"
+                                        th:selected="${task.complexity != null and task.complexity == c}"></option>
+                            </select>
+                            <button type="submit" style="padding:3px 8px; font-size:12px;">OK</button>
+                        </form>
                     </td>
                     <td>
                         <span class="badge" th:classappend="${task.status.name() == 'UNASSIGNED'} ? 'badge-breach' : 'badge-planned'"
@@ -86,7 +99,7 @@
                     </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(activeTasks)}">
-                    <td colspan="10">Пока пусто.</td>
+                    <td colspan="11">Пока пусто.</td>
                 </tr>
                 </tbody>
             </table>
@@ -103,6 +116,7 @@
                     <th>Задача</th>
                     <th>Отдел</th>
                     <th>Приоритет</th>
+                    <th th:if="${isOperator}">Сложность</th>
                     <th>Начало</th>
                     <th>Конец</th>
                 </tr>
@@ -118,11 +132,23 @@
                     <td th:text="${task.title}"></td>
                     <td th:text="${task.department} ?: '—'"></td>
                     <td th:text="${task.priority}"></td>
+                    <td th:if="${isOperator}" style="text-decoration:none;">
+                        <form th:action="@{/schedule/{id}/complexity(id=${task.id}, from='mytasks')}" method="post"
+                              style="display:flex; gap:4px; align-items:center;">
+                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <select name="complexity" style="width:auto; padding:3px 6px;">
+                                <option value="">—</option>
+                                <option th:each="c : ${#numbers.sequence(1, 7)}" th:value="${c}" th:text="${c}"
+                                        th:selected="${task.complexity != null and task.complexity == c}"></option>
+                            </select>
+                            <button type="submit" style="padding:3px 8px; font-size:12px;">OK</button>
+                        </form>
+                    </td>
                     <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                     <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(completedTasks)}" style="opacity:1; text-decoration:none;">
-                    <td colspan="7">Пока нет завершённых.</td>
+                    <td colspan="8">Пока нет завершённых.</td>
                 </tr>
                 </tbody>
             </table>
