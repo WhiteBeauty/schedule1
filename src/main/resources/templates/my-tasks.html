@@ -55,6 +55,10 @@
                         <div th:if="${task.status.name() == 'REJECTED'}" style="font-size:12px;color:var(--danger);margin-top:2px;">
                             Причина: <span th:text="${task.rejectionComment}"></span>
                         </div>
+                        <div th:if="${task.pendingAction != null}" style="font-size:12px;color:var(--warning);margin-top:2px;">
+                            <span th:text="${task.pendingAction.name() == 'CANCELLATION'} ? 'Запрошена отмена — ждём решения админа' :
+                            'Запрошен отказ — ждём решения админа'"></span>
+                        </div>
                     </td>
                     <td th:text="${task.department} ?: '—'"></td>
                     <td>
@@ -81,6 +85,7 @@
                             <span th:case="'UNASSIGNED'" class="badge badge-breach">В общем списке</span>
                             <span th:case="'ASSIGNED'" class="badge badge-planned">Взята</span>
                             <span th:case="'REJECTED'" class="badge badge-breach">Отклонена</span>
+                            <span th:case="'CANCELLED'" class="badge badge-breach">Отменена</span>
                             <span th:case="*" class="badge badge-ok" th:text="${task.status}"></span>
                         </span>
                     </td>
@@ -93,6 +98,20 @@
                               style="display:inline;" onsubmit="return confirm('Завершить заявку?');">
                             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                             <button type="submit" style="background:none;border:none;color:var(--success);cursor:pointer;padding:0;font-size:14px;">Завершить</button>
+                        </form>
+                        <form th:if="${!isOperator and task.status.name() == 'ASSIGNED' and task.pendingAction == null}"
+                              th:action="@{/schedule/{id}/request-cancellation(id=${task.id}, from='mytasks')}" method="post"
+                              style="display:inline;" onsubmit="return confirm('Запросить отмену этой заявки у администратора?');">
+                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            &nbsp;<button type="submit" style="background:none;border:none;color:var(--warning);cursor:pointer;padding:0;font-size:14px;">
+                            Запросить отмену</button>
+                        </form>
+                        <form th:if="${isOperator and task.status.name() == 'ASSIGNED' and task.pendingAction == null}"
+                              th:action="@{/schedule/{id}/request-decline(id=${task.id}, from='mytasks')}" method="post"
+                              style="display:inline-flex; gap:4px; align-items:center; margin-left:8px;">
+                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="text" name="reason" placeholder="причина отказа…" required style="width:120px; font-size:12px; padding:2px 4px;">
+                            <button type="submit" style="background:none;border:none;color:var(--warning);cursor:pointer;padding:0;font-size:14px;">Отказаться</button>
                         </form>
                         &nbsp;
                         <a th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks')}"

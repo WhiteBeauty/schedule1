@@ -1,6 +1,7 @@
 package com.karyakina.service;
 
 import com.karyakina.domain.NotificationType;
+import com.karyakina.domain.PendingActionType;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
@@ -203,6 +204,124 @@ public class ScheduleService {
         }
     }
 
+    /**
+     * Создатель просит отменить уже взятую (ASSIGNED) заявку — пока ждёт
+     * решения админа, заявка остаётся как есть и продолжает выполняться
+     * (день 37). Отменить напрямую свою ещё не взятую (UNASSIGNED/PENDING_APPROVAL)
+     * заявку можно и так, см. {@link #canEditOrDelete} — этот путь только для
+     * того, что уже невозможно удалить самостоятельно.
+     */
+    @Transactional
+    public void requestCancellation(Long taskId, Long creatorId) {
+        SupportTask task = getTask(taskId);
+        if (task.getCreatedBy() == null || !task.getCreatedBy().getId().equals(creatorId)) {
+            throw new IllegalArgumentException("Запросить отмену можно только своей заявки");
+        }
+        if (task.getStatus() != TaskStatus.ASSIGNED) {
+            throw new IllegalArgumentException("Запросить отмену можно только уже взятой в работу заявки");
+        }
+        requirePendingActionSlotIsFree(task);
+
+        task.setPendingAction(PendingActionType.CANCELLATION);
+        task.setPendingActionRequestedBy(task.getCreatedBy());
+    }
+
+    /**
+     * Оператор просит снять с себя любую свою текущую (ASSIGNED) заявку, с
+     * обязательной причиной — админ решает (день 37, по просьбе Елизаветы:
+     * "но все отказы должны проходить через админа").
+     */
+    @Transactional
+    public void requestDecline(Long taskId, Long operatorId, String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Нужно указать причину отказа");
+        }
+
+        SupportTask task = getTask(taskId);
+        if (task.getOperator() == null || !task.getOperator().getId().equals(operatorId)) {
+            throw new IllegalArgumentException("Отказаться может только оператор, который ведёт эту заявку");
+        }
+        if (task.getStatus() != TaskStatus.ASSIGNED) {
+            throw new IllegalArgumentException("Отказаться можно только от заявки, которая сейчас в работе");
+        }
+        requirePendingActionSlotIsFree(task);
+
+        task.setPendingAction(PendingActionType.DECLINE);
+        task.setPendingActionReason(reason);
+        task.setPendingActionRequestedBy(task.getOperator());
+    }
+
+    private void requirePendingActionSlotIsFree(SupportTask task) {
+        if (task.getPendingAction() != null) {
+            throw new IllegalArgumentException("По этой заявке уже есть запрос, который ждёт решения админа");
+        }
+    }
+
+    public List<SupportTask> getPendingActionTasks() {
+        return repository.findAllByPendingActionIsNotNull();
+    }
+
+    /**
+     * Одобрить запрос на отмену/отказ — отмена делает заявку терминально
+     * CANCELLED (создатель узнаёт), отказ освобождает оператора и возвращает
+     * заявку в общий список (UNASSIGNED), создатель узнаёт, что придётся
+     * подождать, пока её возьмёт кто-то другой (день 37).
+     */
+    @Transactional
+    public void approvePendingAction(Long taskId) {
+        SupportTask task = requireTaskWithPendingAction(taskId);
+
+        if (task.getPendingAction() == PendingActionType.CANCELLATION) {
+            task.setStatus(TaskStatus.CANCELLED);
+            if (task.getCreatedBy() != null) {
+                notificationService.notify(task.getCreatedBy(), NotificationType.CANCELLATION_APPROVED,
+                        "Ваш запрос на отмену заявки «" + task.getTitle() + "» одобрен — она отменена", "/my-tasks");
+            }
+        } else {
+            task.setOperator(null);
+            task.setStatus(TaskStatus.UNASSIGNED);
+            if (task.getCreatedBy() != null) {
+                notificationService.notify(task.getCreatedBy(), NotificationType.DECLINE_APPROVED,
+                        "Оператор отказался от вашей заявки «" + task.getTitle() + "» — она снова в общем списке", "/my-tasks");
+            }
+        }
+
+        clearPendingAction(task);
+        resolveOverlaps();
+    }
+
+    /** Отклонить запрос — заявка остаётся как была (ASSIGNED, тот же оператор), запросивший узнаёт. */
+    @Transactional
+    public void rejectPendingAction(Long taskId) {
+        SupportTask task = requireTaskWithPendingAction(taskId);
+        User requester = task.getPendingActionRequestedBy();
+
+        if (requester != null) {
+            NotificationType type = task.getPendingAction() == PendingActionType.CANCELLATION
+                    ? NotificationType.CANCELLATION_REJECTED : NotificationType.DECLINE_REJECTED;
+            String message = task.getPendingAction() == PendingActionType.CANCELLATION
+                    ? "Ваш запрос на отмену заявки «" + task.getTitle() + "» отклонён — она продолжает выполняться"
+                    : "Ваш отказ от заявки «" + task.getTitle() + "» отклонён — продолжайте её вести";
+            notificationService.notify(requester, type, message, "/my-tasks");
+        }
+
+        clearPendingAction(task);
+    }
+
+    private SupportTask requireTaskWithPendingAction(Long taskId) {
+        SupportTask task = getTask(taskId);
+        if (task.getPendingAction() == null) {
+            throw new IllegalArgumentException("По этой заявке нет запроса, ожидающего решения");
+        }
+        return task;
+    }
+
+    private void clearPendingAction(SupportTask task) {
+        task.setPendingAction(null);
+        task.setPendingActionReason(null);
+        task.setPendingActionRequestedBy(null);
+    }
+
     @Transactional
     public void updateTask(Long id, String title, int durationMinutes, LocalDateTime newStartTime,
                             String department, int priority, Long currentUserId) {
@@ -282,7 +401,7 @@ public class ScheduleService {
 
         return repository.findAllByStartTimeBetween(startOfDay, endOfDay).stream()
                 .filter(t -> t.getOperator() != null && t.getOperator().getId().equals(operator.getId()))
-                .filter(t -> t.getStatus() != TaskStatus.DONE)
+                .filter(t -> t.getStatus() != TaskStatus.DONE && t.getStatus() != TaskStatus.CANCELLED)
                 .count();
     }
 
@@ -482,12 +601,13 @@ public class ScheduleService {
      * даже если по времени пересекаются: их обрабатывают разные люди параллельно.
      * Неадресованные задачи (operator == null, висят в общем списке) в разрешении
      * конфликтов не участвуют — у них ещё нет места в чьём-либо расписании.
-     * Завершённые (DONE) тоже не участвуют — это уже история, их слот свободен.
+     * Завершённые (DONE) и отменённые (CANCELLED, день 37) тоже не участвуют —
+     * это уже история, их слот свободен.
      */
     private void resolveOverlaps() {
         Map<Long, List<SupportTask>> byOperator = repository.findAllByOrderByStartTimeAsc().stream()
                 .filter(task -> task.getOperator() != null)
-                .filter(task -> task.getStatus() != TaskStatus.DONE)
+                .filter(task -> task.getStatus() != TaskStatus.DONE && task.getStatus() != TaskStatus.CANCELLED)
                 .collect(Collectors.groupingBy(task -> task.getOperator().getId()));
 
         for (List<SupportTask> operatorTasks : byOperator.values()) {

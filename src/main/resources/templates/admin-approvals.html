@@ -14,6 +14,7 @@
     <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
     <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
 
+    <h2>Новые заявки</h2>
     <div class="card table-scroll">
         <table>
             <thead>
@@ -62,6 +63,51 @@
             </tr>
             <tr th:if="${#lists.isEmpty(tasks)}">
                 <td colspan="9">Пока нет заявок на рассмотрении.</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2>Запросы на отмену/отказ</h2>
+    <div class="card table-scroll">
+        <table>
+            <thead>
+            <tr>
+                <th>№</th>
+                <th>Тип запроса</th>
+                <th>Задача</th>
+                <th>Оператор</th>
+                <th>Создал</th>
+                <th>Запросил</th>
+                <th>Причина</th>
+                <th>Действия</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="task, iter : ${pendingActionTasks}">
+                <td th:text="${iter.count}"></td>
+                <td>
+                    <span class="badge" th:classappend="${task.pendingAction.name() == 'CANCELLATION'} ? 'badge-breach' : 'badge-urgent'"
+                          th:text="${task.pendingAction.name() == 'CANCELLATION'} ? 'Отмена' : 'Отказ оператора'"></span>
+                </td>
+                <td th:text="${task.title}"></td>
+                <td th:text="${task.operatorUsername} ?: '—'"></td>
+                <td th:text="${task.createdByUsername} ?: '—'"></td>
+                <td th:text="${task.pendingActionRequestedBy != null} ? ${task.pendingActionRequestedBy.username} : '—'"></td>
+                <td th:text="${task.pendingActionReason} ?: '—'"></td>
+                <td style="white-space:nowrap;">
+                    <form th:action="@{/admin/approvals/{id}/approve-action(id=${task.id})}" method="post" style="display:inline;">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" style="background:var(--success); color:#fff;">Одобрить</button>
+                    </form>
+                    <form th:action="@{/admin/approvals/{id}/reject-action(id=${task.id})}" method="post" style="display:inline; margin-left:8px;">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" style="background:var(--danger); color:#fff;">Отклонить</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(pendingActionTasks)}">
+                <td colspan="8">Пока нет запросов на рассмотрении.</td>
             </tr>
             </tbody>
         </table>

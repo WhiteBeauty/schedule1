@@ -39,4 +39,7 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
     @Query("select count(t) > 0 from SupportTask t where t.createdBy.id = :userId or t.operator.id = :userId "
             + "or t.addressedTo.id = :userId or t.completedBy.id = :userId")
     boolean existsByAnyUserRole(@Param("userId") Long userId);
+
+    /** Заявки с запросом на отмену/отказ, ожидающим решения админа (день 37). */
+    List<SupportTask> findAllByPendingActionIsNotNull();
 }
