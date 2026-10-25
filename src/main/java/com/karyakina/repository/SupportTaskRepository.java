@@ -34,4 +34,9 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
             + "t.startTime = :startTime "
             + "where t.id = :id and t.status = com.karyakina.domain.TaskStatus.UNASSIGNED")
     int claim(@Param("id") Long id, @Param("operator") User operator, @Param("startTime") LocalDateTime startTime);
+
+    /** Есть ли у пользователя хоть одна заявка в любой из его возможных ролей — чтобы не дать админу удалить его и потерять историю. */
+    @Query("select count(t) > 0 from SupportTask t where t.createdBy.id = :userId or t.operator.id = :userId "
+            + "or t.addressedTo.id = :userId or t.completedBy.id = :userId")
+    boolean existsByAnyUserRole(@Param("userId") Long userId);
 }

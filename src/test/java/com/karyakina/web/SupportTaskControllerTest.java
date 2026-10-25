@@ -53,18 +53,23 @@ class SupportTaskControllerTest {
 
     private String token;
     private String adminToken;
+    private String operatorToken;
     private Long operatorId;
 
     @BeforeEach
     void setUp() {
         String username = "api_test_" + UUID.randomUUID();
-        User operator = userRepository.save(new User(username, passwordEncoder.encode("irrelevant")));
-        operatorId = operator.getId();
+        userRepository.save(new User(username, passwordEncoder.encode("irrelevant"), User.Role.USER));
         token = jwtService.generateToken(username);
 
         String adminUsername = "api_admin_" + UUID.randomUUID();
         userRepository.save(new User(adminUsername, passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
         adminToken = jwtService.generateToken(adminUsername);
+
+        String operatorUsername = "api_operator_" + UUID.randomUUID();
+        User operator = userRepository.save(new User(operatorUsername, passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+        operatorId = operator.getId();
+        operatorToken = jwtService.generateToken(operatorUsername);
     }
 
     @Test
@@ -99,7 +104,7 @@ class SupportTaskControllerTest {
                 .filter(task -> "Удалить меня".equals(task.get("title")))
                 .findFirst().orElseThrow().get("id");
 
-        // Задача уже взята (ASSIGNED, адресована себе же) — удалить свою заявку можно только
+        // Задача сразу адресована оператору (ASSIGNED) — удалить свою заявку можно только
         // пока её не взял оператор (см. canEditOrDelete), поэтому здесь удаляем от имени админа.
         String responseBody = mockMvc.perform(delete("/api/tasks/" + createdId)
                         .header("Authorization", "Bearer " + adminToken))
@@ -108,6 +113,18 @@ class SupportTaskControllerTest {
 
         List<Map<String, Object>> remaining = objectMapper.readValue(responseBody, List.class);
         assertFalse(remaining.stream().anyMatch(task -> createdId.equals(((Map<?, ?>) task).get("id"))));
+    }
+
+    @Test
+    void operatorCannotCreateTaskViaApi() throws Exception {
+        mockMvc.perform(post("/api/tasks/planned")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .contentType("application/json")
+                        .content("{\"title\":\"Должно отклониться\",\"durationMinutes\":15,"
+                                + "\"startTime\":\"2026-11-02T09:00:00\",\"department\":\"IT\",\"priority\":2,"
+                                + "\"addressedToId\":" + operatorId + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
     }
 
     @Test

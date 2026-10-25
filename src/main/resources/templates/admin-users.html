@@ -14,32 +14,45 @@
     <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
     <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
 
-    <div class="card">
+    <!-- Пустые формы редактирования — вынесены за пределы таблицы (<form> нельзя
+         растягивать через несколько <td>), поля в ячейках привязаны к ним по id
+         через form="...", независимо от того, где форма физически в DOM. -->
+    <form th:each="u : ${users}" th:id="'edit-form-' + ${u.id}" th:action="@{/admin/users/{id}/edit(id=${u.id})}" method="post">
+        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    </form>
+
+    <div class="card table-scroll">
         <table>
             <thead>
             <tr>
                 <th>ID</th>
                 <th>Логин</th>
+                <th>Новый пароль</th>
                 <th>Роль</th>
-                <th>Изменить роль</th>
+                <th>Действия</th>
             </tr>
             </thead>
             <tbody>
             <tr th:each="u : ${users}">
                 <td th:text="${u.id}"></td>
-                <td th:text="${u.username}"></td>
                 <td>
-                    <span class="badge"
-                          th:classappend="${u.role.name() == 'ADMIN'} ? 'badge-breach' : (${u.role.name() == 'OPERATOR'} ? 'badge-planned' : 'badge-ok')"
-                          th:text="${u.role.name() == 'ADMIN'} ? 'Администратор' : (${u.role.name() == 'OPERATOR'} ? 'Оператор' : 'Пользователь')"></span>
+                    <input type="text" name="username" th:value="${u.username}" th:form="'edit-form-' + ${u.id}" required style="width:140px;">
                 </td>
                 <td>
-                    <form th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post" style="display:flex; gap:8px; align-items:center;">
+                    <input type="password" name="password" th:form="'edit-form-' + ${u.id}" placeholder="оставить как есть" style="width:160px;" autocomplete="new-password">
+                </td>
+                <td>
+                    <select name="role" th:form="'edit-form-' + ${u.id}" style="width:auto;">
+                        <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == u.role}"></option>
+                    </select>
+                </td>
+                <td style="white-space:nowrap;">
+                    <button type="submit" th:form="'edit-form-' + ${u.id}">Сохранить</button>
+                    &nbsp;
+                    <form th:action="@{/admin/users/{id}/delete(id=${u.id})}" method="post" style="display:inline;"
+                          th:attr="onsubmit=|return confirm('Удалить пользователя «' + ${u.username} + '»? Это необратимо.');|">
                         <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                        <select name="role" style="width:auto;">
-                            <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == u.role}"></option>
-                        </select>
-                        <button type="submit">Сохранить</button>
+                        <button type="submit" style="background:none;border:none;color:var(--danger);cursor:pointer;padding:0;font-size:14px;">Удалить</button>
                     </form>
                 </td>
             </tr>

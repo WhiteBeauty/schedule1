@@ -32,6 +32,7 @@ public class SupportTaskController {
 
     @PostMapping("/planned")
     public List<SupportTask> addPlanned(@RequestBody TaskRequest request, Authentication authentication) {
+        requireCanCreateTasks(authentication);
         SupportTask task = new SupportTask(request.getTitle(),
                 TaskType.PLANNED, request.getStartTime(), request.getDurationMinutes());
         task.setDepartment(request.getDepartment());
@@ -43,6 +44,7 @@ public class SupportTaskController {
 
     @PostMapping("/urgent")
     public List<SupportTask> addUrgent(@RequestBody TaskRequest request, Authentication authentication) {
+        requireCanCreateTasks(authentication);
         SupportTask task = new SupportTask(request.getTitle(),
                 TaskType.URGENT, request.getStartTime(), request.getDurationMinutes());
         task.setDepartment(request.getDepartment());
@@ -50,6 +52,19 @@ public class SupportTaskController {
         task.setCreatedBy(currentUser(authentication));
         scheduleService.addUrgentTask(task, request.getAddressedToId());
         return scheduleService.getTasks();
+    }
+
+    /**
+     * Та же бизнес-правило, что и в MyTasksController для веб-формы (день 27) —
+     * создавать заявки может пользователь или админ, не оператор. REST API без
+     * этой проверки раньше пускал оператора в обход правила, см. аудит дня 32.
+     */
+    private void requireCanCreateTasks(Authentication authentication) {
+        boolean canCreate = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_USER") || a.getAuthority().equals("ROLE_ADMIN"));
+        if (!canCreate) {
+            throw new IllegalArgumentException("Создавать заявки может пользователь или администратор, не оператор");
+        }
     }
 
     @DeleteMapping("/{id}")
