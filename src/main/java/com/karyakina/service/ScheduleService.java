@@ -498,9 +498,50 @@ public class ScheduleService {
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
 
+        LocalDateTime theoreticalEnd = task.getEndTime();
+
         task.setStatus(TaskStatus.DONE);
         task.setCompletedAt(LocalDateTime.now(clock));
         task.setCompletedBy(currentUser);
+
+        rescheduleFollowingTasks(task, theoreticalEnd);
+    }
+
+    /**
+     * День 39: если заявку завершили раньше или позже теоретического конца
+     * (startTime + durationMinutes), последующие задачи того же оператора
+     * сдвигаются на ту же разницу — закончил раньше, значит расписание
+     * сжимается, закончил позже — всё, что после, отъезжает на то же время.
+     * Перенос на следующий рабочий день при выходе за пределы текущего
+     * делает сам {@link WorkCalendar#fitIntoWorkingWindow}. Чужих операторов
+     * не трогаем — у каждого своя независимая шкала времени (как и в
+     * {@link #resolveOverlaps()}).
+     */
+    private void rescheduleFollowingTasks(SupportTask completedTask, LocalDateTime theoreticalEnd) {
+        if (completedTask.getOperator() == null) {
+            return;
+        }
+        Duration delta = Duration.between(theoreticalEnd, completedTask.getCompletedAt());
+        if (delta.isZero()) {
+            return;
+        }
+
+        List<SupportTask> following = repository.findAllByOrderByStartTimeAsc().stream()
+                .filter(t -> t.getOperator() != null && t.getOperator().getId().equals(completedTask.getOperator().getId()))
+                .filter(t -> t.getStatus() == TaskStatus.ASSIGNED)
+                .filter(t -> t.getStartTime().isAfter(completedTask.getStartTime()))
+                .sorted(Comparator.comparing(SupportTask::getStartTime))
+                .toList();
+
+        if (following.isEmpty()) {
+            return;
+        }
+
+        for (SupportTask task : following) {
+            task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime().plus(delta), task.getDurationMinutes()));
+        }
+
+        resolveOverlaps();
     }
 
     /**

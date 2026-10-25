@@ -147,7 +147,8 @@
                     <th>Приоритет</th>
                     <th th:if="${isOperator}">Сложность</th>
                     <th>Начало</th>
-                    <th>Конец</th>
+                    <th>Конец (план)</th>
+                    <th>Завершено (факт)</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -175,9 +176,10 @@
                     </td>
                     <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                     <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}" style="text-decoration:none;"></td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(completedTasks)}" style="opacity:1; text-decoration:none;">
-                    <td colspan="8">Пока нет завершённых.</td>
+                    <td colspan="9">Пока нет завершённых.</td>
                 </tr>
                 </tbody>
             </table>
