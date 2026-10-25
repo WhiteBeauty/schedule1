@@ -82,7 +82,7 @@
                 <th>Действия</th>
             </tr>
             </thead>
-            <tbody>
+            <tbody id="taskListBody">
             <tr th:each="task, iter : ${tasks}">
                 <td th:text="${iter.count}"></td>
                 <td>
@@ -129,13 +129,28 @@
     <script>
         // Общий список должен быстро обновляться, чтобы два оператора не взяли одну и ту же
         // заявку — атомарность гарантирует сервер, а поллинг тут просто для того, чтобы
-        // список не выглядел "протухшим" несколько минут. Не обновляем, пока вкладка не видна.
+        // список не выглядел "протухшим". День 35: вместо полной перезагрузки страницы
+        // (мигает, сбрасывает фильтры/скролл) — подменяем только <tbody> через fetch, так
+        // можно опрашивать гораздо чаще без заметной нагрузки. Не обновляем, пока вкладка не видна.
         (function () {
+            function refreshTaskList() {
+                fetch(window.location.href)
+                    .then(function (response) { return response.text(); })
+                    .then(function (html) {
+                        var freshBody = new DOMParser().parseFromString(html, 'text/html').getElementById('taskListBody');
+                        var currentBody = document.getElementById('taskListBody');
+                        if (freshBody && currentBody) {
+                            currentBody.innerHTML = freshBody.innerHTML;
+                        }
+                    })
+                    .catch(function () { /* сеть моргнула — подождём следующего тика */ });
+            }
+
             setInterval(function () {
                 if (document.visibilityState === 'visible') {
-                    window.location.reload();
+                    refreshTaskList();
                 }
-            }, 4000);
+            }, 1500);
         })();
     </script>
 

@@ -54,4 +54,25 @@ class WorkCalendarTest {
         assertThrows(IllegalArgumentException.class,
                 () -> WorkCalendar.fitIntoWorkingWindow(monday9am, 500));
     }
+
+    @Test
+    void anyDaySaturdayDuringWorkingHoursStaysOnSaturday() {
+        LocalDateTime saturday = monday9am.plusDays(5).withHour(10).withMinute(0);
+        LocalDateTime result = WorkCalendar.fitIntoWorkingWindowAnyDay(saturday, 30);
+        assertEquals(saturday, result);
+    }
+
+    @Test
+    void anyDaySaturdayBeforeWorkStartSnapsToWorkStartSameDay() {
+        LocalDateTime saturdayEarly = monday9am.plusDays(5).withHour(6).withMinute(0);
+        LocalDateTime result = WorkCalendar.fitIntoWorkingWindowAnyDay(saturdayEarly, 30);
+        assertEquals(monday9am.plusDays(5).withHour(8).withMinute(0), result);
+    }
+
+    @Test
+    void anyDaySaturdayOverflowMovesToSundayNotMonday() {
+        LocalDateTime saturdayLate = monday9am.plusDays(5).withHour(15).withMinute(45);
+        LocalDateTime result = WorkCalendar.fitIntoWorkingWindowAnyDay(saturdayLate, 30);
+        assertEquals(monday9am.plusDays(6).withHour(8).withMinute(0), result);
+    }
 }

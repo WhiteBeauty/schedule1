@@ -61,4 +61,37 @@ public final class WorkCalendar {
 
         return candidate;
     }
+
+    /**
+     * Та же логика, что {@link #fitIntoWorkingWindow}, но не пропускает выходные —
+     * час 08:00-16:00 считается рабочим окном независимо от дня недели. Нужно для
+     * "Взять" по выходным (день 35, по просьбе Елизаветы) — создание новых заявок
+     * на выходные по-прежнему запрещено (день 24), это только про уже существующую
+     * неадресованную заявку, которую оператор решил взять не в будний день.
+     */
+    public static LocalDateTime fitIntoWorkingWindowAnyDay(LocalDateTime start, int durationMinutes) {
+        if (durationMinutes > WORK_DAY_MINUTES) {
+            throw new IllegalArgumentException(
+                    "Задача длиннее рабочего дня (" + WORK_DAY_MINUTES + " мин) и не может быть запланирована: "
+                            + durationMinutes + " мин");
+        }
+
+        LocalDateTime candidate = nextWorkingHourAnyDay(start);
+
+        if (candidate.toLocalTime().plusMinutes(durationMinutes).isAfter(WORK_END)) {
+            candidate = nextWorkingHourAnyDay(candidate.toLocalDate().plusDays(1).atTime(WORK_START));
+        }
+
+        return candidate;
+    }
+
+    private static LocalDateTime nextWorkingHourAnyDay(LocalDateTime time) {
+        if (time.toLocalTime().isBefore(WORK_START)) {
+            return time.toLocalDate().atTime(WORK_START);
+        }
+        if (!time.toLocalTime().isBefore(WORK_END)) {
+            return time.toLocalDate().plusDays(1).atTime(WORK_START);
+        }
+        return time;
+    }
 }

@@ -138,11 +138,11 @@ public class ScheduleService {
             throw new IllegalArgumentException("Заявка уже взята или недоступна для взятия");
         }
 
-        // Сначала считаем реальное место в расписании (в выходные "сейчас" сдвигается на
-        // ближайший рабочий день), а дневной лимит проверяем именно на тот день, куда задача
-        // в итоге встанет — иначе в выходные подсчёт "на сегодня" и фактическое размещение
-        // расходятся, и лимит можно было бы обойти.
-        LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindow(
+        // "Взять" теперь разрешено и по выходным (день 35) — здесь сдвигаем только
+        // по часам (08:00-16:00), не по дням недели. Дневной лимит проверяем именно
+        // на тот день, куда задача в итоге встанет — иначе подсчёт "на сегодня" и
+        // фактическое размещение расходятся, и лимит можно было бы обойти.
+        LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(
                 LocalDateTime.now(clock), task.getDurationMinutes());
 
         int limit = settingsService.getOperatorDailyTaskLimit();
