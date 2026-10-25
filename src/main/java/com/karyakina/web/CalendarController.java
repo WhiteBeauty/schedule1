@@ -114,13 +114,15 @@ public class CalendarController {
         boolean isAdmin = me.getRole() == User.Role.ADMIN;
         boolean isOperator = me.getRole() == User.Role.OPERATOR;
 
-        // UNASSIGNED ещё ни у кого в расписании не стоит по-настоящему (место появится
-        // только когда её возьмут, см. ScheduleService.claimTask) — в календаре не показываем.
-        // Оператор видит только свои задачи, пользователь — только им самим созданные,
-        // админ — всё (обзорный режим).
+        // Показываем только то, что реально стоит в чьём-то расписании: UNASSIGNED
+        // ещё ни у кого не стоит по-настоящему (место появится только когда её
+        // возьмут, см. ScheduleService.claimTask), PENDING_APPROVAL/REJECTED —
+        // ещё/уже не настоящая задача (день 36, ждёт или не прошла одобрение
+        // админа). Оператор видит только свои задачи, пользователь — только им
+        // самим созданные, админ — всё (обзорный режим).
         List<SupportTask> tasks = taskRepository.findAllByStartTimeBetween(from.atStartOfDay(), toExclusive.atStartOfDay())
                 .stream()
-                .filter(t -> t.getStatus() != TaskStatus.UNASSIGNED)
+                .filter(t -> t.getStatus() == TaskStatus.ASSIGNED || t.getStatus() == TaskStatus.DONE)
                 .filter(t -> isAdmin
                         || (isOperator ? (t.getOperator() != null && t.getOperator().getId().equals(me.getId()))
                                        : (t.getCreatedBy() != null && t.getCreatedBy().getId().equals(me.getId()))))

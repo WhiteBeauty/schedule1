@@ -96,6 +96,113 @@ public class ScheduleService {
         addTaskAddressed(task, addressedToId, false);
     }
 
+    /**
+     * Заявка от пользователя (не от админа) — сразу не становится активной,
+     * уходит в очередь на одобрение админу (день 36, по просьбе Елизаветы —
+     * "всё всё всё проходит через админа"). Админ одобряет (заявка становится
+     * обычной UNASSIGNED/ASSIGNED как раньше) либо отклоняет с комментарием.
+     * Создание самим админом эту очередь не проходит — см. {@link #addPlannedTask(SupportTask, Long)}.
+     */
+    @Transactional
+    public SupportTask submitPlannedForApproval(SupportTask task, Long addressedToId) {
+        return submitForApproval(task, addressedToId, true);
+    }
+
+    /**
+     * То же самое для срочной — адресация необязательна, как и у обычного
+     * {@link #addUrgentTask(SupportTask, Long)}. requestedAt (для расчёта SLA)
+     * намеренно НЕ ставится здесь — таймер реакции стартует только с момента
+     * одобрения ({@link #approveTask}), иначе время на рассмотрение админом
+     * несправедливо съедало бы бюджет 15 минут.
+     */
+    @Transactional
+    public SupportTask submitUrgentForApproval(SupportTask task, Long addressedToId) {
+        if (task.getStartTime() == null) {
+            task.setStartTime(LocalDateTime.now(clock));
+        }
+        return submitForApproval(task, addressedToId, false);
+    }
+
+    private SupportTask submitForApproval(SupportTask task, Long addressedToId, boolean addressingRequired) {
+        validateTitle(task.getTitle());
+        validateDuration(task.getDurationMinutes());
+        validatePriority(task.getPriority());
+        validateDepartment(task.getDepartment());
+        validateWorkingDay(task.getStartTime());
+
+        if (addressedToId != null) {
+            task.setAddressedTo(requireOperator(addressedToId));
+        } else if (addressingRequired) {
+            throw new IllegalArgumentException("Плановую задачу нужно адресовать конкретному оператору");
+        }
+
+        task.setStatus(TaskStatus.PENDING_APPROVAL);
+        repository.save(task);
+        return task;
+    }
+
+    public List<SupportTask> getPendingApprovalTasks() {
+        return repository.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.PENDING_APPROVAL);
+    }
+
+    /**
+     * Одобрить заявку, ожидающую рассмотрения — она становится обычной
+     * UNASSIGNED (если не адресована) или ASSIGNED (если адресована, с
+     * уведомлением оператору — ровно как при обычном создании). Для срочной
+     * здесь же, в момент одобрения, а не создания, стартует её SLA-таймер
+     * (requestedAt) — см. {@link #submitUrgentForApproval}.
+     */
+    @Transactional
+    public void approveTask(Long taskId) {
+        SupportTask task = getTask(taskId);
+        if (task.getStatus() != TaskStatus.PENDING_APPROVAL) {
+            throw new IllegalArgumentException("Заявка не ожидает одобрения");
+        }
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (task.getType() == TaskType.URGENT) {
+            task.setRequestedAt(now);
+        }
+
+        User operator = task.getAddressedTo();
+        if (operator != null) {
+            task.setOperator(operator);
+            task.setStatus(TaskStatus.ASSIGNED);
+            LocalDateTime baseline = task.getType() == TaskType.URGENT ? now : task.getStartTime();
+            task.setStartTime(WorkCalendar.fitIntoWorkingWindow(baseline, task.getDurationMinutes()));
+            notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
+                    "Вам адресована новая задача «" + task.getTitle() + "»", "/my-tasks");
+        } else {
+            task.setStatus(TaskStatus.UNASSIGNED);
+            if (task.getType() == TaskType.URGENT) {
+                task.setStartTime(now);
+            }
+        }
+
+        resolveOverlaps();
+    }
+
+    /** Отклонить заявку, ожидающую рассмотрения — терминально, с комментарием для создателя. */
+    @Transactional
+    public void rejectTask(Long taskId, String comment) {
+        if (comment == null || comment.isBlank()) {
+            throw new IllegalArgumentException("Нужно указать причину отклонения");
+        }
+
+        SupportTask task = getTask(taskId);
+        if (task.getStatus() != TaskStatus.PENDING_APPROVAL) {
+            throw new IllegalArgumentException("Заявка не ожидает одобрения");
+        }
+
+        task.setStatus(TaskStatus.REJECTED);
+        task.setRejectionComment(comment);
+
+        if (task.getCreatedBy() != null) {
+            notificationService.notify(task.getCreatedBy(), NotificationType.TASK_REJECTED,
+                    "Заявка «" + task.getTitle() + "» отклонена: " + comment, "/my-tasks");
+        }
+    }
+
     @Transactional
     public void updateTask(Long id, String title, int durationMinutes, LocalDateTime newStartTime,
                             String department, int priority, Long currentUserId) {
@@ -243,7 +350,10 @@ public class ScheduleService {
 
     /**
      * Редактировать/удалять свою заявку можно только пока её не взял оператор
-     * (status == UNASSIGNED) — дальше ей распоряжается тот, кто её ведёт.
+     * (status == UNASSIGNED) или пока она ещё ждёт одобрения (PENDING_APPROVAL,
+     * день 36 — это ведь ещё целиком её черновик, никто её не видел) — дальше
+     * ей распоряжается тот, кто её ведёт. REJECTED — намеренно не сюда: это
+     * терминальный статус, заявку не редактируют, создают заново (день 36).
      * Администратор может управлять любой заявкой в любом статусе.
      */
     public boolean canEditOrDelete(SupportTask task, Long userId) {
@@ -252,7 +362,7 @@ public class ScheduleService {
             return true;
         }
         boolean isCreator = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(userId);
-        return isCreator && task.getStatus() == TaskStatus.UNASSIGNED;
+        return isCreator && (task.getStatus() == TaskStatus.UNASSIGNED || task.getStatus() == TaskStatus.PENDING_APPROVAL);
     }
 
     private void requireCanManage(SupportTask task, Long currentUserId) {

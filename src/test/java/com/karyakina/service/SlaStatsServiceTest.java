@@ -75,6 +75,21 @@ class SlaStatsServiceTest {
     }
 
     @Test
+    void pendingApprovalUrgentTaskDoesNotBreakAverageReaction() {
+        // День 36: заявка на рассмотрении ещё не имеет requestedAt (SLA-таймер
+        // стартует только при одобрении) — раньше это роняло computeWeekStats
+        // NPE при подсчёте средней реакции (unboxing null Long).
+        saveUrgent("A", referenceMonday.atTime(9, 0), 10);
+        SupportTask pending = new SupportTask("Pending", TaskType.URGENT, referenceMonday.atTime(10, 0), 10);
+        pending.setStatus(TaskStatus.PENDING_APPROVAL);
+        repository.save(pending);
+
+        WeekSlaStats stats = slaStatsService.computeWeekStats(referenceMonday);
+
+        assertEquals(1, stats.totalUrgent());
+    }
+
+    @Test
     void emptyWeekHasNullAverageAndZeroCounts() {
         WeekSlaStats stats = slaStatsService.computeWeekStats(referenceMonday);
 

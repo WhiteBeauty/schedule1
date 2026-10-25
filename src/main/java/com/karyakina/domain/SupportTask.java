@@ -102,6 +102,9 @@ public class SupportTask {
     @JsonIgnore
     private User completedBy;
 
+    /** Комментарий админа при отклонении создания (день 36) — null, пока не REJECTED. */
+    private String rejectionComment;
+
     protected SupportTask() {
     }
 
@@ -232,6 +235,14 @@ public class SupportTask {
 
     public void setCompletedBy(User completedBy) {
         this.completedBy = completedBy;
+    }
+
+    public String getRejectionComment() {
+        return rejectionComment;
+    }
+
+    public void setRejectionComment(String rejectionComment) {
+        this.rejectionComment = rejectionComment;
     }
 
     @Transient

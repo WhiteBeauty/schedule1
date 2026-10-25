@@ -77,12 +77,18 @@ public class MyTasksController {
         return "my-tasks";
     }
 
-    /** Заявки создаёт пользователь или админ — оператор только выполняет (может назначать админ, см. фидбэк 22.10.2026). */
+    /**
+     * Заявки создаёт пользователь или админ — оператор только выполняет (может
+     * назначать админ, см. фидбэк 22.10.2026). Заявка от пользователя (не от
+     * админа) уходит на одобрение админу, а не становится активной сразу
+     * (день 36) — админ сам себя не одобряет, его создание проходит напрямую.
+     */
     @PostMapping("/planned")
     public String addPlanned(@ModelAttribute TaskRequest plannedRequest, Authentication authentication,
                               RedirectAttributes redirectAttributes) {
         try {
             requireCanCreateTasks(authentication);
+            boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
             if (plannedRequest.isRecurring()) {
                 recurringPlacementService.registerRecurringPlanned(
                         plannedRequest.getTitle(), plannedRequest.getDurationMinutes(), plannedRequest.getDepartment(),
@@ -94,7 +100,12 @@ public class MyTasksController {
                 task.setDepartment(plannedRequest.getDepartment());
                 task.setPriority(plannedRequest.getPriority());
                 task.setCreatedBy(currentUser(authentication));
-                scheduleService.addPlannedTask(task, plannedRequest.getAddressedToId());
+                if (isAdmin) {
+                    scheduleService.addPlannedTask(task, plannedRequest.getAddressedToId());
+                } else {
+                    scheduleService.submitPlannedForApproval(task, plannedRequest.getAddressedToId());
+                    redirectAttributes.addFlashAttribute("importMessage", "Заявка отправлена на рассмотрение администратору");
+                }
             }
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
@@ -107,12 +118,18 @@ public class MyTasksController {
                              RedirectAttributes redirectAttributes) {
         try {
             requireCanCreateTasks(authentication);
+            boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
             SupportTask task = new SupportTask(urgentRequest.getTitle(),
                     TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.getDurationMinutes());
             task.setDepartment(urgentRequest.getDepartment());
             task.setPriority(urgentRequest.getPriority());
             task.setCreatedBy(currentUser(authentication));
-            scheduleService.addUrgentTask(task, urgentRequest.getAddressedToId());
+            if (isAdmin) {
+                scheduleService.addUrgentTask(task, urgentRequest.getAddressedToId());
+            } else {
+                scheduleService.submitUrgentForApproval(task, urgentRequest.getAddressedToId());
+                redirectAttributes.addFlashAttribute("importMessage", "Заявка отправлена на рассмотрение администратору");
+            }
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }

@@ -30,6 +30,7 @@ public class SupportTaskController {
         return scheduleService.getTasks();
     }
 
+    /** Заявка от пользователя (не от админа) уходит на одобрение админу, не становится активной сразу (день 36). */
     @PostMapping("/planned")
     public List<SupportTask> addPlanned(@RequestBody TaskRequest request, Authentication authentication) {
         requireCanCreateTasks(authentication);
@@ -38,7 +39,11 @@ public class SupportTaskController {
         task.setDepartment(request.getDepartment());
         task.setPriority(request.getPriority());
         task.setCreatedBy(currentUser(authentication));
-        scheduleService.addPlannedTask(task, request.getAddressedToId());
+        if (isAdmin(authentication)) {
+            scheduleService.addPlannedTask(task, request.getAddressedToId());
+        } else {
+            scheduleService.submitPlannedForApproval(task, request.getAddressedToId());
+        }
         return scheduleService.getTasks();
     }
 
@@ -50,8 +55,16 @@ public class SupportTaskController {
         task.setDepartment(request.getDepartment());
         task.setPriority(request.getPriority());
         task.setCreatedBy(currentUser(authentication));
-        scheduleService.addUrgentTask(task, request.getAddressedToId());
+        if (isAdmin(authentication)) {
+            scheduleService.addUrgentTask(task, request.getAddressedToId());
+        } else {
+            scheduleService.submitUrgentForApproval(task, request.getAddressedToId());
+        }
         return scheduleService.getTasks();
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     }
 
     /**

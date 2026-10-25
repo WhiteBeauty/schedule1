@@ -50,7 +50,12 @@
                               th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
                               th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                     </td>
-                    <td th:text="${task.title}"></td>
+                    <td>
+                        <span th:text="${task.title}"></span>
+                        <div th:if="${task.status.name() == 'REJECTED'}" style="font-size:12px;color:var(--danger);margin-top:2px;">
+                            Причина: <span th:text="${task.rejectionComment}"></span>
+                        </div>
+                    </td>
                     <td th:text="${task.department} ?: '—'"></td>
                     <td>
                         <span class="priority-badge">
@@ -71,8 +76,13 @@
                         </form>
                     </td>
                     <td>
-                        <span class="badge" th:classappend="${task.status.name() == 'UNASSIGNED'} ? 'badge-breach' : 'badge-planned'"
-                              th:text="${task.status.name() == 'UNASSIGNED'} ? 'В общем списке' : 'Взята'"></span>
+                        <span th:switch="${task.status.name()}">
+                            <span th:case="'PENDING_APPROVAL'" class="badge badge-breach">На рассмотрении</span>
+                            <span th:case="'UNASSIGNED'" class="badge badge-breach">В общем списке</span>
+                            <span th:case="'ASSIGNED'" class="badge badge-planned">Взята</span>
+                            <span th:case="'REJECTED'" class="badge badge-breach">Отклонена</span>
+                            <span th:case="*" class="badge badge-ok" th:text="${task.status}"></span>
+                        </span>
                     </td>
                     <td th:if="${!isOperator}" th:text="${task.operatorUsername} ?: '—'"></td>
                     <td th:if="${isOperator}" th:text="${task.createdByUsername} ?: '—'"></td>

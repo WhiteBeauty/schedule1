@@ -44,6 +44,10 @@
                 <a class="sidebar-link" th:classappend="${activeNav == 'admin-users'} ? ' active' : ''" th:href="@{/admin/users}">
                     <span th:replace="~{fragments/icons :: users}"></span>Пользователи</a></li>
             <li sec:authorize="hasRole('ADMIN')">
+                <a class="sidebar-link" th:classappend="${activeNav == 'admin-approvals'} ? ' active' : ''" th:href="@{/admin/approvals}">
+                    <span th:replace="~{fragments/icons :: check-circle}"></span>Заявки на одобрение
+                    <span th:if="${pendingApprovalsCount != null and pendingApprovalsCount > 0}" class="nav-badge" th:text="${pendingApprovalsCount}"></span></a></li>
+            <li sec:authorize="hasRole('ADMIN')">
                 <a class="sidebar-link" th:classappend="${activeNav == 'admin-settings'} ? ' active' : ''" th:href="@{/admin/settings}">
                     <span th:replace="~{fragments/icons :: settings}"></span>Настройки</a></li>
         </ul>

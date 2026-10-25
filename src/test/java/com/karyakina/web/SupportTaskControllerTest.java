@@ -104,8 +104,8 @@ class SupportTaskControllerTest {
                 .filter(task -> "Удалить меня".equals(task.get("title")))
                 .findFirst().orElseThrow().get("id");
 
-        // Задача сразу адресована оператору (ASSIGNED) — удалить свою заявку можно только
-        // пока её не взял оператор (см. canEditOrDelete), поэтому здесь удаляем от имени админа.
+        // Удаляем от имени админа — он может управлять любой заявкой в любом статусе
+        // (см. canEditOrDelete), в отличие от создателя после того, как админ её одобрит.
         String responseBody = mockMvc.perform(delete("/api/tasks/" + createdId)
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())

@@ -39,8 +39,14 @@ public class SlaStatsService {
 
     public WeekSlaStats computeWeekStats(LocalDate weekStart) {
         LocalDate weekEnd = weekStart.plusDays(7);
+        // PENDING_APPROVAL/REJECTED (день 36) исключаем — у них ещё/уже нет requestedAt
+        // (SLA-таймер стартует только с одобрения админом), считать их в статистике
+        // реакции нечего, да и незрелые/отклонённые заявки туда не место.
         List<SupportTask> urgentTasks = repository.findAllByTypeAndStartTimeBetween(
-                TaskType.URGENT, weekStart.atStartOfDay(), weekEnd.atStartOfDay());
+                        TaskType.URGENT, weekStart.atStartOfDay(), weekEnd.atStartOfDay())
+                .stream()
+                .filter(t -> t.getStatus() != TaskStatus.PENDING_APPROVAL && t.getStatus() != TaskStatus.REJECTED)
+                .toList();
 
         List<DaySlaStat> days = new ArrayList<>();
         for (int i = 0; i < 7; i++) {

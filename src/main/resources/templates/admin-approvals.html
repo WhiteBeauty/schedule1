@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('admin-approvals', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
+<body>
+
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Заявки на одобрение</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
+
+<div th:fragment="pageContent" class="app-content">
+
+    <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
+    <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
+
+    <div class="card table-scroll">
+        <table>
+            <thead>
+            <tr>
+                <th>№</th>
+                <th>Тип</th>
+                <th>Задача</th>
+                <th>Отдел</th>
+                <th>Приоритет</th>
+                <th>Создал</th>
+                <th>Адресована</th>
+                <th>Начало</th>
+                <th>Действия</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="task, iter : ${tasks}">
+                <td th:text="${iter.count}"></td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
+                          th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
+                </td>
+                <td th:text="${task.title}"></td>
+                <td th:text="${task.department} ?: '—'"></td>
+                <td>
+                    <span class="priority-badge">
+                        <span class="priority-dot" th:style="'background: var(--priority-' + ${task.priority} + ')'"></span>
+                        <span th:text="${task.priority}"></span>
+                    </span>
+                </td>
+                <td th:text="${task.createdByUsername} ?: '—'"></td>
+                <td th:text="${task.addressedTo != null} ? ${task.addressedTo.username} : '— (в общий список)'"></td>
+                <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+                <td style="white-space:nowrap;">
+                    <form th:action="@{/admin/approvals/{id}/approve(id=${task.id})}" method="post" style="display:inline;">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <button type="submit" style="background:var(--success); color:#fff;">Одобрить</button>
+                    </form>
+                    <form th:action="@{/admin/approvals/{id}/reject(id=${task.id})}" method="post" style="display:inline-flex; gap:6px; margin-left:8px;">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <input type="text" name="comment" placeholder="причина отказа…" required style="width:160px;">
+                        <button type="submit" style="background:var(--danger); color:#fff;">Отклонить</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(tasks)}">
+                <td colspan="9">Пока нет заявок на рассмотрении.</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+</body>
+</html>
