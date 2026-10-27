@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('performance', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
+<body>
+
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title" th:text="'Статистика — ' + ${performance.username}"></span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
+
+<div th:fragment="pageContent" class="app-content">
+
+    <a th:href="@{/performance}">← Назад к статистике</a>
+
+    <div class="summary-cards-narrow" style="margin-top:16px;">
+        <div class="card">
+            <h3>Коэффициент</h3>
+            <p style="font-size:32px; font-weight:700; margin:4px 0;" th:text="${#numbers.formatDecimal(performance.coefficient, 1, 2)}"></p>
+            <p>Завершено задач: <strong th:text="${performance.completedCount}"></strong></p>
+            <p>Средний приоритет: <strong th:text="${#numbers.formatDecimal(performance.avgPriority, 1, 2)}"></strong></p>
+            <p>Самооценка сложности: <strong th:text="${performance.avgComplexity != null} ? ${#numbers.formatDecimal(performance.avgComplexity, 1, 2)} : '—'"></strong></p>
+            <p>Нарушений SLA (срочные): <strong th:text="${performance.breachedCount} + ' из ' + ${performance.urgentCompletedCount}"></strong></p>
+        </div>
+    </div>
+
+    <h2>Что сделано</h2>
+    <div class="card table-scroll">
+        <table>
+            <thead>
+            <tr>
+                <th>№</th>
+                <th>Тип</th>
+                <th>Задача</th>
+                <th>Приоритет</th>
+                <th>Сложность (самооценка)</th>
+                <th>SLA</th>
+                <th>Завершено</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="task, iter : ${tasks}">
+                <td th:text="${iter.count}"></td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
+                          th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
+                </td>
+                <td th:text="${task.title}"></td>
+                <td>
+                    <span class="priority-badge">
+                        <span class="priority-dot" th:style="'background: var(--priority-' + ${task.priority} + ')'"></span>
+                        <span th:text="${task.priority}"></span>
+                    </span>
+                </td>
+                <td th:text="${task.complexity} ?: '—'"></td>
+                <td>
+                    <span th:if="${task.type.name() == 'URGENT'}" class="badge" th:classappend="${task.slaBreached} ? 'badge-breach' : 'badge-ok'"
+                          th:text="${task.slaBreached} ? 'Нарушен' : 'Соблюдён'"></span>
+                    <span th:unless="${task.type.name() == 'URGENT'}">—</span>
+                </td>
+                <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(tasks)}">
+                <td colspan="7">Пока нет завершённых задач.</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+</body>
+</html>

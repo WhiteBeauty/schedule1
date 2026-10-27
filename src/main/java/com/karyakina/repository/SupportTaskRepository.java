@@ -42,4 +42,7 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
 
     /** Заявки с запросом на отмену/отказ, ожидающим решения админа (день 37). */
     List<SupportTask> findAllByPendingActionIsNotNull();
+
+    /** Все завершённые задачи конкретного оператора — для коэффициента и разбора "кто как работает" (день 46). */
+    List<SupportTask> findAllByOperatorIdAndStatus(Long operatorId, TaskStatus status);
 }

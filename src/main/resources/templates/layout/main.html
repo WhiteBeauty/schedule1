@@ -35,6 +35,9 @@
                     <span th:replace="~{fragments/icons :: grid}"></span>Месяц</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'dashboard'} ? ' active' : ''" th:href="@{/dashboard}">
                 <span th:replace="~{fragments/icons :: bar-chart}"></span>Дашборд</a></li>
+            <li sec:authorize="hasAnyRole('OPERATOR','ADMIN')">
+                <a class="sidebar-link" th:classappend="${activeNav == 'performance'} ? ' active' : ''" th:href="@{/performance}">
+                    <span th:replace="~{fragments/icons :: trending-up}"></span>Статистика</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'notifications'} ? ' active' : ''" th:href="@{/notifications}">
                 <span th:replace="~{fragments/icons :: bell}"></span>Уведомления
                 <span th:if="${unreadNotifications != null and unreadNotifications > 0}" class="nav-badge" th:text="${unreadNotifications}"></span></a></li>
