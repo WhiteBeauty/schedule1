@@ -5,7 +5,11 @@ import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.User;
 import com.karyakina.repository.SupportTaskRepository;
 import com.karyakina.repository.UserRepository;
+import com.karyakina.service.ScheduleExportService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -43,10 +47,13 @@ public class CalendarController {
 
     private final SupportTaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final ScheduleExportService scheduleExportService;
 
-    public CalendarController(SupportTaskRepository taskRepository, UserRepository userRepository) {
+    public CalendarController(SupportTaskRepository taskRepository, UserRepository userRepository,
+                               ScheduleExportService scheduleExportService) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
+        this.scheduleExportService = scheduleExportService;
     }
 
     @GetMapping("/week")
@@ -81,14 +88,7 @@ public class CalendarController {
                          Model model, Authentication authentication) {
         LocalDate anchor = date != null ? date : LocalDate.now();
         LocalDate firstOfMonth = anchor.withDayOfMonth(1);
-        LocalDate gridStart = firstOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        LocalDate lastOfMonth = firstOfMonth.with(TemporalAdjusters.lastDayOfMonth());
-        LocalDate gridEnd = lastOfMonth.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
-
-        List<LocalDate> flatDays = new ArrayList<>();
-        for (LocalDate day = gridStart; !day.isAfter(gridEnd); day = day.plusDays(1)) {
-            flatDays.add(day);
-        }
+        List<LocalDate> flatDays = monthGridDays(firstOfMonth);
 
         List<List<LocalDate>> weeks = new ArrayList<>();
         for (int i = 0; i < flatDays.size(); i += 7) {
@@ -106,7 +106,45 @@ public class CalendarController {
         return "calendar-month";
     }
 
-    private Map<LocalDate, List<SupportTask>> groupByDay(List<LocalDate> days, Authentication authentication) {
+    /** Экспорт в .xlsx ровно того, что видно на открытом месяце — у оператора только его задачи, у админа все (день 45). */
+    @GetMapping("/month/export")
+    public ResponseEntity<byte[]> exportMonth(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                               Authentication authentication) {
+        LocalDate anchor = date != null ? date : LocalDate.now();
+        LocalDate firstOfMonth = anchor.withDayOfMonth(1);
+        List<LocalDate> flatDays = monthGridDays(firstOfMonth);
+
+        List<SupportTask> tasks = visibleTasks(flatDays, authentication);
+        byte[] xlsx = scheduleExportService.exportToExcel(tasks);
+
+        String filename = "schedule-" + firstOfMonth.getYear() + "-" + String.format("%02d", firstOfMonth.getMonthValue()) + ".xlsx";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(xlsx);
+    }
+
+    private List<LocalDate> monthGridDays(LocalDate firstOfMonth) {
+        LocalDate gridStart = firstOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate lastOfMonth = firstOfMonth.with(TemporalAdjusters.lastDayOfMonth());
+        LocalDate gridEnd = lastOfMonth.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+
+        List<LocalDate> flatDays = new ArrayList<>();
+        for (LocalDate day = gridStart; !day.isAfter(gridEnd); day = day.plusDays(1)) {
+            flatDays.add(day);
+        }
+        return flatDays;
+    }
+
+    /**
+     * Показываем только то, что реально стоит в чьём-то расписании: UNASSIGNED
+     * ещё ни у кого не стоит по-настоящему (место появится только когда её
+     * возьмут, см. ScheduleService.claimTask), PENDING_APPROVAL/REJECTED —
+     * ещё/уже не настоящая задача (день 36, ждёт или не прошла одобрение
+     * админа). Оператор видит только свои задачи, пользователь — только им
+     * самим созданные, админ — всё (обзорный режим).
+     */
+    private List<SupportTask> visibleTasks(List<LocalDate> days, Authentication authentication) {
         LocalDate from = days.get(0);
         LocalDate toExclusive = days.get(days.size() - 1).plusDays(1);
 
@@ -114,19 +152,18 @@ public class CalendarController {
         boolean isAdmin = me.getRole() == User.Role.ADMIN;
         boolean isOperator = me.getRole() == User.Role.OPERATOR;
 
-        // Показываем только то, что реально стоит в чьём-то расписании: UNASSIGNED
-        // ещё ни у кого не стоит по-настоящему (место появится только когда её
-        // возьмут, см. ScheduleService.claimTask), PENDING_APPROVAL/REJECTED —
-        // ещё/уже не настоящая задача (день 36, ждёт или не прошла одобрение
-        // админа). Оператор видит только свои задачи, пользователь — только им
-        // самим созданные, админ — всё (обзорный режим).
-        List<SupportTask> tasks = taskRepository.findAllByStartTimeBetween(from.atStartOfDay(), toExclusive.atStartOfDay())
+        return taskRepository.findAllByStartTimeBetween(from.atStartOfDay(), toExclusive.atStartOfDay())
                 .stream()
                 .filter(t -> t.getStatus() == TaskStatus.ASSIGNED || t.getStatus() == TaskStatus.DONE)
                 .filter(t -> isAdmin
                         || (isOperator ? (t.getOperator() != null && t.getOperator().getId().equals(me.getId()))
                                        : (t.getCreatedBy() != null && t.getCreatedBy().getId().equals(me.getId()))))
+                .sorted(Comparator.comparing(SupportTask::getStartTime))
                 .toList();
+    }
+
+    private Map<LocalDate, List<SupportTask>> groupByDay(List<LocalDate> days, Authentication authentication) {
+        List<SupportTask> tasks = visibleTasks(days, authentication);
 
         Map<LocalDate, List<SupportTask>> result = new LinkedHashMap<>();
         for (LocalDate day : days) {

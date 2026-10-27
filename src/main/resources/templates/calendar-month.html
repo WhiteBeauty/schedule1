@@ -15,6 +15,7 @@
         <a th:href="@{/schedule/calendar/month(date=${prevDate})}">← Пред. месяц</a>
         <strong th:text="${monthLabel}"></strong>
         <a th:href="@{/schedule/calendar/month(date=${nextDate})}">След. месяц →</a>
+        <a th:href="@{/schedule/calendar/month/export(date=${monthAnchor})}" style="margin-left:auto;">Экспорт в Excel</a>
     </div>
 
     <div class="card">
