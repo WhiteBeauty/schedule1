@@ -35,6 +35,7 @@ class NotificationServiceTest {
 
     private User recipient;
     private User stranger;
+    private User admin;
 
     @BeforeEach
     void setUp() {
@@ -42,6 +43,8 @@ class NotificationServiceTest {
                 passwordEncoder.encode("irrelevant"), User.Role.USER));
         stranger = userRepository.save(new User("stranger_" + UUID.randomUUID(),
                 passwordEncoder.encode("irrelevant"), User.Role.USER));
+        admin = userRepository.save(new User("admin_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
     }
 
     @Test
@@ -85,7 +88,7 @@ class NotificationServiceTest {
 
     @Test
     void sendAdminMessageCreatesAdminMessageNotification() {
-        notificationService.sendAdminMessage(recipient, "  Загляните в настройки отдела.  ");
+        notificationService.sendAdminMessage(recipient, "  Загляните в настройки отдела.  ", admin);
 
         List<Notification> list = notificationService.findForUser(recipient.getId());
         assertEquals(1, list.size());
@@ -96,7 +99,19 @@ class NotificationServiceTest {
 
     @Test
     void sendAdminMessageRejectsBlankText() {
-        assertThrows(IllegalArgumentException.class, () -> notificationService.sendAdminMessage(recipient, "   "));
-        assertThrows(IllegalArgumentException.class, () -> notificationService.sendAdminMessage(recipient, null));
+        assertThrows(IllegalArgumentException.class, () -> notificationService.sendAdminMessage(recipient, "   ", admin));
+        assertThrows(IllegalArgumentException.class, () -> notificationService.sendAdminMessage(recipient, null, admin));
+    }
+
+    @Test
+    void findSentByReturnsOnlyThatAdminsMessagesNewestFirst() {
+        notificationService.sendAdminMessage(recipient, "Первое", admin);
+        notificationService.sendAdminMessage(stranger, "Второе", admin);
+        notificationService.notify(recipient, NotificationType.TASK_CLAIMED, "Не сообщение админа", null);
+
+        List<Notification> sent = notificationService.findSentBy(admin.getId());
+
+        assertEquals(2, sent.size());
+        assertTrue(sent.stream().allMatch(n -> n.getType() == NotificationType.ADMIN_MESSAGE));
     }
 }

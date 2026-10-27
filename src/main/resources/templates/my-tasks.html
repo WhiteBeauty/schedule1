@@ -78,6 +78,7 @@
                     </td>
                     <td>
                         <span th:text="${task.title}"></span>
+                        <div th:if="${task.description}" style="font-size:12px;color:var(--muted);margin-top:2px;" th:text="${task.description}"></div>
                         <div th:if="${task.status.name() == 'REJECTED'}" style="font-size:12px;color:var(--danger);margin-top:2px;">
                             Причина: <span th:text="${task.rejectionComment}"></span>
                         </div>
@@ -263,6 +264,10 @@
                         <input type="text" th:field="*{department}" required>
                     </label>
                     <label>
+                        Описание (необязательно)
+                        <textarea th:field="*{description}" rows="2"></textarea>
+                    </label>
+                    <label>
                         Приоритет (0 — низший, 7 — высший)
                         <select th:field="*{priority}">
                             <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
@@ -318,6 +323,10 @@
                     <label>
                         Отдел
                         <input type="text" th:field="*{department}" required>
+                    </label>
+                    <label>
+                        Описание (необязательно)
+                        <textarea th:field="*{description}" rows="2"></textarea>
                     </label>
                     <label>
                         Приоритет (0 — низший, 7 — высший)

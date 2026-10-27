@@ -61,11 +61,12 @@ public class AdminUserController {
     }
 
     @PostMapping("/{id}/message")
-    public String sendMessage(@PathVariable Long id, @RequestParam String text, RedirectAttributes redirectAttributes) {
+    public String sendMessage(@PathVariable Long id, @RequestParam String text, Authentication authentication,
+                               RedirectAttributes redirectAttributes) {
         try {
             User recipient = userRepository.findById(id)
                     .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
-            notificationService.sendAdminMessage(recipient, text);
+            notificationService.sendAdminMessage(recipient, text, currentUser(authentication));
             redirectAttributes.addFlashAttribute("settingsMessage", "Сообщение отправлено");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("settingsError", e.getMessage());

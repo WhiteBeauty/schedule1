@@ -16,6 +16,9 @@ public class TaskRequest {
 
     private String department;
 
+    /** Необязательные подробности к заявке. */
+    private String description;
+
     private int priority;
 
     /** Кому адресована заявка — null для срочной означает "в общий список, без адресата". */
@@ -58,6 +61,14 @@ public class TaskRequest {
 
     public void setDepartment(String department) {
         this.department = department;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public int getPriority() {

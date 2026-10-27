@@ -120,6 +120,7 @@ public class MyTasksController {
                 SupportTask task = new SupportTask(plannedRequest.getTitle(),
                         TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.getDurationMinutes());
                 task.setDepartment(plannedRequest.getDepartment());
+                task.setDescription(plannedRequest.getDescription());
                 task.setPriority(plannedRequest.getPriority());
                 task.setCreatedBy(currentUser(authentication));
                 if (isAdmin) {
@@ -144,6 +145,7 @@ public class MyTasksController {
             SupportTask task = new SupportTask(urgentRequest.getTitle(),
                     TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.getDurationMinutes());
             task.setDepartment(urgentRequest.getDepartment());
+            task.setDescription(urgentRequest.getDescription());
             task.setPriority(urgentRequest.getPriority());
             task.setCreatedBy(currentUser(authentication));
             if (isAdmin) {

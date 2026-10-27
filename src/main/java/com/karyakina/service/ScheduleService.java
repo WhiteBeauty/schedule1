@@ -325,7 +325,7 @@ public class ScheduleService {
 
     @Transactional
     public void updateTask(Long id, String title, int durationMinutes, LocalDateTime newStartTime,
-                            String department, int priority, Long currentUserId) {
+                            String department, int priority, String description, Long currentUserId) {
         SupportTask task = getTask(id);
         requireCanManage(task, currentUserId);
 
@@ -338,6 +338,7 @@ public class ScheduleService {
         task.setDurationMinutes(durationMinutes);
         task.setDepartment(department);
         task.setPriority(priority);
+        task.setDescription(description);
 
         LocalDateTime targetStart = (task.getType() == TaskType.PLANNED && newStartTime != null)
                 ? newStartTime

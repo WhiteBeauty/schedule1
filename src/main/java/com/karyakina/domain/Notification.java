@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Transient;
 
 import java.time.LocalDateTime;
 
@@ -24,6 +25,12 @@ public class Notification {
     @JoinColumn(name = "recipient_id", nullable = false)
     @JsonIgnore
     private User recipient;
+
+    /** Кто отправил — пока заполняется только для ADMIN_MESSAGE (день 43), остальные типы системные. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sender_id")
+    @JsonIgnore
+    private User sender;
 
     @Enumerated(EnumType.STRING)
     private NotificationType type;
@@ -53,6 +60,19 @@ public class Notification {
 
     public User getRecipient() {
         return recipient;
+    }
+
+    public User getSender() {
+        return sender;
+    }
+
+    public void setSender(User sender) {
+        this.sender = sender;
+    }
+
+    @Transient
+    public String getRecipientUsername() {
+        return recipient != null ? recipient.getUsername() : null;
     }
 
     public NotificationType getType() {

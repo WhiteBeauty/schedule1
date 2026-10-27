@@ -49,6 +49,9 @@ public class SupportTask {
     /** Отдел, от которого заявка. */
     private String department;
 
+    /** Необязательное описание — подробности, которые не поместились в название. */
+    private String description;
+
     /** Приоритет 0 (низший) — 7 (высший), у каждого своя цветовая легенда в интерфейсе (день 25). Ставит создатель. */
     private int priority;
 
@@ -173,6 +176,14 @@ public class SupportTask {
 
     public void setDepartment(String department) {
         this.department = department;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public int getPriority() {

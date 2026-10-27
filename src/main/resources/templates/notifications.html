@@ -13,47 +13,89 @@
 
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
-    <form th:if="${!#lists.isEmpty(notifications)}" th:action="@{/notifications/mark-all-read}" method="post" style="margin-bottom: 16px;">
+    <form th:if="${!#lists.isEmpty(unreadList)}" th:action="@{/notifications/mark-all-read}" method="post" style="margin-bottom: 16px;">
         <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
         <button type="submit">Отметить все прочитанными</button>
     </form>
 
-    <div class="card table-scroll">
-        <table>
-            <thead>
-            <tr>
-                <th>№</th>
-                <th>Когда</th>
-                <th>Сообщение</th>
-                <th>Статус</th>
-                <th>Действия</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr th:each="n, iter : ${notifications}" th:style="${n.read} ? 'opacity:.6;' : ''">
-                <td th:text="${iter.count}"></td>
-                <td th:text="${#temporals.format(n.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
-                <td>
-                    <a th:if="${n.linkUrl}" th:href="@{${n.linkUrl}}" th:text="${n.message}"></a>
-                    <span th:unless="${n.linkUrl}" th:text="${n.message}"></span>
-                </td>
-                <td>
-                    <span class="badge" th:classappend="${n.read} ? 'badge-ok' : 'badge-breach'"
-                          th:text="${n.read} ? 'Прочитано' : 'Новое'"></span>
-                </td>
-                <td>
-                    <form th:unless="${n.read}" th:action="@{/notifications/{id}/read(id=${n.id})}" method="post" style="display:inline;">
-                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                        <button type="submit" style="background:none;border:none;color:var(--primary);cursor:pointer;padding:0;font-size:14px;">Прочитано</button>
-                    </form>
-                </td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(notifications)}">
-                <td colspan="5">Пока нет уведомлений.</td>
-            </tr>
-            </tbody>
-        </table>
+    <div class="segmented">
+        <button type="button" id="tabUnreadBtn" class="active" onclick="showNotifTab('unread')">
+            Непрочитанные (<span th:text="${#lists.size(unreadList)}"></span>)
+        </button>
+        <button type="button" id="tabReadBtn" onclick="showNotifTab('read')">
+            Прочитанные (<span th:text="${#lists.size(readList)}"></span>)
+        </button>
     </div>
+
+    <div id="notifTabUnread">
+        <div class="card table-scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Когда</th>
+                    <th>Сообщение</th>
+                    <th>Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="n, iter : ${unreadList}">
+                    <td th:text="${iter.count}"></td>
+                    <td th:text="${#temporals.format(n.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td>
+                        <a th:if="${n.linkUrl}" th:href="@{${n.linkUrl}}" th:text="${n.message}"></a>
+                        <span th:unless="${n.linkUrl}" th:text="${n.message}"></span>
+                    </td>
+                    <td>
+                        <form th:action="@{/notifications/{id}/read(id=${n.id})}" method="post" style="display:inline;">
+                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" style="background:none;border:none;color:var(--primary);cursor:pointer;padding:0;font-size:14px;">Прочитано</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(unreadList)}">
+                    <td colspan="4">Нет непрочитанных.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="notifTabRead" style="display:none;">
+        <div class="card table-scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Когда</th>
+                    <th>Сообщение</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="n, iter : ${readList}" style="opacity:.6;">
+                    <td th:text="${iter.count}"></td>
+                    <td th:text="${#temporals.format(n.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td>
+                        <a th:if="${n.linkUrl}" th:href="@{${n.linkUrl}}" th:text="${n.message}"></a>
+                        <span th:unless="${n.linkUrl}" th:text="${n.message}"></span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(readList)}" style="opacity:1;">
+                    <td colspan="3">Пока нет прочитанных.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function showNotifTab(tab) {
+            document.getElementById('notifTabUnread').style.display = tab === 'unread' ? '' : 'none';
+            document.getElementById('notifTabRead').style.display = tab === 'read' ? '' : 'none';
+            document.getElementById('tabUnreadBtn').classList.toggle('active', tab === 'unread');
+            document.getElementById('tabReadBtn').classList.toggle('active', tab === 'read');
+        }
+    </script>
 
 </div>
 

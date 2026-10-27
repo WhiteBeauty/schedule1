@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('admin-messages', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
+<body>
+
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Отправленные сообщения</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
+
+<div th:fragment="pageContent" class="app-content">
+
+    <div class="card table-scroll">
+        <table>
+            <thead>
+            <tr>
+                <th>№</th>
+                <th>Когда</th>
+                <th>Кому</th>
+                <th>Сообщение</th>
+                <th>Статус</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="m, iter : ${messages}">
+                <td th:text="${iter.count}"></td>
+                <td th:text="${#temporals.format(m.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${m.recipientUsername} ?: '—'"></td>
+                <td th:text="${m.message}"></td>
+                <td>
+                    <span class="badge" th:classappend="${m.read} ? 'badge-ok' : 'badge-breach'"
+                          th:text="${m.read} ? 'Просмотрено' : 'Ещё не просмотрено'"></span>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(messages)}">
+                <td colspan="5">Вы пока не отправляли сообщений.</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+</body>
+</html>

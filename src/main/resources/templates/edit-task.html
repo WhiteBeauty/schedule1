@@ -26,6 +26,9 @@
             Завершил(а) <strong th:text="${task.completedByUsername} ?: '—'"></strong>
             <span th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></span>
         </p>
+        <p th:if="${!canManage and task.description}" style="font-size:13px; color:var(--muted);">
+            Описание: <span th:text="${task.description}"></span>
+        </p>
 
         <form th:if="${canManage}" th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
@@ -48,6 +51,10 @@
             <label>
                 Отдел
                 <input type="text" th:field="*{department}" required>
+            </label>
+            <label>
+                Описание (необязательно)
+                <textarea th:field="*{description}" rows="2"></textarea>
             </label>
             <label>
                 Приоритет (0 — низший, 7 — высший)

@@ -94,7 +94,10 @@
                           th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
                           th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                 </td>
-                <td th:text="${task.title}"></td>
+                <td>
+                    <span th:text="${task.title}"></span>
+                    <div th:if="${task.description}" style="font-size:12px;color:var(--muted);margin-top:2px;" th:text="${task.description}"></div>
+                </td>
                 <td th:text="${task.department} ?: '—'"></td>
                 <td>
                     <span class="priority-badge">

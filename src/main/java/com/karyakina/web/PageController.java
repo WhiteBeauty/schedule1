@@ -147,6 +147,7 @@ public class PageController {
             editRequest.setStartTime(task.getStartTime());
             editRequest.setDepartment(task.getDepartment());
             editRequest.setPriority(task.getPriority());
+            editRequest.setDescription(task.getDescription());
 
             model.addAttribute("task", task);
             model.addAttribute("editRequest", editRequest);
@@ -185,7 +186,7 @@ public class PageController {
         try {
             scheduleService.updateTask(id, editRequest.getTitle(), editRequest.getDurationMinutes(),
                     editRequest.getStartTime(), editRequest.getDepartment(), editRequest.getPriority(),
-                    currentUser(authentication).getId());
+                    editRequest.getDescription(), currentUser(authentication).getId());
             redirectAttributes.addFlashAttribute("importMessage", "Задача обновлена");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());

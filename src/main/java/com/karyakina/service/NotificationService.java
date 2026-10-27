@@ -31,15 +31,23 @@ public class NotificationService {
 
     /** Произвольное сообщение от админа конкретному пользователю/оператору (день 34). */
     @Transactional
-    public void sendAdminMessage(User recipient, String text) {
+    public void sendAdminMessage(User recipient, String text, User sender) {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Текст сообщения не может быть пустым");
         }
-        notify(recipient, NotificationType.ADMIN_MESSAGE, text.trim(), null);
+        Notification notification = new Notification(recipient, NotificationType.ADMIN_MESSAGE, text.trim(), null);
+        notification.setSender(sender);
+        notification.setCreatedAt(LocalDateTime.now(clock));
+        repository.save(notification);
     }
 
     public List<Notification> findForUser(Long userId) {
         return repository.findAllByRecipientIdOrderByCreatedAtDesc(userId);
+    }
+
+    /** Сообщения, отправленные конкретным админом (день 43) — чтобы проверить, прочитаны ли. */
+    public List<Notification> findSentBy(Long senderId) {
+        return repository.findAllByTypeAndSenderIdOrderByCreatedAtDesc(NotificationType.ADMIN_MESSAGE, senderId);
     }
 
     public long countUnread(Long userId) {
