@@ -14,16 +14,42 @@
     <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
+    <form th:action="@{/my-tasks}" method="get" class="card" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:16px;">
+        <input type="hidden" name="tab" th:value="${activeTab}"/>
+        <label style="flex:1; min-width:160px;">
+            Поиск по названию
+            <input type="text" name="q" th:value="${filterQ}" placeholder="например, сервер">
+        </label>
+        <label>
+            Тип
+            <select name="type">
+                <option value="" th:selected="${filterType == null}">Все</option>
+                <option value="PLANNED" th:selected="${filterType == 'PLANNED'}">Плановая</option>
+                <option value="URGENT" th:selected="${filterType == 'URGENT'}">Срочная</option>
+            </select>
+        </label>
+        <label>
+            Приоритет
+            <select name="priority">
+                <option value="" th:selected="${filterPriority == null}">Все</option>
+                <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"
+                        th:selected="${filterPriority != null and filterPriority == p}"></option>
+            </select>
+        </label>
+        <button type="submit">Применить</button>
+        <a th:href="@{/my-tasks(tab=${activeTab})}" style="align-self:center;">Сбросить</a>
+    </form>
+
     <div class="segmented">
-        <button type="button" id="tabActiveBtn" class="active" onclick="showTab('active')">
+        <button type="button" id="tabActiveBtn" th:classappend="${activeTab != 'completed'} ? 'active'" onclick="showTab('active')">
             Активные (<span th:text="${#lists.size(activeTasks)}"></span>)
         </button>
-        <button type="button" id="tabCompletedBtn" onclick="showTab('completed')">
+        <button type="button" id="tabCompletedBtn" th:classappend="${activeTab == 'completed'} ? 'active'" onclick="showTab('completed')">
             Завершённые (<span th:text="${#lists.size(completedTasks)}"></span>)
         </button>
     </div>
 
-    <div id="tabActive">
+    <div id="tabActive" th:style="${activeTab == 'completed'} ? 'display:none;' : ''">
         <div class="card table-scroll">
             <table>
                 <thead>
@@ -135,7 +161,7 @@
         </div>
     </div>
 
-    <div id="tabCompleted" style="display:none;">
+    <div id="tabCompleted" th:style="${activeTab == 'completed'} ? '' : 'display:none;'">
         <div class="card table-scroll">
             <table>
                 <thead>

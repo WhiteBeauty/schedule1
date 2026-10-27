@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * "Моё расписание" — личная страница: тут пользователь создаёт заявки и видит
@@ -52,7 +53,11 @@ public class MyTasksController {
     }
 
     @GetMapping
-    public String myTasksPage(Model model, Authentication authentication) {
+    public String myTasksPage(@RequestParam(required = false) String q,
+                               @RequestParam(required = false) String type,
+                               @RequestParam(required = false) Integer priority,
+                               @RequestParam(required = false, defaultValue = "active") String tab,
+                               Model model, Authentication authentication) {
         User me = currentUser(authentication);
         boolean isOperator = hasRole(authentication, "ROLE_OPERATOR");
         boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
@@ -64,8 +69,10 @@ public class MyTasksController {
                         : (task.getCreatedBy() != null && task.getCreatedBy().getId().equals(me.getId())))
                 .toList();
 
-        model.addAttribute("activeTasks", mine.stream().filter(t -> t.getStatus() != TaskStatus.DONE).toList());
-        model.addAttribute("completedTasks", mine.stream().filter(t -> t.getStatus() == TaskStatus.DONE).toList());
+        List<SupportTask> filtered = filterMine(mine, q, type, priority);
+
+        model.addAttribute("activeTasks", filtered.stream().filter(t -> t.getStatus() != TaskStatus.DONE).toList());
+        model.addAttribute("completedTasks", filtered.stream().filter(t -> t.getStatus() == TaskStatus.DONE).toList());
         model.addAttribute("isOperator", isOperator);
         model.addAttribute("isUser", isUser);
         model.addAttribute("canCreateTasks", isUser || isAdmin);
@@ -74,7 +81,22 @@ public class MyTasksController {
         model.addAttribute("recurringDefinitions", recurringRepository.findAll());
         model.addAttribute("plannedRequest", new TaskRequest());
         model.addAttribute("urgentRequest", new TaskRequest());
+        model.addAttribute("filterQ", q);
+        model.addAttribute("filterType", type);
+        model.addAttribute("filterPriority", priority);
+        model.addAttribute("activeTab", tab);
         return "my-tasks";
+    }
+
+    private List<SupportTask> filterMine(List<SupportTask> mine, String q, String type, Integer priority) {
+        String search = (q == null || q.isBlank()) ? null : q.trim().toLowerCase(Locale.ROOT);
+        TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
+
+        return mine.stream()
+                .filter(task -> search == null || task.getTitle().toLowerCase(Locale.ROOT).contains(search))
+                .filter(task -> filterType == null || task.getType() == filterType)
+                .filter(task -> priority == null || task.getPriority() == priority)
+                .toList();
     }
 
     /**
