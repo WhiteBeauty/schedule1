@@ -173,7 +173,7 @@ public class ScheduleService {
             LocalDateTime baseline = task.getType() == TaskType.URGENT ? now : task.getStartTime();
             task.setStartTime(WorkCalendar.fitIntoWorkingWindow(baseline, task.getDurationMinutes()));
             notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
-                    "Вам адресована новая задача «" + task.getTitle() + "»", "/my-tasks");
+                    "Вам адресована новая задача «" + task.getTitle() + "»", myTasksLink(task));
         } else {
             task.setStatus(TaskStatus.UNASSIGNED);
             if (task.getType() == TaskType.URGENT) {
@@ -201,7 +201,7 @@ public class ScheduleService {
 
         if (task.getCreatedBy() != null) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_REJECTED,
-                    "Заявка «" + task.getTitle() + "» отклонена: " + comment, "/my-tasks");
+                    "Заявка «" + task.getTitle() + "» отклонена: " + comment, myTasksLink(task));
         }
     }
 
@@ -276,14 +276,14 @@ public class ScheduleService {
             task.setStatus(TaskStatus.CANCELLED);
             if (task.getCreatedBy() != null) {
                 notificationService.notify(task.getCreatedBy(), NotificationType.CANCELLATION_APPROVED,
-                        "Ваш запрос на отмену заявки «" + task.getTitle() + "» одобрен — она отменена", "/my-tasks");
+                        "Ваш запрос на отмену заявки «" + task.getTitle() + "» одобрен — она отменена", myTasksLink(task));
             }
         } else {
             task.setOperator(null);
             task.setStatus(TaskStatus.UNASSIGNED);
             if (task.getCreatedBy() != null) {
                 notificationService.notify(task.getCreatedBy(), NotificationType.DECLINE_APPROVED,
-                        "Оператор отказался от вашей заявки «" + task.getTitle() + "» — она снова в общем списке", "/my-tasks");
+                        "Оператор отказался от вашей заявки «" + task.getTitle() + "» — она снова в общем списке", myTasksLink(task));
             }
         }
 
@@ -303,7 +303,7 @@ public class ScheduleService {
             String message = task.getPendingAction() == PendingActionType.CANCELLATION
                     ? "Ваш запрос на отмену заявки «" + task.getTitle() + "» отклонён — она продолжает выполняться"
                     : "Ваш отказ от заявки «" + task.getTitle() + "» отклонён — продолжайте её вести";
-            notificationService.notify(requester, type, message, "/my-tasks");
+            notificationService.notify(requester, type, message, myTasksLink(task));
         }
 
         clearPendingAction(task);
@@ -386,7 +386,7 @@ public class ScheduleService {
         if (task.getCreatedBy() != null) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_CLAIMED,
                     "Оператор " + operator.getUsername() + " взял в работу вашу заявку «" + task.getTitle() + "»",
-                    "/my-tasks");
+                    myTasksLink(task));
         }
 
         resolveOverlaps();
@@ -444,11 +444,11 @@ public class ScheduleService {
 
             notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
                     "Вам автоматически назначена просроченная заявка «" + task.getTitle()
-                            + "» — её никто не взял вовремя", "/my-tasks");
+                            + "» — её никто не взял вовремя", myTasksLink(task));
             if (task.getCreatedBy() != null) {
                 notificationService.notify(task.getCreatedBy(), NotificationType.TASK_CLAIMED,
                         "Заявка «" + task.getTitle() + "» автоматически назначена оператору "
-                                + operator.getUsername() + " — никто не взял её вовремя", "/my-tasks");
+                                + operator.getUsername() + " — никто не взял её вовремя", myTasksLink(task));
             }
         }
 
@@ -619,22 +619,34 @@ public class ScheduleService {
         validateDepartment(task.getDepartment());
         validateWorkingDay(task.getStartTime());
 
+        User operator = null;
         if (addressedToId != null) {
-            User operator = requireOperator(addressedToId);
+            operator = requireOperator(addressedToId);
             task.setAddressedTo(operator);
             task.setOperator(operator);
             task.setStatus(TaskStatus.ASSIGNED);
             task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
-            notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
-                    "Вам адресована новая задача «" + task.getTitle() + "»", "/my-tasks");
         } else if (addressingRequired) {
             throw new IllegalArgumentException("Плановую задачу нужно адресовать конкретному оператору");
         } else {
             task.setStatus(TaskStatus.UNASSIGNED);
         }
 
+        // Сохраняем ДО уведомления — иначе у новой задачи (IDENTITY-генерация) ещё
+        // нет id, а ссылка в уведомлении на него опирается (myTasksLink, день 46).
         repository.save(task);
+
+        if (operator != null) {
+            notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
+                    "Вам адресована новая задача «" + task.getTitle() + "»", myTasksLink(task));
+        }
+
         resolveOverlaps();
+    }
+
+    /** Ссылка в уведомлении на конкретную задачу в "Моём расписании" — чтобы её можно было подсветить (день 46). */
+    private String myTasksLink(SupportTask task) {
+        return "/my-tasks?highlight=" + task.getId();
     }
 
     User requireOperator(Long operatorId) {

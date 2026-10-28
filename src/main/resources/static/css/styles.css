@@ -383,6 +383,12 @@ tbody tr:last-child td {
     border-bottom: none;
 }
 
+/* Кратковременная подсветка строки при переходе с уведомления на задачу (день 46) */
+tr.row-highlight td {
+    background-color: var(--planned-bg);
+    transition: background-color 1.8s ease;
+}
+
 .badge {
     display: inline-block;
     padding: 4px 12px;

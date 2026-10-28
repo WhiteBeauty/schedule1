@@ -57,6 +57,7 @@ public class MyTasksController {
                                @RequestParam(required = false) String type,
                                @RequestParam(required = false) Integer priority,
                                @RequestParam(required = false, defaultValue = "active") String tab,
+                               @RequestParam(required = false) Long highlight,
                                Model model, Authentication authentication) {
         User me = currentUser(authentication);
         boolean isOperator = hasRole(authentication, "ROLE_OPERATOR");
@@ -69,7 +70,15 @@ public class MyTasksController {
                         : (task.getCreatedBy() != null && task.getCreatedBy().getId().equals(me.getId())))
                 .toList();
 
-        List<SupportTask> filtered = filterMine(mine, q, type, priority);
+        // Переход с уведомления на конкретную задачу (highlight) игнорирует текущий
+        // фильтр и открывает нужную вкладку — иначе подсвечивать было бы нечего,
+        // если задача не проходит по q/type/priority из предыдущего состояния формы.
+        boolean highlighting = highlight != null && mine.stream().anyMatch(t -> t.getId().equals(highlight));
+        List<SupportTask> filtered = highlighting ? mine : filterMine(mine, q, type, priority);
+        if (highlighting) {
+            SupportTask target = mine.stream().filter(t -> t.getId().equals(highlight)).findFirst().orElseThrow();
+            tab = target.getStatus() == TaskStatus.DONE ? "completed" : "active";
+        }
 
         model.addAttribute("activeTasks", filtered.stream().filter(t -> t.getStatus() != TaskStatus.DONE).toList());
         model.addAttribute("completedTasks", filtered.stream().filter(t -> t.getStatus() == TaskStatus.DONE).toList());
@@ -81,10 +90,11 @@ public class MyTasksController {
         model.addAttribute("recurringDefinitions", recurringRepository.findAll());
         model.addAttribute("plannedRequest", new TaskRequest());
         model.addAttribute("urgentRequest", new TaskRequest());
-        model.addAttribute("filterQ", q);
-        model.addAttribute("filterType", type);
-        model.addAttribute("filterPriority", priority);
+        model.addAttribute("filterQ", highlighting ? null : q);
+        model.addAttribute("filterType", highlighting ? null : type);
+        model.addAttribute("filterPriority", highlighting ? null : priority);
         model.addAttribute("activeTab", tab);
+        model.addAttribute("highlightId", highlighting ? highlight : null);
         return "my-tasks";
     }
 
