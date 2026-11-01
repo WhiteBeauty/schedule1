@@ -22,6 +22,9 @@ public class AdminSettingsController {
     @GetMapping
     public String settingsPage(Model model) {
         model.addAttribute("operatorDailyTaskLimit", settingsService.getOperatorDailyTaskLimit());
+        model.addAttribute("stageApprovalTargetHours", settingsService.getStageApprovalTargetHours());
+        model.addAttribute("stageClaimTargetHours", settingsService.getStageClaimTargetHours());
+        model.addAttribute("stageCompletionDeviationTargetHours", settingsService.getStageCompletionDeviationTargetHours());
         return "admin-settings";
     }
 
@@ -30,6 +33,21 @@ public class AdminSettingsController {
         try {
             settingsService.setOperatorDailyTaskLimit(operatorDailyTaskLimit);
             redirectAttributes.addFlashAttribute("settingsMessage", "Настройки сохранены");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
+        }
+        return "redirect:/admin/settings";
+    }
+
+    /** Пороги по стадиям жизненного цикла заявки (день 48) — отдельная форма, независимая от дневного лимита. */
+    @PostMapping("/stages")
+    public String updateStageTargets(@RequestParam int stageApprovalTargetHours,
+                                      @RequestParam int stageClaimTargetHours,
+                                      @RequestParam int stageCompletionDeviationTargetHours,
+                                      RedirectAttributes redirectAttributes) {
+        try {
+            settingsService.setStageTargets(stageApprovalTargetHours, stageClaimTargetHours, stageCompletionDeviationTargetHours);
+            redirectAttributes.addFlashAttribute("settingsMessage", "Пороги сохранены");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
         }

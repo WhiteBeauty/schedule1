@@ -8,9 +8,14 @@ package com.karyakina.dto;
  * Самооценка сложности ({@code avgComplexity}) в коэффициент осознанно НЕ входит — это
  * субъективная оценка самого оператора (день 33), её легко накрутить; показывается отдельно,
  * только для информации (и чтобы было видно, насколько самооценка разъезжается с приоритетом).
+ *
+ * <p>День 48: поправка на "просроченность" ({@code overdueCount}/{@code overdueRate})
+ * считается по отклонению факт.завершения от теоретического плана (настраиваемый порог
+ * в /admin/settings), а не по старому 15-минутному SLA реакции срочных — и учитывает
+ * ВСЕ завершённые задачи, не только срочные.
  */
 public record OperatorPerformance(Long operatorId, String username, int completedCount,
                                    double avgPriority, Double avgComplexity,
-                                   int urgentCompletedCount, int breachedCount, double breachRate,
+                                   int overdueCount, double overdueRate,
                                    double coefficient) {
 }

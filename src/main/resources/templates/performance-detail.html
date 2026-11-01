@@ -20,7 +20,7 @@
             <p>Завершено задач: <strong th:text="${performance.completedCount}"></strong></p>
             <p>Средний приоритет: <strong th:text="${#numbers.formatDecimal(performance.avgPriority, 1, 2)}"></strong></p>
             <p>Самооценка сложности: <strong th:text="${performance.avgComplexity != null} ? ${#numbers.formatDecimal(performance.avgComplexity, 1, 2)} : '—'"></strong></p>
-            <p>Нарушений SLA (срочные): <strong th:text="${performance.breachedCount} + ' из ' + ${performance.urgentCompletedCount}"></strong></p>
+            <p>Завершено позже плана: <strong th:text="${performance.overdueCount} + ' из ' + ${performance.completedCount}"></strong></p>
         </div>
     </div>
 
@@ -34,7 +34,7 @@
                 <th>Задача</th>
                 <th>Приоритет</th>
                 <th>Сложность (самооценка)</th>
-                <th>SLA</th>
+                <th>Отклонение от плана</th>
                 <th>Завершено</th>
             </tr>
             </thead>
@@ -55,9 +55,11 @@
                 </td>
                 <td th:text="${task.complexity} ?: '—'"></td>
                 <td>
-                    <span th:if="${task.type.name() == 'URGENT'}" class="badge" th:classappend="${task.slaBreached} ? 'badge-breach' : 'badge-ok'"
-                          th:text="${task.slaBreached} ? 'Нарушен' : 'Соблюдён'"></span>
-                    <span th:unless="${task.type.name() == 'URGENT'}">—</span>
+                    <span th:if="${task.completionDeltaMinutes != null and task.completionDeltaMinutes > 0}"
+                          class="badge badge-breach" th:text="'+' + ${task.completionDeltaMinutes} + ' мин'"></span>
+                    <span th:if="${task.completionDeltaMinutes != null and task.completionDeltaMinutes <= 0}"
+                          class="badge badge-ok" th:text="${task.completionDeltaMinutes} + ' мин'"></span>
+                    <span th:if="${task.completionDeltaMinutes == null}">—</span>
                 </td>
                 <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></td>
             </tr>

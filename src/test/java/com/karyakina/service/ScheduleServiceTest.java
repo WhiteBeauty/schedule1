@@ -22,7 +22,6 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -108,10 +107,20 @@ class ScheduleServiceTest {
     }
 
     @Test
-    void plannedTaskLongerThanTwentyMinutesIsRejected() {
-        SupportTask tooLong = new SupportTask("Слишком долго", TaskType.PLANNED, nineAm, 25);
+    void plannedTaskZeroDurationIsRejected() {
+        SupportTask zero = new SupportTask("Нулевая длительность", TaskType.PLANNED, nineAm, 0);
 
-        assertThrows(IllegalArgumentException.class, () -> scheduleService.addPlannedTask(tooLong));
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.addPlannedTask(zero));
+    }
+
+    /** День 48: старого 20-минутного норматива больше нет, длинные задачи теперь разрешены. */
+    @Test
+    void plannedTaskLongerThanOldTwentyMinuteLimitIsNowAllowed() {
+        SupportTask long4Hours = new SupportTask("Длинная плановая", TaskType.PLANNED, nineAm, 240);
+
+        scheduleService.addPlannedTask(long4Hours);
+
+        assertEquals(240, long4Hours.getDurationMinutes());
     }
 
     @Test
@@ -127,33 +136,27 @@ class ScheduleServiceTest {
     }
 
     @Test
-    void urgentTaskLongerThanTwentyMinutesIsRejected() {
-        SupportTask tooLong = new SupportTask("Слишком долго", TaskType.URGENT, null, 25);
+    void urgentTaskZeroDurationIsRejected() {
+        SupportTask zero = new SupportTask("Нулевая длительность", TaskType.URGENT, null, 0);
 
-        assertThrows(IllegalArgumentException.class, () -> scheduleService.addUrgentTask(tooLong));
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.addUrgentTask(zero));
     }
 
+    /**
+     * День 48: три новые отметки времени (создание/одобрение/взятие исполнителя)
+     * заменяют старый 15-минутный SLA. Для админского прямого создания (без
+     * модерации) все три стадии наступают в один момент.
+     */
     @Test
-    void urgentTaskWithoutBacklogHasNoSlaBreach() {
+    void directAdminCreationSetsAllThreeStageTimestampsAtOnce() {
         SupportTask urgent = new SupportTask("Быстрый фикс", TaskType.URGENT, null, 10);
 
         scheduleService.addUrgentTask(urgent);
 
-        assertEquals(0L, urgent.getReactionMinutes());
-        assertFalse(urgent.isSlaBreached());
-    }
-
-    @Test
-    void secondUrgentTaskQueuedBehindFirstBreachesSla() {
-        SupportTask first = new SupportTask("Первая", TaskType.URGENT, null, 20);
-        SupportTask second = new SupportTask("Вторая", TaskType.URGENT, null, 10);
-
-        scheduleService.addUrgentTask(first);
-        scheduleService.addUrgentTask(second);
-
-        assertFalse(first.isSlaBreached());
-        assertEquals(20L, second.getReactionMinutes());
-        assertTrue(second.isSlaBreached());
+        assertEquals(urgent.getSubmittedAt(), urgent.getApprovedAt());
+        assertEquals(urgent.getApprovedAt(), urgent.getClaimedAt());
+        assertEquals(0L, urgent.getApprovalStageMinutes());
+        assertEquals(0L, urgent.getClaimStageMinutes());
     }
 
     @Test
@@ -182,12 +185,12 @@ class ScheduleServiceTest {
     }
 
     @Test
-    void updateTaskRejectsTooLongDuration() {
+    void updateTaskRejectsZeroDuration() {
         SupportTask task = new SupportTask("A", TaskType.PLANNED, nineAm, 15);
         scheduleService.addPlannedTask(task);
 
         assertThrows(IllegalArgumentException.class,
-                () -> scheduleService.updateTask(task.getId(), "A", 25, null, "IT", 0, null, adminId));
+                () -> scheduleService.updateTask(task.getId(), "A", 0, null, "IT", 0, null, adminId));
     }
 
     @Test

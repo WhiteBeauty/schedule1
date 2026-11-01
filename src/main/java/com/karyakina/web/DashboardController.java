@@ -1,9 +1,9 @@
 package com.karyakina.web;
 
 import com.karyakina.domain.User;
-import com.karyakina.dto.WeekSlaStats;
+import com.karyakina.dto.WeekStageStats;
 import com.karyakina.repository.UserRepository;
-import com.karyakina.service.SlaStatsService;
+import com.karyakina.service.WorkflowStatsService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -18,20 +18,21 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 
 /**
- * Дашборд — объединяет SLA-статистику срочных заявок (была на /schedule/stats)
- * с персональной статистикой по людям (день 30, по просьбе Елизаветы: не
- * только проценты нарушений, но и "кто сколько сделал/у кого сколько
- * сломалось"). Содержимое зависит от роли: админ видит сводные таблицы по
- * всем операторам и пользователям, оператор/пользователь — только свою строку.
+ * Дашборд — объединяет разбор по стадиям жизненного цикла заявки (день 48,
+ * замена старой SLA-статистики на /schedule/stats) с персональной
+ * статистикой по людям (день 30, по просьбе Елизаветы: не только проценты
+ * нарушений, но и "кто сколько сделал/у кого сколько сломалось"). Содержимое
+ * зависит от роли: админ видит сводные таблицы по всем операторам и
+ * пользователям, оператор/пользователь — только свою строку.
  */
 @Controller
 @RequestMapping("/dashboard")
 public class DashboardController {
 
-    private final SlaStatsService statsService;
+    private final WorkflowStatsService statsService;
     private final UserRepository userRepository;
 
-    public DashboardController(SlaStatsService statsService, UserRepository userRepository) {
+    public DashboardController(WorkflowStatsService statsService, UserRepository userRepository) {
         this.statsService = statsService;
         this.userRepository = userRepository;
     }
@@ -42,7 +43,7 @@ public class DashboardController {
         LocalDate anchor = date != null ? date : LocalDate.now();
         LocalDate weekStart = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
 
-        WeekSlaStats stats = statsService.computeWeekStats(weekStart);
+        WeekStageStats stats = statsService.computeWeekStageStats(weekStart);
 
         model.addAttribute("stats", stats);
         model.addAttribute("weekLabel", formatRange(weekStart, weekStart.plusDays(6)));

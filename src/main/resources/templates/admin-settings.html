@@ -30,6 +30,35 @@
         </form>
     </div>
 
+    <div class="card form-card" style="max-width: 420px;">
+        <strong>Пороги по стадиям заявки</strong>
+        <p>
+            Вместо старого норматива «15 минут на реакцию» (день 48) — реалистичные
+            пороги по трём стадиям: сколько по-хорошему должно пройти от подачи
+            заявки до её одобрения, от одобрения до появления исполнителя, и
+            насколько факт.завершение может разойтись с теоретическим планом.
+            Используются в статистике и в коэффициенте оператора на
+            <a th:href="@{/performance}">странице статистики</a> — заявки
+            дольше нормы туда честно засчитываются, а не прячутся.
+        </p>
+        <form th:action="@{/admin/settings/stages}" method="post">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+            <label>
+                Создание → одобрение, часов
+                <input type="number" name="stageApprovalTargetHours" th:value="${stageApprovalTargetHours}" min="1" required>
+            </label>
+            <label>
+                Одобрение → взятие, часов
+                <input type="number" name="stageClaimTargetHours" th:value="${stageClaimTargetHours}" min="1" required>
+            </label>
+            <label>
+                Допустимое отклонение факт.завершения от плана, часов
+                <input type="number" name="stageCompletionDeviationTargetHours" th:value="${stageCompletionDeviationTargetHours}" min="1" required>
+            </label>
+            <button type="submit">Сохранить</button>
+        </form>
+    </div>
+
 </div>
 
 </body>

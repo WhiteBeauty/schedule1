@@ -2,7 +2,6 @@ package com.karyakina.service;
 
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskStatus;
-import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.dto.OperatorPerformance;
 import com.karyakina.repository.SupportTaskRepository;
@@ -15,21 +14,32 @@ import java.util.OptionalDouble;
 
 /**
  * "Кто как работает" (день 46) — коэффициент оператора за всё время, в отличие
- * от еженедельной SLA-статистики в {@link SlaStatsService}. Защита от накрутки:
+ * от еженедельной статистики в {@link WorkflowStatsService}. Защита от накрутки:
  * коэффициент = средний приоритет завершённых задач (1.0 — только низший
- * приоритет, 8.0 — только высший) умноженный на (1 − доля нарушений SLA среди
- * его срочных). Набрать много ЛЁГКИХ (низкоприоритетных) задач эту цифру не
- * поднимет — считается средний вес, а не количество.
+ * приоритет, 8.0 — только высший) умноженный на (1 − доля просроченных).
+ * Набрать много ЛЁГКИХ (низкоприоритетных) задач эту цифру не поднимет —
+ * считается средний вес, а не количество.
+ *
+ * <p>День 48: раньше "просроченность" считалась только по старому 15-минутному
+ * SLA-нормативу реакции срочных заявок — Елизавета попросила убрать его вообще
+ * ("реальная жизнь — это часы и дни"). Теперь просроченной считается ЛЮБАЯ
+ * завершённая задача (плановая или срочная), у которой факт.завершение
+ * разошлось с теоретическим планом (startTime + durationMinutes) больше, чем
+ * на настраиваемый порог ({@link SettingsService#getStageCompletionDeviationTargetHours()}) —
+ * честнее и полнее, чем раньше: учитываются ВСЕ типы задач, не только срочные.
  */
 @Service
 public class OperatorPerformanceService {
 
     private final SupportTaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final SettingsService settingsService;
 
-    public OperatorPerformanceService(SupportTaskRepository taskRepository, UserRepository userRepository) {
+    public OperatorPerformanceService(SupportTaskRepository taskRepository, UserRepository userRepository,
+                                       SettingsService settingsService) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
+        this.settingsService = settingsService;
     }
 
     /** Все операторы, отсортированы по коэффициенту — для сводной таблицы админа. */
@@ -53,11 +63,14 @@ public class OperatorPerformanceService {
         int weightedScore = completed.stream().mapToInt(t -> t.getPriority() + 1).sum();
         double avgPriority = completedCount == 0 ? 0 : weightedScore / (double) completedCount;
 
-        List<SupportTask> urgentCompleted = completed.stream().filter(t -> t.getType() == TaskType.URGENT).toList();
-        int breached = (int) urgentCompleted.stream().filter(SupportTask::isSlaBreached).count();
-        double breachRate = urgentCompleted.isEmpty() ? 0 : breached / (double) urgentCompleted.size();
+        int completionTargetMinutes = settingsService.getStageCompletionDeviationTargetHours() * 60;
+        int overdue = (int) completed.stream()
+                .map(SupportTask::getCompletionDeltaMinutes)
+                .filter(delta -> delta != null && delta > completionTargetMinutes)
+                .count();
+        double overdueRate = completedCount == 0 ? 0 : overdue / (double) completedCount;
 
-        double coefficient = avgPriority * (1 - breachRate);
+        double coefficient = avgPriority * (1 - overdueRate);
 
         OptionalDouble avgComplexityOpt = completed.stream()
                 .filter(t -> t.getComplexity() != null)
@@ -66,7 +79,7 @@ public class OperatorPerformanceService {
         Double avgComplexity = avgComplexityOpt.isPresent() ? avgComplexityOpt.getAsDouble() : null;
 
         return new OperatorPerformance(operator.getId(), operator.getUsername(), completedCount,
-                avgPriority, avgComplexity, urgentCompleted.size(), breached, breachRate, coefficient);
+                avgPriority, avgComplexity, overdue, overdueRate, coefficient);
     }
 
     /** Разбор "сколько и как сделано" по клику на оператора — новые сверху. */

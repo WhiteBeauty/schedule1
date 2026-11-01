@@ -18,12 +18,6 @@ import java.time.LocalDateTime;
 @Entity
 public class SupportTask {
 
-    /** Правило колл-центра: один человек на линии тратит максимум 20 минут на любое обращение — и плановое, и срочное. */
-    public static final int MAX_TASK_DURATION_MINUTES = 20;
-
-    /** Целевое время реакции: заявка должна встать в расписание не позже, чем через столько минут после поступления. */
-    public static final int URGENT_REACTION_TARGET_MINUTES = 15;
-
     public static final int MIN_PRIORITY = 0;
     public static final int MAX_PRIORITY = 7;
 
@@ -43,8 +37,29 @@ public class SupportTask {
 
     private int durationMinutes;
 
-    /** Момент поступления заявки — только для URGENT, чтобы потом посчитать реальное время реакции. */
+    /**
+     * Момент поступления заявки — только для URGENT, используется таймером
+     * автоназначения просроченных ({@link com.karyakina.service.ScheduleService#autoAssignOverdueUrgentTasks()},
+     * день 38). Раньше от этого же поля считался 15-минутный SLA-норматив —
+     * его убрали (день 48, по просьбе Елизаветы: "реальная жизнь — это часы
+     * и дни, а не секунды"), это поле оставлено только ради таймера автоназначения.
+     */
     private LocalDateTime requestedAt;
+
+    /**
+     * Три отметки времени жизненного цикла заявки (день 48, замена старого
+     * SLA 15/20 минут на метрику по реальным стадиям): когда заявку впервые
+     * подали ({@code submittedAt}), когда она прошла одобрение/стала реальной
+     * ({@code approvedAt} — для заявок без модерации, т.е. от самого админа
+     * или системных источников, совпадает с submittedAt), и когда у неё
+     * появился оператор-исполнитель ({@code claimedAt} — для адресованных
+     * заявок совпадает с approvedAt, для висящих в общем списке — момент
+     * "Взять" или автоназначения). Null, пока соответствующая стадия не
+     * наступила.
+     */
+    private LocalDateTime submittedAt;
+    private LocalDateTime approvedAt;
+    private LocalDateTime claimedAt;
 
     /** Отдел, от которого заявка. */
     private String department;
@@ -158,6 +173,30 @@ public class SupportTask {
         this.requestedAt = requestedAt;
     }
 
+    public LocalDateTime getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public void setSubmittedAt(LocalDateTime submittedAt) {
+        this.submittedAt = submittedAt;
+    }
+
+    public LocalDateTime getApprovedAt() {
+        return approvedAt;
+    }
+
+    public void setApprovedAt(LocalDateTime approvedAt) {
+        this.approvedAt = approvedAt;
+    }
+
+    public LocalDateTime getClaimedAt() {
+        return claimedAt;
+    }
+
+    public void setClaimedAt(LocalDateTime claimedAt) {
+        this.claimedAt = claimedAt;
+    }
+
     public String getDepartment() {
         return department;
     }
@@ -266,19 +305,35 @@ public class SupportTask {
         return startTime.plusMinutes(durationMinutes);
     }
 
-    /** Сколько минут реально прошло от заявки до фактического места в расписании. Null, если requestedAt не задан (плановые задачи). */
+    /** Стадия 1: создание → одобрение, в минутах. Null, пока submittedAt или approvedAt не заданы. */
     @Transient
-    public Long getReactionMinutes() {
-        if (requestedAt == null) {
+    public Long getApprovalStageMinutes() {
+        if (submittedAt == null || approvedAt == null) {
             return null;
         }
-        return Duration.between(requestedAt, startTime).toMinutes();
+        return Duration.between(submittedAt, approvedAt).toMinutes();
     }
 
+    /** Стадия 2: одобрение → появление исполнителя, в минутах. 0 для адресованных заявок (approvedAt==claimedAt). */
     @Transient
-    public boolean isSlaBreached() {
-        Long reaction = getReactionMinutes();
-        return reaction != null && reaction > URGENT_REACTION_TARGET_MINUTES;
+    public Long getClaimStageMinutes() {
+        if (approvedAt == null || claimedAt == null) {
+            return null;
+        }
+        return Duration.between(approvedAt, claimedAt).toMinutes();
+    }
+
+    /**
+     * Стадия 3: насколько факт.завершение разошлось с теоретическим концом
+     * (startTime + durationMinutes) — положительное число значит завершили
+     * позже плана, отрицательное — раньше. Null, пока не завершена.
+     */
+    @Transient
+    public Long getCompletionDeltaMinutes() {
+        if (completedAt == null) {
+            return null;
+        }
+        return Duration.between(getEndTime(), completedAt).toMinutes();
     }
 
     @Override

@@ -14,9 +14,12 @@
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
     <p style="font-size:13px; color:var(--muted); max-width:720px;">
-        Коэффициент — средний приоритет завершённых задач (от 1.0 до 8.0) с поправкой на нарушения SLA
-        срочных. Считается не количество, а <strong>средний вес</strong> — набрать много простых
-        (низкоприоритетных) задач коэффициент не поднимет.
+        Коэффициент — средний приоритет завершённых задач (от 1.0 до 8.0) с поправкой на долю
+        задач, завершённых позже плана больше, чем на допустимое отклонение (порог — в
+        <a th:href="@{/admin/settings}">настройках</a>, день 48 — раньше считалось по старому
+        15-минутному SLA только срочных, теперь учитываются все типы задач). Считается не
+        количество, а <strong>средний вес</strong> — набрать много простых (низкоприоритетных)
+        задач коэффициент не поднимет.
     </p>
 
     <div th:if="${isAdmin}" class="card table-scroll">
@@ -28,7 +31,7 @@
                 <th>Завершено</th>
                 <th>Средний приоритет</th>
                 <th>Самооценка сложности</th>
-                <th>Нарушений SLA</th>
+                <th>Позже плана</th>
                 <th>Коэффициент</th>
             </tr>
             </thead>
@@ -39,7 +42,7 @@
                 <td th:text="${p.completedCount}"></td>
                 <td th:text="${#numbers.formatDecimal(p.avgPriority, 1, 2)}"></td>
                 <td th:text="${p.avgComplexity != null} ? ${#numbers.formatDecimal(p.avgComplexity, 1, 2)} : '—'"></td>
-                <td th:text="${p.breachedCount} + ' из ' + ${p.urgentCompletedCount}"></td>
+                <td th:text="${p.overdueCount} + ' из ' + ${p.completedCount}"></td>
                 <td><strong th:text="${#numbers.formatDecimal(p.coefficient, 1, 2)}"></strong></td>
             </tr>
             <tr th:if="${#lists.isEmpty(operators)}">
@@ -57,7 +60,7 @@
             <p>Средний приоритет: <strong th:text="${#numbers.formatDecimal(myPerformance.avgPriority, 1, 2)}"></strong></p>
             <p>Самооценка сложности: <strong th:text="${myPerformance.avgComplexity != null} ? ${#numbers.formatDecimal(myPerformance.avgComplexity, 1, 2)} :
              '—'"></strong></p>
-            <p>Нарушений SLA (срочные): <strong th:text="${myPerformance.breachedCount} + ' из ' + ${myPerformance.urgentCompletedCount}"></strong></p>
+            <p>Завершено позже плана: <strong th:text="${myPerformance.overdueCount} + ' из ' + ${myPerformance.completedCount}"></strong></p>
             <a th:href="@{/performance/{id}(id=${myPerformance.operatorId})}">Подробный разбор →</a>
         </div>
     </div>

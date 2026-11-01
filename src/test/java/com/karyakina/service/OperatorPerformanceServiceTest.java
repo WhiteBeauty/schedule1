@@ -82,19 +82,25 @@ class OperatorPerformanceServiceTest {
         assertEquals(4.5, stat.avgPriority(), 0.001);
     }
 
+    /**
+     * День 48: "просроченность" теперь считается по отклонению факт.завершения
+     * от теоретического плана (настраиваемый порог, по умолчанию 4 часа), а не
+     * по старому 15-минутному SLA реакции срочных — и это применимо к ЛЮБОМУ
+     * типу задачи, не только к срочным.
+     */
     @Test
-    void slaBreachReducesCoefficient() {
-        User breacher = newOperator("breacher");
-        saveCompletedUrgent(breacher, 5, true, baseTime);
-        User clean = newOperator("clean");
-        saveCompletedUrgent(clean, 5, false, baseTime);
+    void completionOverdueReducesCoefficient() {
+        User late = newOperator("late");
+        saveCompletedWithDelay(late, 5, baseTime, 300);
+        User onTime = newOperator("onTime");
+        saveCompletedWithDelay(onTime, 5, baseTime, 5);
 
-        OperatorPerformance breacherStat = performanceService.computeFor(breacher.getId());
-        OperatorPerformance cleanStat = performanceService.computeFor(clean.getId());
+        OperatorPerformance lateStat = performanceService.computeFor(late.getId());
+        OperatorPerformance onTimeStat = performanceService.computeFor(onTime.getId());
 
-        assertEquals(breacherStat.avgPriority(), cleanStat.avgPriority(), 0.001);
-        assertTrue(breacherStat.coefficient() < cleanStat.coefficient(),
-                "Нарушение SLA должно снижать коэффициент при равном среднем приоритете");
+        assertEquals(lateStat.avgPriority(), onTimeStat.avgPriority(), 0.001);
+        assertTrue(lateStat.coefficient() < onTimeStat.coefficient(),
+                "Завершение сильно позже плана должно снижать коэффициент при равном среднем приоритете");
     }
 
     @Test
@@ -171,13 +177,13 @@ class OperatorPerformanceServiceTest {
         taskRepository.save(task);
     }
 
-    private void saveCompletedUrgent(User operator, int priority, boolean breached, LocalDateTime startTime) {
-        SupportTask task = new SupportTask("Срочная", TaskType.URGENT, startTime, 10);
-        task.setRequestedAt(startTime.minusMinutes(breached ? 30 : 5));
+    /** durationMinutes фиксирован на 10 — completedAt задаётся через delayMinutes после теоретического конца (startTime+10). */
+    private void saveCompletedWithDelay(User operator, int priority, LocalDateTime startTime, int delayMinutes) {
+        SupportTask task = new SupportTask("Задача", TaskType.URGENT, startTime, 10);
         task.setOperator(operator);
         task.setPriority(priority);
         task.setStatus(TaskStatus.DONE);
-        task.setCompletedAt(startTime.plusMinutes(10));
+        task.setCompletedAt(startTime.plusMinutes(10 + delayMinutes));
         taskRepository.save(task);
     }
 }

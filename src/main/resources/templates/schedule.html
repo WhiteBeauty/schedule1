@@ -55,10 +55,6 @@
                 Отдел
                 <input type="text" name="department" th:value="${filterDepartment}" placeholder="любой">
             </label>
-            <label class="field checkbox-field">
-                <input type="checkbox" name="onlyBreached" value="true" th:checked="${filterOnlyBreached}">
-                Только нарушения SLA
-            </label>
             <button type="submit">Применить</button>
             <button type="submit" formmethod="get" th:formaction="@{/schedule/export}">
                 <span th:replace="~{fragments/icons :: download}"></span>Экспорт в Excel

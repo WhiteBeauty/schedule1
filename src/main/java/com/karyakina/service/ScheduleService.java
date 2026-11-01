@@ -137,6 +137,9 @@ public class ScheduleService {
             throw new IllegalArgumentException("Плановую задачу нужно адресовать конкретному оператору");
         }
 
+        // Момент подачи — стадия 1 (создание → одобрение, день 48) стартует
+        // здесь; approvedAt/claimedAt появятся только при решении админа.
+        task.setSubmittedAt(LocalDateTime.now(clock));
         task.setStatus(TaskStatus.PENDING_APPROVAL);
         repository.save(task);
         return task;
@@ -164,6 +167,8 @@ public class ScheduleService {
         if (task.getType() == TaskType.URGENT) {
             task.setRequestedAt(now);
         }
+        // Стадия 1 (создание → одобрение, день 48) завершается здесь.
+        task.setApprovedAt(now);
 
         User operator = task.getAddressedTo();
         if (operator != null) {
@@ -171,6 +176,8 @@ public class ScheduleService {
             task.setStatus(TaskStatus.ASSIGNED);
             LocalDateTime baseline = task.getType() == TaskType.URGENT ? now : task.getStartTime();
             task.setStartTime(WorkCalendar.fitIntoWorkingWindow(baseline, task.getDurationMinutes()));
+            // Адресована — исполнитель появляется в тот же момент, что и одобрение.
+            task.setClaimedAt(now);
             notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
                     "Вам адресована новая задача «" + task.getTitle() + "»", myTasksLink(task));
         } else {
@@ -315,15 +322,17 @@ public class ScheduleService {
         // по часам (08:00-16:00), не по дням недели. Дневной лимит проверяем именно
         // на тот день, куда задача в итоге встанет — иначе подсчёт "на сегодня" и
         // фактическое размещение расходятся, и лимит можно было бы обойти.
-        LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(
-                LocalDateTime.now(clock), task.getDurationMinutes());
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
 
         int limit = settingsService.getOperatorDailyTaskLimit();
         if (countActiveTasksOnDay(operator, placedStart.toLocalDate()) >= limit) {
             throw new IllegalArgumentException("Дневной лимит заявок исчерпан (" + limit + " в день)");
         }
 
-        int updated = repository.claim(taskId, operator, placedStart);
+        // claimedAt — реальный момент взятия (не placedStart, которое подогнано
+        // под рабочее окно и может быть в будущем) — стадия 2 (день 48) заканчивается здесь.
+        int updated = repository.claim(taskId, operator, placedStart, now);
         if (updated == 0) {
             throw new IllegalArgumentException("Заявку уже взяли — обновите список");
         }
@@ -381,7 +390,7 @@ public class ScheduleService {
             User operator = pickLeastLoadedOperator();
             LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
 
-            int updated = repository.claim(task.getId(), operator, placedStart);
+            int updated = repository.claim(task.getId(), operator, placedStart, now);
             if (updated == 0) {
                 continue;
             }
@@ -557,6 +566,13 @@ public class ScheduleService {
         validateDuration(task.getDurationMinutes());
         validatePriority(task.getPriority());
 
+        // Системный/админский путь без модерации — все три стадии (день 48)
+        // наступают в один момент, разница по стадиям для таких заявок нулевая.
+        LocalDateTime now = LocalDateTime.now(clock);
+        task.setSubmittedAt(now);
+        task.setApprovedAt(now);
+        task.setClaimedAt(now);
+
         task.setOperator(pickLeastLoadedOperator());
         task.setStatus(TaskStatus.ASSIGNED);
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
@@ -571,6 +587,12 @@ public class ScheduleService {
         validateDepartment(task.getDepartment());
         validateWorkingDay(task.getStartTime());
 
+        // Создание админом напрямую — без модерации, одобрение наступает в тот
+        // же момент, что и подача (день 48).
+        LocalDateTime now = LocalDateTime.now(clock);
+        task.setSubmittedAt(now);
+        task.setApprovedAt(now);
+
         User operator = null;
         if (addressedToId != null) {
             operator = requireOperator(addressedToId);
@@ -578,6 +600,8 @@ public class ScheduleService {
             task.setOperator(operator);
             task.setStatus(TaskStatus.ASSIGNED);
             task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
+            // Адресована — значит исполнитель появился в тот же момент, что и одобрение.
+            task.setClaimedAt(now);
         } else if (addressingRequired) {
             throw new IllegalArgumentException("Плановую задачу нужно адресовать конкретному оператору");
         } else {
@@ -657,14 +681,14 @@ public class ScheduleService {
         }
     }
 
+    /**
+     * Верхней границы больше нет (день 48, по просьбе Елизаветы — "убери вообще
+     * ограничение в 15,20 минут"): реальные заявки живут часами и днями, а не
+     * укладываются в 20-минутный норматив колл-центра, который был в исходном ТЗ.
+     */
     void validateDuration(int durationMinutes) {
         if (durationMinutes <= 0) {
             throw new IllegalArgumentException("Длительность должна быть больше нуля");
-        }
-        if (durationMinutes > SupportTask.MAX_TASK_DURATION_MINUTES) {
-            throw new IllegalArgumentException(
-                    "Задача не может занимать больше " + SupportTask.MAX_TASK_DURATION_MINUTES
-                            + " минут — один человек на линии не тратит на одно обращение больше времени");
         }
     }
 

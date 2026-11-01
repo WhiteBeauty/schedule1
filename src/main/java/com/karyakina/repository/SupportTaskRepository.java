@@ -20,6 +20,13 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
 
     List<SupportTask> findAllByTypeAndStartTimeBetween(TaskType type, LocalDateTime from, LocalDateTime to);
 
+    /** Для разбора по стадиям за неделю (день 48) — каждая стадия бьётся на недели по своей отметке времени. */
+    List<SupportTask> findAllBySubmittedAtBetween(LocalDateTime from, LocalDateTime to);
+
+    List<SupportTask> findAllByApprovedAtBetween(LocalDateTime from, LocalDateTime to);
+
+    List<SupportTask> findAllByCompletedAtBetween(LocalDateTime from, LocalDateTime to);
+
     List<SupportTask> findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus status);
 
     /**
@@ -31,9 +38,10 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
      */
     @Modifying(clearAutomatically = true)
     @Query("update SupportTask t set t.operator = :operator, t.status = com.karyakina.domain.TaskStatus.ASSIGNED, "
-            + "t.startTime = :startTime "
+            + "t.startTime = :startTime, t.claimedAt = :claimedAt "
             + "where t.id = :id and t.status = com.karyakina.domain.TaskStatus.UNASSIGNED")
-    int claim(@Param("id") Long id, @Param("operator") User operator, @Param("startTime") LocalDateTime startTime);
+    int claim(@Param("id") Long id, @Param("operator") User operator, @Param("startTime") LocalDateTime startTime,
+              @Param("claimedAt") LocalDateTime claimedAt);
 
     /** Есть ли у пользователя хоть одна заявка в любой из его возможных ролей — чтобы не дать админу удалить его и потерять историю. */
     @Query("select count(t) > 0 from SupportTask t where t.createdBy.id = :userId or t.operator.id = :userId "

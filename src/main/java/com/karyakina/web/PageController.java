@@ -49,18 +49,16 @@ public class PageController {
     public String schedulePage(@RequestParam(required = false) String type,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                @RequestParam(required = false, defaultValue = "false") boolean onlyBreached,
                                 @RequestParam(required = false) Integer priority,
                                 @RequestParam(required = false) String department,
                                 Model model, Authentication authentication) {
         TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
-        List<SupportTask> tasks = filterTasks(type, from, to, onlyBreached, priority, department);
+        List<SupportTask> tasks = filterTasks(type, from, to, priority, department);
 
         model.addAttribute("tasks", tasks);
         model.addAttribute("filterType", filterType);
         model.addAttribute("filterFrom", from);
         model.addAttribute("filterTo", to);
-        model.addAttribute("filterOnlyBreached", onlyBreached);
         model.addAttribute("filterPriority", priority);
         model.addAttribute("filterDepartment", department);
 
@@ -84,10 +82,9 @@ public class PageController {
     public ResponseEntity<byte[]> exportTasks(@RequestParam(required = false) String type,
                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                               @RequestParam(required = false, defaultValue = "false") boolean onlyBreached,
                                                @RequestParam(required = false) Integer priority,
                                                @RequestParam(required = false) String department) {
-        List<SupportTask> tasks = filterTasks(type, from, to, onlyBreached, priority, department);
+        List<SupportTask> tasks = filterTasks(type, from, to, priority, department);
         byte[] xlsx = scheduleExportService.exportToExcel(tasks);
 
         return ResponseEntity.ok()
@@ -96,7 +93,7 @@ public class PageController {
                 .body(xlsx);
     }
 
-    private List<SupportTask> filterTasks(String type, LocalDate from, LocalDate to, boolean onlyBreached,
+    private List<SupportTask> filterTasks(String type, LocalDate from, LocalDate to,
                                            Integer priority, String department) {
         TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
         String departmentFilter = (department == null || department.isBlank()) ? null : department.trim();
@@ -105,7 +102,6 @@ public class PageController {
                 .filter(task -> filterType == null || task.getType() == filterType)
                 .filter(task -> from == null || !task.getStartTime().toLocalDate().isBefore(from))
                 .filter(task -> to == null || !task.getStartTime().toLocalDate().isAfter(to))
-                .filter(task -> !onlyBreached || task.isSlaBreached())
                 .filter(task -> priority == null || task.getPriority() == priority)
                 .filter(task -> departmentFilter == null
                         || (task.getDepartment() != null

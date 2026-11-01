@@ -17,42 +17,38 @@
         <a th:href="@{/dashboard(date=${nextDate})}">След. неделя →</a>
     </div>
 
-    <h2>SLA срочных заявок</h2>
-    <div class="card summary-cards">
-        <div class="summary-card">
-            <div class="value" th:text="${stats.totalUrgent}"></div>
-            <div class="label">Всего срочных заявок</div>
-        </div>
-        <div class="summary-card">
-            <div class="value" th:classappend="${stats.breachedCount > 0} ? 'danger'" th:text="${stats.breachedCount}"></div>
-            <div class="label">Нарушений SLA (&gt;15 мин)</div>
-        </div>
-        <div class="summary-card">
-            <div class="value" th:classappend="${stats.breachPercentage > 0} ? 'danger'"
-                 th:text="${#numbers.formatDecimal(stats.breachPercentage, 1, 1)} + '%'"></div>
-            <div class="label">Доля нарушений</div>
-        </div>
-        <div class="summary-card">
-            <div class="value"
-                 th:text="${stats.averageReactionMinutes != null} ? ${#numbers.formatDecimal(stats.averageReactionMinutes, 1, 1)} + ' мин' : '—'"></div>
-            <div class="label">Средняя реакция</div>
-        </div>
-    </div>
-
-    <h2>Средняя реакция по дням</h2>
-    <div class="card">
-        <div class="chart">
-            <div class="chart-column" th:each="day : ${stats.days}">
-                <div class="chart-value" th:if="${day.total > 0}" th:text="${#numbers.formatDecimal(day.averageReactionMinutes, 1, 0)} + ' мин'"></div>
-                <div class="chart-value" th:if="${day.total == 0}">—</div>
-                <div class="chart-bar-wrap">
-                    <div class="chart-bar" th:if="${day.total > 0}"
-                         th:classappend="${day.breached > 0} ? 'has-breach'"
-                         th:style="'height:' + ${T(java.lang.Math).min(day.averageReactionMinutes * 100.0 / 30, 100.0)} + '%;'"></div>
-                </div>
-                <div class="chart-day" th:text="${#temporals.format(day.day, 'dd.MM')}"></div>
-            </div>
-        </div>
+    <h2>По стадиям жизненного цикла заявки</h2>
+    <p class="page-heading-sub" style="margin:0 0 8px;">
+        Вместо старого норматива «15 минут на реакцию» (день 48) — три реальные стадии:
+        от подачи заявки до одобрения, от одобрения до появления исполнителя, и насколько
+        факт.завершение разошлось с теоретическим планом. Пороги настраиваются в
+        <a th:href="@{/admin/settings}">настройках</a>.
+    </p>
+    <div class="card table-scroll">
+        <table>
+            <thead>
+            <tr>
+                <th>Стадия</th>
+                <th>Заявок</th>
+                <th>В норме</th>
+                <th>Среднее время</th>
+                <th>Норма</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="stage : ${stats.stages}">
+                <td th:text="${stage.label}"></td>
+                <td th:text="${stage.measured}"></td>
+                <td>
+                    <span th:if="${stage.measured > 0}"
+                          th:text="${stage.onTarget} + ' из ' + ${stage.measured} + ' (' + ${#numbers.formatDecimal(stage.onTargetPercentage(), 1, 0)} + '%)'"></span>
+                    <span th:unless="${stage.measured > 0}">—</span>
+                </td>
+                <td th:text="${stage.averageMinutes != null} ? ${#numbers.formatDecimal(stage.averageMinutes, 1, 0)} + ' мин' : '—'"></td>
+                <td th:text="${stage.targetMinutes} + ' мин'"></td>
+            </tr>
+            </tbody>
+        </table>
     </div>
 
     <div th:if="${isAdmin}">
@@ -71,8 +67,8 @@
                         </div>
                     </div>
                     <div class="stat-row-count" th:text="${op.completedCount}"></div>
-                    <span class="badge" th:classappend="${op.breachedCount > 0} ? 'badge-breach' : 'badge-ok'"
-                          th:text="${op.breachedCount} + ' наруш.'"></span>
+                    <span class="badge" th:classappend="${op.overdueCount > 0} ? 'badge-breach' : 'badge-ok'"
+                          th:text="${op.overdueCount} + ' позже плана'"></span>
                 </div>
                 <p th:if="${#lists.isEmpty(operatorStats)}" class="empty">Операторов пока нет.</p>
             </div>
@@ -90,8 +86,8 @@
                         </div>
                     </div>
                     <div class="stat-row-count" th:text="${u.createdCount}"></div>
-                    <span class="badge" th:classappend="${u.breachedCount > 0} ? 'badge-breach' : 'badge-ok'"
-                          th:text="${u.breachedCount} + ' наруш.'"></span>
+                    <span class="badge" th:classappend="${u.overdueCount > 0} ? 'badge-breach' : 'badge-ok'"
+                          th:text="${u.overdueCount} + ' позже плана'"></span>
                 </div>
                 <p th:if="${#lists.isEmpty(userStats)}" class="empty">Пользователей пока нет.</p>
             </div>
@@ -106,8 +102,8 @@
                 <div class="label">Выполнено мной</div>
             </div>
             <div class="summary-card">
-                <div class="value" th:classappend="${myOperatorStat.breachedCount > 0} ? 'danger'" th:text="${myOperatorStat.breachedCount}"></div>
-                <div class="label">Нарушений SLA в моих срочных</div>
+                <div class="value" th:classappend="${myOperatorStat.overdueCount > 0} ? 'danger'" th:text="${myOperatorStat.overdueCount}"></div>
+                <div class="label">Завершено позже плана</div>
             </div>
         </div>
     </div>
@@ -120,8 +116,8 @@
                 <div class="label">Заявок создано мной</div>
             </div>
             <div class="summary-card">
-                <div class="value" th:classappend="${myUserStat.breachedCount > 0} ? 'danger'" th:text="${myUserStat.breachedCount}"></div>
-                <div class="label">Нарушений SLA в моих срочных</div>
+                <div class="value" th:classappend="${myUserStat.overdueCount > 0} ? 'danger'" th:text="${myUserStat.overdueCount}"></div>
+                <div class="label">Моих заявок завершено позже плана</div>
             </div>
         </div>
     </div>
