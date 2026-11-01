@@ -79,7 +79,7 @@ class ScheduleServiceManageTest {
     void creatorCanEditOwnUnassignedTask() {
         SupportTask task = unassignedUrgentByCreator();
 
-        scheduleService.updateTask(task.getId(), "Новое имя", 10, null, "HR", 5, null, creator.getId());
+        scheduleService.updateTask(task.getId(), "Новое имя", 10, null, "HR", 5, null, null, creator.getId());
 
         assertEquals("Новое имя", scheduleService.getTask(task.getId()).getTitle());
     }
@@ -89,7 +89,7 @@ class ScheduleServiceManageTest {
         SupportTask task = unassignedUrgentByCreator();
 
         scheduleService.updateTask(task.getId(), task.getTitle(), task.getDurationMinutes(), null,
-                task.getDepartment(), task.getPriority(), "Подробности заявки", creator.getId());
+                task.getDepartment(), task.getPriority(), "Подробности заявки", null, creator.getId());
 
         assertEquals("Подробности заявки", scheduleService.getTask(task.getId()).getDescription());
     }

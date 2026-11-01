@@ -43,8 +43,15 @@
             </label>
             <label th:if="${task.type.name() == 'PLANNED'}">
                 Начало
-                <input type="datetime-local" th:field="*{startTime}" required>
+                <input type="datetime-local" th:field="*{startTime}" id="editStartTime"
+                       onchange="toggleBackdateComment(this, 'editBackdateFields')" required>
             </label>
+            <div th:if="${task.type.name() == 'PLANNED'}" id="editBackdateFields" style="display:none;">
+                <label>
+                    Комментарий — обязателен для даты в прошлом
+                    <textarea th:field="*{backdateComment}" rows="2"></textarea>
+                </label>
+            </div>
             <p th:if="${task.type.name() == 'URGENT'}">
                 Время начала у срочных задач не редактируется — оно отражает момент фактической обработки.
             </p>
@@ -88,6 +95,23 @@
             <button type="submit" style="background:var(--danger); width:100%;">Удалить задачу</button>
         </form>
     </div>
+
+    <script th:if="${task.type.name() == 'PLANNED'}">
+        /** Задним числом (день 49) — показывает и требует комментарий, только если выбранная дата раньше сейчас. */
+        function toggleBackdateComment(input, fieldsId) {
+            var fields = document.getElementById(fieldsId);
+            var textarea = fields.querySelector('textarea');
+            var isPast = input.value && new Date(input.value) < new Date();
+            fields.style.display = isPast ? '' : 'none';
+            if (textarea) {
+                textarea.required = !!isPast;
+            }
+        }
+        var editStartTimeInput = document.getElementById('editStartTime');
+        if (editStartTimeInput) {
+            toggleBackdateComment(editStartTimeInput, 'editBackdateFields');
+        }
+    </script>
 
 </div>
 

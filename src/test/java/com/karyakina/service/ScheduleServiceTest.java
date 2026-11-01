@@ -173,7 +173,7 @@ class ScheduleServiceTest {
         scheduleService.addPlannedTask(taskA);
         scheduleService.addPlannedTask(taskB);
 
-        scheduleService.updateTask(taskA.getId(), "A (испр.)", 20, null, "IT", 0, null, adminId);
+        scheduleService.updateTask(taskA.getId(), "A (испр.)", 20, null, "IT", 0, null, null, adminId);
 
         SupportTask reloadedA = scheduleService.getTask(taskA.getId());
         SupportTask reloadedB = scheduleService.getTask(taskB.getId());
@@ -190,7 +190,7 @@ class ScheduleServiceTest {
         scheduleService.addPlannedTask(task);
 
         assertThrows(IllegalArgumentException.class,
-                () -> scheduleService.updateTask(task.getId(), "A", 0, null, "IT", 0, null, adminId));
+                () -> scheduleService.updateTask(task.getId(), "A", 0, null, "IT", 0, null, null, adminId));
     }
 
     @Test
@@ -200,7 +200,7 @@ class ScheduleServiceTest {
         LocalDateTime saturday = nineAm.minusDays(2);
 
         assertThrows(IllegalArgumentException.class,
-                () -> scheduleService.updateTask(task.getId(), "A", 15, saturday, "IT", 0, null, adminId));
+                () -> scheduleService.updateTask(task.getId(), "A", 15, saturday, "IT", 0, null, null, adminId));
     }
 
     @Test

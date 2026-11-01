@@ -19,6 +19,9 @@ public class TaskRequest {
     /** Необязательные подробности к заявке. */
     private String description;
 
+    /** Обязателен, только если startTime в прошлом — причина, почему задачу ставят задним числом (день 49). */
+    private String backdateComment;
+
     private int priority;
 
     /** Кому адресована заявка — null для срочной означает "в общий список, без адресата". */
@@ -69,6 +72,14 @@ public class TaskRequest {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getBackdateComment() {
+        return backdateComment;
+    }
+
+    public void setBackdateComment(String backdateComment) {
+        this.backdateComment = backdateComment;
     }
 
     public int getPriority() {

@@ -130,6 +130,7 @@ public class ScheduleService {
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
         validateWorkingDay(task.getStartTime());
+        validateBackdating(task.getStartTime(), task.getBackdateComment());
 
         if (addressedToId != null) {
             task.setAddressedTo(requireOperator(addressedToId));
@@ -277,7 +278,8 @@ public class ScheduleService {
 
     @Transactional
     public void updateTask(Long id, String title, int durationMinutes, LocalDateTime newStartTime,
-                            String department, int priority, String description, Long currentUserId) {
+                            String department, int priority, String description, String backdateComment,
+                            Long currentUserId) {
         SupportTask task = getTask(id);
         requireCanManage(task, currentUserId);
 
@@ -292,10 +294,21 @@ public class ScheduleService {
         task.setPriority(priority);
         task.setDescription(description);
 
+        LocalDateTime originalStart = task.getStartTime();
         LocalDateTime targetStart = (task.getType() == TaskType.PLANNED && newStartTime != null)
                 ? newStartTime
-                : task.getStartTime();
+                : originalStart;
         validateWorkingDay(targetStart);
+        // Только для плановых, и только если дату реально ДВИГАЮТ — у срочных
+        // startTime всегда "сейчас" на момент создания и со временем неизбежно
+        // оказывается в прошлом просто от течения времени; и если плановую
+        // просто перередактировали (title/описание), не трогая дату, которая
+        // уже была в прошлом на момент создания — заново оправдываться не нужно,
+        // "задним числом" — это именно ДЕЙСТВИЕ переноса даты назад (день 49).
+        if (task.getType() == TaskType.PLANNED && !targetStart.equals(originalStart)) {
+            validateBackdating(targetStart, backdateComment);
+            task.setBackdateComment(backdateComment);
+        }
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(targetStart, durationMinutes));
 
         resolveOverlaps();
@@ -586,6 +599,7 @@ public class ScheduleService {
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
         validateWorkingDay(task.getStartTime());
+        validateBackdating(task.getStartTime(), task.getBackdateComment());
 
         // Создание админом напрямую — без модерации, одобрение наступает в тот
         // же момент, что и подача (день 48).
@@ -678,6 +692,21 @@ public class ScheduleService {
     private void validateWorkingDay(LocalDateTime startTime) {
         if (!WorkCalendar.isWorkingDay(startTime)) {
             throw new IllegalArgumentException("Нельзя поставить задачу на выходной — рабочие дни пн–пт");
+        }
+    }
+
+    /**
+     * Плановую задачу можно поставить задним числом (startTime раньше текущего
+     * момента) только с обязательным комментарием-причиной (день 49, её прямая
+     * просьба: "только с ним"). Срочные и системные (импорт/циклы) сюда не
+     * попадают — у срочных startTime всегда "сейчас", у системных считается
+     * программно и не бывает в прошлом.
+     */
+    private void validateBackdating(LocalDateTime startTime, String backdateComment) {
+        if (startTime != null && startTime.isBefore(LocalDateTime.now(clock))
+                && (backdateComment == null || backdateComment.isBlank())) {
+            throw new IllegalArgumentException(
+                    "Чтобы поставить задачу задним числом, нужно указать комментарий с причиной");
         }
     }
 

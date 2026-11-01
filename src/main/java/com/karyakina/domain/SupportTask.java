@@ -123,6 +123,13 @@ public class SupportTask {
     /** Комментарий админа при отклонении создания (день 36) — null, пока не REJECTED. */
     private String rejectionComment;
 
+    /**
+     * Обязательный комментарий, если плановую задачу ставят задним числом —
+     * startTime в прошлом на момент создания/редактирования (день 49). Null,
+     * если задача никогда не ставилась задним числом.
+     */
+    private String backdateComment;
+
     protected SupportTask() {
     }
 
@@ -293,6 +300,14 @@ public class SupportTask {
 
     public void setRejectionComment(String rejectionComment) {
         this.rejectionComment = rejectionComment;
+    }
+
+    public String getBackdateComment() {
+        return backdateComment;
+    }
+
+    public void setBackdateComment(String backdateComment) {
+        this.backdateComment = backdateComment;
     }
 
     @Transient

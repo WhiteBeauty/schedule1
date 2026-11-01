@@ -132,6 +132,7 @@ public class MyTasksController {
                 task.setDepartment(plannedRequest.getDepartment());
                 task.setDescription(plannedRequest.getDescription());
                 task.setPriority(plannedRequest.getPriority());
+                task.setBackdateComment(plannedRequest.getBackdateComment());
                 task.setCreatedBy(currentUser(authentication));
                 if (isAdmin) {
                     scheduleService.addPlannedTask(task, plannedRequest.getAddressedToId());

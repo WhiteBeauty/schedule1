@@ -82,6 +82,9 @@
                         <div th:if="${task.status.name() == 'REJECTED'}" style="font-size:12px;color:var(--danger);margin-top:2px;">
                             Причина: <span th:text="${task.rejectionComment}"></span>
                         </div>
+                        <div th:if="${task.backdateComment}" style="font-size:12px;color:var(--warning);margin-top:2px;">
+                            Задним числом: <span th:text="${task.backdateComment}"></span>
+                        </div>
                     </td>
                     <td th:text="${task.department} ?: '—'"></td>
                     <td>
@@ -228,6 +231,16 @@
             document.getElementById('addKindUrgentBtn').classList.toggle('active', kind === 'urgent');
             document.getElementById('addKindImportBtn').classList.toggle('active', kind === 'import');
         }
+        /** Задним числом (день 49) — показывает и требует комментарий, только если выбранная дата раньше сейчас. */
+        function toggleBackdateComment(input, fieldsId) {
+            var fields = document.getElementById(fieldsId);
+            var textarea = fields.querySelector('textarea');
+            var isPast = input.value && new Date(input.value) < new Date();
+            fields.style.display = isPast ? '' : 'none';
+            if (textarea) {
+                textarea.required = !!isPast;
+            }
+        }
     </script>
 
     <script th:if="${highlightId != null}" th:inline="javascript">
@@ -265,8 +278,14 @@
                     </label>
                     <label>
                         Начало
-                        <input type="datetime-local" th:field="*{startTime}" required>
+                        <input type="datetime-local" th:field="*{startTime}" onchange="toggleBackdateComment(this, 'plannedBackdateFields')" required>
                     </label>
+                    <div id="plannedBackdateFields" style="display:none;">
+                        <label>
+                            Комментарий — обязателен для даты в прошлом
+                            <textarea th:field="*{backdateComment}" rows="2"></textarea>
+                        </label>
+                    </div>
                     <label>
                         Отдел
                         <input type="text" th:field="*{department}" required>
