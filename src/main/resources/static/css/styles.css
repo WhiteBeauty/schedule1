@@ -340,10 +340,99 @@ h2 {
     flex-wrap: wrap;
 }
 
+/* ===== Адаптация под узкий экран (день 47) ===== */
+
+.mobile-menu-btn, .sidebar-close, .sidebar-backdrop {
+    display: none;
+}
+
 @media (max-width: 720px) {
-    .sidebar { display: none; }
+    /*
+     * Раньше сайдбар на узком экране просто исчезал (display:none) без всякой
+     * возможности его открыть — вся навигация (кроме того, что успело
+     * попасть в topbar) становилась недоступна. Теперь он выезжает как
+     * панель поверх контента, с кнопкой-гамбургером в топбаре и крестиком
+     * внутри самого сайдбара, закрывается и по бэкдропу.
+     */
+    .sidebar {
+        display: flex;
+        position: fixed;
+        z-index: 40;
+        transform: translateX(-100%);
+        transition: transform .2s ease;
+        box-shadow: var(--shadow-elevated);
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+    }
+
+    .sidebar-close {
+        display: flex;
+        margin-left: auto;
+        background: transparent;
+        border: none;
+        color: #fff;
+        cursor: pointer;
+        padding: 4px;
+    }
+
+    .sidebar-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(27, 36, 50, 0.45);
+        z-index: 30;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .2s ease;
+    }
+
+    .sidebar-backdrop.visible {
+        display: block;
+        opacity: 1;
+        pointer-events: auto;
+    }
+
     .app-main { margin-left: 0; }
+
+    .mobile-menu-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        color: var(--text);
+        cursor: pointer;
+        padding: 6px;
+        margin-right: 4px;
+        flex-shrink: 0;
+    }
+
     .auth-hero { display: none; }
+
+    .topbar { padding: 0 14px; gap: 10px; }
+    .app-content { padding: 18px 14px; }
+
+    .topbar-title { font-size: 17px; }
+
+    /* 7 колонок недели нечитаемы сжатыми до пары сантиметров — горизонтальная
+       прокрутка вместо нечитаемой тесноты, как и у таблиц ниже. */
+    .week-grid {
+        overflow-x: auto;
+        padding-bottom: 4px;
+    }
+
+    .day-column {
+        min-width: 150px;
+    }
+
+    .summary-cards, .stat-list-grid {
+        flex-wrap: wrap;
+    }
+
+    .summary-card {
+        min-width: 45%;
+    }
 }
 
 /* ===== Карточки, таблицы, формы (общие примитивы) ===== */
@@ -357,8 +446,22 @@ h2 {
     box-shadow: none;
 }
 
+/*
+ * Таблицы заявок шире, чем помещается на узком экране (много колонок,
+ * действия не переносятся по словам) — без этого браузер либо сжимал
+ * колонки до нечитаемости, либо раздвигал всю страницу вбок горизонтальным
+ * скроллом (день 47). Класс `table-scroll` уже был на разметке карточек с
+ * таблицами во всех 8 шаблонах, но правила для него не было вовсе — само
+ * ничего не прокручивалось, только текст.
+ */
+.table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
 table {
     width: 100%;
+    min-width: 640px;
     border-collapse: collapse;
 }
 

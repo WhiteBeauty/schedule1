@@ -9,13 +9,17 @@
 </head>
 <body>
 <div class="app-shell">
-    <aside class="sidebar">
+    <div class="sidebar-backdrop" onclick="closeSidebar()"></div>
+    <aside class="sidebar" id="appSidebar">
         <div class="sidebar-brand">
             <div class="sidebar-brand-mark">Т</div>
             <div>
                 <div class="sidebar-brand-name">Техподдержка</div>
                 <div class="sidebar-brand-sub">Центр заявок</div>
             </div>
+            <button type="button" class="sidebar-close" onclick="closeSidebar()" aria-label="Закрыть меню">
+                <span th:replace="~{fragments/icons :: x}"></span>
+            </button>
         </div>
 
         <ul class="sidebar-nav">
@@ -80,11 +84,24 @@
 
     <div class="app-main">
         <header class="topbar">
+            <button type="button" class="mobile-menu-btn" onclick="openSidebar()" aria-label="Открыть меню">
+                <span th:replace="~{fragments/icons :: menu}"></span>
+            </button>
             <div th:replace="${topbarLeft}"></div>
             <div th:replace="${topbarRight}"></div>
         </header>
         <main th:replace="${content}"></main>
     </div>
 </div>
+<script>
+    function openSidebar() {
+        document.getElementById('appSidebar').classList.add('open');
+        document.querySelector('.sidebar-backdrop').classList.add('visible');
+    }
+    function closeSidebar() {
+        document.getElementById('appSidebar').classList.remove('open');
+        document.querySelector('.sidebar-backdrop').classList.remove('visible');
+    }
+</script>
 </body>
 </html>
