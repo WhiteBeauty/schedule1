@@ -108,18 +108,6 @@ public class SupportTask {
     /** Комментарий админа при отклонении создания (день 36) — null, пока не REJECTED. */
     private String rejectionComment;
 
-    /** Запрос на отмену/отказ, ожидающий решения админа — null, если такого запроса нет (день 37). */
-    @Enumerated(EnumType.STRING)
-    private PendingActionType pendingAction;
-
-    /** Причина — обязательна для отказа оператора, необязательна для запроса отмены создателем. */
-    private String pendingActionReason;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "pending_action_requested_by_id")
-    @JsonIgnore
-    private User pendingActionRequestedBy;
-
     protected SupportTask() {
     }
 
@@ -266,30 +254,6 @@ public class SupportTask {
 
     public void setRejectionComment(String rejectionComment) {
         this.rejectionComment = rejectionComment;
-    }
-
-    public PendingActionType getPendingAction() {
-        return pendingAction;
-    }
-
-    public void setPendingAction(PendingActionType pendingAction) {
-        this.pendingAction = pendingAction;
-    }
-
-    public String getPendingActionReason() {
-        return pendingActionReason;
-    }
-
-    public void setPendingActionReason(String pendingActionReason) {
-        this.pendingActionReason = pendingActionReason;
-    }
-
-    public User getPendingActionRequestedBy() {
-        return pendingActionRequestedBy;
-    }
-
-    public void setPendingActionRequestedBy(User pendingActionRequestedBy) {
-        this.pendingActionRequestedBy = pendingActionRequestedBy;
     }
 
     @Transient

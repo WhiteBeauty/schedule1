@@ -8,6 +8,8 @@ import com.karyakina.domain.User;
 import com.karyakina.repository.RecurringTaskDefinitionRepository;
 import com.karyakina.repository.SupportTaskRepository;
 import com.karyakina.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,8 @@ import java.util.Map;
  */
 @Service
 public class RecurringPlacementService {
+
+    private static final Logger log = LoggerFactory.getLogger(RecurringPlacementService.class);
 
     private final RecurringTaskDefinitionRepository definitionRepository;
     private final SupportTaskRepository taskRepository;
@@ -56,6 +60,7 @@ public class RecurringPlacementService {
         scheduleService.validateDuration(durationMinutes);
         scheduleService.validatePriority(priority);
         scheduleService.validateDepartment(department);
+        validateIntervalAmount(intervalAmount);
 
         User operator = scheduleService.requireOperator(addressedToId);
         User createdBy = createdById != null
@@ -87,13 +92,24 @@ public class RecurringPlacementService {
     public int placeDueRecurringTasks(LocalDate referenceDate) {
         int placedCount = 0;
 
+        // Каждое определение обрабатывается независимо и ошибки в одном (например,
+        // адресованный оператор был удалён, или битые данные из старого импорта)
+        // не должны останавливать распределение остальных — раньше необработанное
+        // исключение в середине цикла откатывало ВЕСЬ @Transactional-метод целиком,
+        // и ни одна из задач в этом запуске не размещалась, даже те, что были в
+        // порядке (баг из фидбэка Елизаветы "задачи не распределяются", день 46).
         for (RecurringTaskDefinition definition : definitionRepository.findAll()) {
             if (definition.getNextDueDate() != null && definition.getNextDueDate().isAfter(referenceDate)) {
                 continue;
             }
 
-            if (placeOneInstance(definition, referenceDate)) {
-                placedCount++;
+            try {
+                if (placeOneInstance(definition, referenceDate)) {
+                    placedCount++;
+                }
+            } catch (RuntimeException e) {
+                log.warn("Не удалось разместить повторяющуюся задачу '{}' (id={}): {}",
+                        definition.getTitle(), definition.getId(), e.getMessage());
             }
         }
 
@@ -111,6 +127,14 @@ public class RecurringPlacementService {
     private boolean placeOneInstance(RecurringTaskDefinition definition, LocalDate referenceDate) {
         LocalDate windowStart = definition.getNextDueDate() != null ? definition.getNextDueDate() : referenceDate;
         LocalDate windowEnd = definition.advanceDate(windowStart);
+        // Защита от "застрявших" определений со старых данных, где интервал мог
+        // быть 0 (до валидации, добавленной в день 46) — тогда windowEnd совпадал
+        // бы с windowStart, окно было бы пустым, и место никогда бы не находилось,
+        // а nextDueDate оставался бы null навсегда (т.е. "всегда пора", но
+        // разместить некуда). Гарантируем окно минимум в один день.
+        if (!windowEnd.isAfter(windowStart)) {
+            windowEnd = windowStart.plusDays(1);
+        }
 
         LocalDate targetDay = pickLeastBusyWorkingDay(windowStart, windowEnd);
         if (targetDay == null) {
@@ -131,6 +155,12 @@ public class RecurringPlacementService {
 
         definition.setNextDueDate(definition.advanceDate(task.getStartTime().toLocalDate()));
         return true;
+    }
+
+    private void validateIntervalAmount(int intervalAmount) {
+        if (intervalAmount < 1) {
+            throw new IllegalArgumentException("Периодичность должна быть не меньше 1");
+        }
     }
 
     private LocalDate pickLeastBusyWorkingDay(LocalDate from, LocalDate to) {

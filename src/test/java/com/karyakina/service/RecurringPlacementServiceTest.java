@@ -3,21 +3,26 @@ package com.karyakina.service;
 import com.karyakina.domain.RecurrenceUnit;
 import com.karyakina.domain.RecurringTaskDefinition;
 import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.User;
 import com.karyakina.repository.RecurringTaskDefinitionRepository;
+import com.karyakina.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
@@ -32,6 +37,12 @@ class RecurringPlacementServiceTest {
 
     @Autowired
     private ScheduleService scheduleService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private LocalDate referenceMonday;
 
@@ -114,6 +125,50 @@ class RecurringPlacementServiceTest {
         int placed = recurringPlacementService.placeDueRecurringTasks(referenceMonday);
 
         assertEquals(0, placed);
+    }
+
+    /**
+     * День 46: раньше интервал 0 (баг старых импортированных данных до
+     * валидации) давал пустое окно [from, from) — ни одного дня внутри —
+     * и задача не размещалась НИКОГДА, nextDueDate оставался null навсегда.
+     * Теперь окно гарантированно не короче одного дня.
+     */
+    @Test
+    void zeroIntervalDefinitionFromOldDataStillGetsPlacedInsteadOfStallingForever() {
+        definitionRepository.save(new RecurringTaskDefinition("Битый интервал", 15, 0, RecurrenceUnit.MONTH));
+
+        int placed = recurringPlacementService.placeDueRecurringTasks(referenceMonday);
+
+        assertEquals(1, placed);
+    }
+
+    /**
+     * День 46: раньше весь @Transactional-метод был одной транзакцией без
+     * try/catch в цикле — если ОДНО определение падало с исключением (здесь:
+     * адресат перестал быть оператором), откатывались успешные размещения
+     * ВСЕХ остальных определений в этом же запуске. Теперь каждое определение
+     * изолировано — плохое пропускается, остальные размещаются как обычно.
+     */
+    @Test
+    void oneBrokenDefinitionDoesNotBlockOthersInTheSameBatch() {
+        User demotedOperator = userRepository.save(new User("op_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+
+        RecurringTaskDefinition broken = new RecurringTaskDefinition("Сломанная", 15, 1, RecurrenceUnit.MONTH);
+        broken.setAddressedTo(demotedOperator);
+        definitionRepository.save(broken);
+        definitionRepository.save(new RecurringTaskDefinition("Рабочая", 15, 1, RecurrenceUnit.MONTH));
+
+        // Админ сменил роль оператора уже после того, как цикл был заведён на него.
+        demotedOperator.setRole(User.Role.USER);
+        userRepository.save(demotedOperator);
+
+        int placed = recurringPlacementService.placeDueRecurringTasks(referenceMonday);
+
+        assertEquals(1, placed);
+        List<SupportTask> tasks = scheduleService.getTasks();
+        assertNotNull(findByTitle(tasks, "Рабочая"));
+        assertThrows(java.util.NoSuchElementException.class, () -> findByTitle(tasks, "Сломанная"));
     }
 
     private SupportTask findByTitle(List<SupportTask> tasks, String title) {

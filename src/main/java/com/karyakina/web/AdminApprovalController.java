@@ -24,7 +24,6 @@ public class AdminApprovalController {
     @GetMapping
     public String approvalsPage(Model model) {
         model.addAttribute("tasks", scheduleService.getPendingApprovalTasks());
-        model.addAttribute("pendingActionTasks", scheduleService.getPendingActionTasks());
         return "admin-approvals";
     }
 
@@ -44,29 +43,6 @@ public class AdminApprovalController {
         try {
             scheduleService.rejectTask(id, comment);
             redirectAttributes.addFlashAttribute("settingsMessage", "Заявка отклонена");
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
-        }
-        return "redirect:/admin/approvals";
-    }
-
-    /** Запрос на отмену (от создателя) или отказ (от оператора) — день 37. */
-    @PostMapping("/{id}/approve-action")
-    public String approvePendingAction(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        try {
-            scheduleService.approvePendingAction(id);
-            redirectAttributes.addFlashAttribute("settingsMessage", "Запрос одобрен");
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
-        }
-        return "redirect:/admin/approvals";
-    }
-
-    @PostMapping("/{id}/reject-action")
-    public String rejectPendingAction(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        try {
-            scheduleService.rejectPendingAction(id);
-            redirectAttributes.addFlashAttribute("settingsMessage", "Запрос отклонён");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
         }

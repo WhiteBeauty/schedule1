@@ -47,7 +47,11 @@ public class SidebarNotificationBadgeAdvice {
                 .orElse(0L);
     }
 
-    /** Считает и очередь создания (день 36), и запросы на отмену/отказ (день 37) — один счётчик на пункт меню. */
+    /**
+     * Очередь создания заявок от пользователей (день 36) — запросы на отмену/
+     * отказ в этот счётчик больше не входят: с дня 46 они применяются сразу,
+     * без решения админа.
+     */
     @ModelAttribute("pendingApprovalsCount")
     public Integer pendingApprovalsCount(Authentication authentication) {
         boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
@@ -55,6 +59,6 @@ public class SidebarNotificationBadgeAdvice {
         if (!isAdmin) {
             return 0;
         }
-        return scheduleService.getPendingApprovalTasks().size() + scheduleService.getPendingActionTasks().size();
+        return scheduleService.getPendingApprovalTasks().size();
     }
 }

@@ -1,5 +1,7 @@
 package com.karyakina.service;
 
+import com.karyakina.domain.Notification;
+import com.karyakina.domain.NotificationType;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
@@ -15,11 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Проверяет завершение заявок (день 26): кто может завершить и в каком статусе. */
 @SpringBootTest
@@ -28,6 +33,9 @@ class ScheduleServiceCompleteTest {
 
     @Autowired
     private ScheduleService scheduleService;
+
+    @Autowired
+    private NotificationService notificationService;
 
     @Autowired
     private UserRepository userRepository;
@@ -120,6 +128,26 @@ class ScheduleServiceCompleteTest {
         scheduleService.completeTask(task.getId(), operator.getId());
 
         assertThrows(IllegalArgumentException.class, () -> scheduleService.completeTask(task.getId(), operator.getId()));
+    }
+
+    @Test
+    void completingAsOperatorNotifiesCreator() {
+        SupportTask task = assignedTask();
+
+        scheduleService.completeTask(task.getId(), operator.getId());
+
+        List<Notification> notifications = notificationService.findForUser(creator.getId());
+        assertTrue(notifications.stream().anyMatch(n -> n.getType() == NotificationType.TASK_COMPLETED));
+    }
+
+    @Test
+    void completingAsCreatorDoesNotNotifySelf() {
+        SupportTask task = assignedTask();
+
+        scheduleService.completeTask(task.getId(), creator.getId());
+
+        List<Notification> notifications = notificationService.findForUser(creator.getId());
+        assertFalse(notifications.stream().anyMatch(n -> n.getType() == NotificationType.TASK_COMPLETED));
     }
 
     @Test

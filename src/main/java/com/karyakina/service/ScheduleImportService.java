@@ -50,6 +50,14 @@ public class ScheduleImportService {
                 scheduleService.addPlannedTask(new SupportTask(row.title(), TaskType.PLANNED, row.startTime(), row.durationMinutes()));
                 fixedCount++;
             } else {
+                // Без этой проверки пустая/нулевая interval_months роняла бы весь
+                // импорт NPE (unboxing null в int) или навсегда "зависала" бы
+                // в RecurringPlacementService (окно [X, X) — ни одного дня внутри),
+                // см. фидбэк Елизаветы "циклические из импорта не распределяются" (день 46).
+                if (row.intervalMonths() == null || row.intervalMonths() < 1) {
+                    throw new IllegalArgumentException("Строка «" + row.title()
+                            + "»: периодичность (interval_months) должна быть указана и быть не меньше 1");
+                }
                 recurringRepository.save(new RecurringTaskDefinition(
                         row.title(), row.durationMinutes(), row.intervalMonths(), RecurrenceUnit.MONTH));
                 recurringCount++;
