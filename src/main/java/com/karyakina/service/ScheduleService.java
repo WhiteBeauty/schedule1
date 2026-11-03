@@ -2,6 +2,8 @@ package com.karyakina.service;
 
 import com.karyakina.domain.NotificationType;
 import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskHistory;
+import com.karyakina.domain.TaskHistoryAction;
 import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
@@ -26,15 +28,23 @@ public class ScheduleService {
     private final UserRepository userRepository;
     private final SettingsService settingsService;
     private final NotificationService notificationService;
+    private final TaskHistoryService taskHistoryService;
     private final Clock clock;
 
     public ScheduleService(SupportTaskRepository repository, UserRepository userRepository,
-                            SettingsService settingsService, NotificationService notificationService, Clock clock) {
+                            SettingsService settingsService, NotificationService notificationService,
+                            TaskHistoryService taskHistoryService, Clock clock) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.settingsService = settingsService;
         this.notificationService = notificationService;
+        this.taskHistoryService = taskHistoryService;
         this.clock = clock;
+    }
+
+    /** История изменений заявки (день 53, API-требование "нужна история") — отдаётся через REST, см. SupportTaskController. */
+    public List<TaskHistory> getHistory(Long taskId) {
+        return taskHistoryService.findForTask(taskId);
     }
 
     public List<SupportTask> getTasks() {
@@ -46,9 +56,20 @@ public class ScheduleService {
         return repository.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.UNASSIGNED);
     }
 
+    /**
+     * {@code @SQLRestriction} на {@link SupportTask} фильтрует настоящие SQL-запросы,
+     * но не ретроактивно прячет сущность, уже загруженную в текущую сессию Hibernate
+     * (если её удалили и перечитали в той же транзакции — она отдастся из кэша
+     * первого уровня без нового запроса). Явная проверка здесь делает soft-delete
+     * надёжным независимо от границ транзакции, не только "обычно работает".
+     */
     public SupportTask getTask(Long id) {
-        return repository.findById(id)
+        SupportTask task = repository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Задача не найдена"));
+        if (task.isDeleted()) {
+            throw new IllegalArgumentException("Задача не найдена");
+        }
+        return task;
     }
 
     /**
@@ -143,6 +164,7 @@ public class ScheduleService {
         task.setSubmittedAt(LocalDateTime.now(clock));
         task.setStatus(TaskStatus.PENDING_APPROVAL);
         repository.save(task);
+        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Подана на рассмотрение", task.getCreatedBy());
         return task;
     }
 
@@ -188,6 +210,7 @@ public class ScheduleService {
             }
         }
 
+        taskHistoryService.record(task, TaskHistoryAction.APPROVED, null, null);
         resolveOverlaps();
     }
 
@@ -205,6 +228,7 @@ public class ScheduleService {
 
         task.setStatus(TaskStatus.REJECTED);
         task.setRejectionComment(comment);
+        taskHistoryService.record(task, TaskHistoryAction.REJECTED, comment, null);
 
         if (task.getCreatedBy() != null) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_REJECTED,
@@ -236,6 +260,7 @@ public class ScheduleService {
         }
 
         task.setStatus(TaskStatus.CANCELLED);
+        taskHistoryService.record(task, TaskHistoryAction.CANCELLED, null, task.getCreatedBy());
         if (task.getOperator() != null) {
             notificationService.notify(task.getOperator(), NotificationType.TASK_CANCELLED,
                     "Создатель отменил заявку «" + task.getTitle() + "», которую вы вели", myTasksLink(task));
@@ -265,8 +290,10 @@ public class ScheduleService {
             throw new IllegalArgumentException("Отказаться можно только от заявки, которая сейчас в работе");
         }
 
+        User decliningOperator = task.getOperator();
         task.setOperator(null);
         task.setStatus(TaskStatus.UNASSIGNED);
+        taskHistoryService.record(task, TaskHistoryAction.DECLINED, reason, decliningOperator);
         if (task.getCreatedBy() != null) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_DECLINED,
                     "Оператор отказался от вашей заявки «" + task.getTitle() + "» (причина: " + reason
@@ -311,6 +338,7 @@ public class ScheduleService {
         }
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(targetStart, durationMinutes));
 
+        taskHistoryService.record(task, TaskHistoryAction.UPDATED, null, actorOrNull(currentUserId));
         resolveOverlaps();
     }
 
@@ -350,6 +378,7 @@ public class ScheduleService {
             throw new IllegalArgumentException("Заявку уже взяли — обновите список");
         }
 
+        taskHistoryService.record(task, TaskHistoryAction.CLAIMED, null, operator);
         if (task.getCreatedBy() != null) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_CLAIMED,
                     "Оператор " + operator.getUsername() + " взял в работу вашу заявку «" + task.getTitle() + "»",
@@ -408,6 +437,8 @@ public class ScheduleService {
                 continue;
             }
             assignedCount++;
+            taskHistoryService.record(task, TaskHistoryAction.AUTO_ASSIGNED,
+                    "Никто не взял за отведённое время — назначено оператору " + operator.getUsername(), null);
 
             notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
                     "Вам автоматически назначена просроченная заявка «" + task.getTitle()
@@ -471,6 +502,7 @@ public class ScheduleService {
         task.setStatus(TaskStatus.DONE);
         task.setCompletedAt(LocalDateTime.now(clock));
         task.setCompletedBy(currentUser);
+        taskHistoryService.record(task, TaskHistoryAction.COMPLETED, null, currentUser);
 
         // Создатель узнаёт, что заявку закончили — если завершил не он сам (день
         // 46: этого уведомления не было вовсе, баг из фидбэка Елизаветы).
@@ -543,11 +575,22 @@ public class ScheduleService {
         task.setComplexity(complexity);
     }
 
+    /**
+     * Soft-delete (день 53, API-требование "нельзя удалять БД") — заявка
+     * помечается удалённой и перестаёт быть видна (см. {@code @SQLRestriction}
+     * на {@link SupportTask}), но физически остаётся в таблице вместе со всей
+     * своей историей.
+     */
     @Transactional
     public void deleteTask(Long id, Long currentUserId) {
         SupportTask task = getTask(id);
         requireCanManage(task, currentUserId);
-        repository.deleteById(id);
+        taskHistoryService.record(task, TaskHistoryAction.DELETED, null, actorOrNull(currentUserId));
+        task.setDeleted(true);
+    }
+
+    private User actorOrNull(Long userId) {
+        return userId == null ? null : userRepository.findById(userId).orElse(null);
     }
 
     /**
@@ -590,6 +633,7 @@ public class ScheduleService {
         task.setStatus(TaskStatus.ASSIGNED);
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
         repository.save(task);
+        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Автоматическое размещение", task.getCreatedBy());
         resolveOverlaps();
     }
 
@@ -625,6 +669,7 @@ public class ScheduleService {
         // Сохраняем ДО уведомления — иначе у новой задачи (IDENTITY-генерация) ещё
         // нет id, а ссылка в уведомлении на него опирается (myTasksLink, день 46).
         repository.save(task);
+        taskHistoryService.record(task, TaskHistoryAction.CREATED, null, task.getCreatedBy());
 
         if (operator != null) {
             notificationService.notify(operator, NotificationType.TASK_ASSIGNED,

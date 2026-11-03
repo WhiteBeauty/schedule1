@@ -1,6 +1,7 @@
 package com.karyakina.web;
 
 import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskHistory;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.dto.TaskRequest;
@@ -80,10 +81,20 @@ public class SupportTaskController {
         }
     }
 
-    @DeleteMapping("/{id}")
+    /**
+     * POST, не DELETE (день 53, её требование — "любые изменения пост") — и
+     * это уже не настоящее удаление строки, а soft-delete (см. {@link ScheduleService#deleteTask}).
+     */
+    @PostMapping("/{id}/delete")
     public List<SupportTask> delete(@PathVariable Long id, Authentication authentication) {
         scheduleService.deleteTask(id, currentUser(authentication).getId());
         return scheduleService.getTasks();
+    }
+
+    /** История изменений одной заявки (день 53, API-требование "нужна история") — только чтение, GET. */
+    @GetMapping("/{id}/history")
+    public List<TaskHistory> history(@PathVariable Long id) {
+        return scheduleService.getHistory(id);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

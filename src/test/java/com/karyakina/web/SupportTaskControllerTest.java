@@ -20,7 +20,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -106,13 +105,35 @@ class SupportTaskControllerTest {
 
         // Удаляем от имени админа — он может управлять любой заявкой в любом статусе
         // (см. canEditOrDelete), в отличие от создателя после того, как админ её одобрит.
-        String responseBody = mockMvc.perform(delete("/api/tasks/" + createdId)
+        // POST, не DELETE (день 53) — и это soft-delete, не настоящее удаление строки.
+        String responseBody = mockMvc.perform(post("/api/tasks/" + createdId + "/delete")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         List<Map<String, Object>> remaining = objectMapper.readValue(responseBody, List.class);
         assertFalse(remaining.stream().anyMatch(task -> createdId.equals(((Map<?, ?>) task).get("id"))));
+    }
+
+    @Test
+    void historyTracksLifecycleAndSurvivesDeletion() throws Exception {
+        List<Map<String, Object>> tasks = addPlannedTask("С историей", "2030-01-17T09:00:00");
+        Object createdId = tasks.stream()
+                .filter(task -> "С историей".equals(task.get("title")))
+                .findFirst().orElseThrow().get("id");
+
+        mockMvc.perform(post("/api/tasks/" + createdId + "/delete")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        String historyBody = mockMvc.perform(get("/api/tasks/" + createdId + "/history")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        List<Map<String, Object>> history = objectMapper.readValue(historyBody, List.class);
+        assertTrue(history.stream().anyMatch(h -> "DELETED".equals(h.get("action"))));
+        assertTrue(history.stream().anyMatch(h -> "CREATED".equals(h.get("action"))));
     }
 
     @Test
@@ -129,7 +150,7 @@ class SupportTaskControllerTest {
 
     @Test
     void deletingUnknownTaskReturnsBadRequest() throws Exception {
-        mockMvc.perform(delete("/api/tasks/999999")
+        mockMvc.perform(post("/api/tasks/999999/delete")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isBadRequest());
     }

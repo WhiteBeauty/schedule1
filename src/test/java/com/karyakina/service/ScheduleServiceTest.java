@@ -204,13 +204,18 @@ class ScheduleServiceTest {
     }
 
     @Test
-    void deleteTaskRemovesIt() {
+    void deleteTaskSoftDeletesIt() {
         SupportTask task = new SupportTask("Удалить меня", TaskType.PLANNED, nineAm, 15);
         scheduleService.addPlannedTask(task);
+        Long taskId = task.getId();
 
-        scheduleService.deleteTask(task.getId(), adminId);
+        scheduleService.deleteTask(taskId, adminId);
 
-        assertThrows(IllegalArgumentException.class, () -> scheduleService.getTask(task.getId()));
+        // Soft-delete (день 53) — заявка больше не видна ни через один обычный
+        // запрос (@SQLRestriction), но физически остаётся в таблице с историей.
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.getTask(taskId));
+        assertTrue(scheduleService.getHistory(taskId).stream()
+                .anyMatch(h -> h.getAction() == com.karyakina.domain.TaskHistoryAction.DELETED));
     }
 
     @Test

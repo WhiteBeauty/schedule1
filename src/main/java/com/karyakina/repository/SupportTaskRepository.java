@@ -39,7 +39,7 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
     @Modifying(clearAutomatically = true)
     @Query("update SupportTask t set t.operator = :operator, t.status = com.karyakina.domain.TaskStatus.ASSIGNED, "
             + "t.startTime = :startTime, t.claimedAt = :claimedAt "
-            + "where t.id = :id and t.status = com.karyakina.domain.TaskStatus.UNASSIGNED")
+            + "where t.id = :id and t.status = com.karyakina.domain.TaskStatus.UNASSIGNED and t.deleted = false")
     int claim(@Param("id") Long id, @Param("operator") User operator, @Param("startTime") LocalDateTime startTime,
               @Param("claimedAt") LocalDateTime claimedAt);
 

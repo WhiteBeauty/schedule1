@@ -11,11 +11,23 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Transient;
+import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 
+/**
+ * {@code @SQLRestriction("deleted = false")} (день 53, API-требование "нельзя
+ * удалять БД") — удалённая заявка никуда физически не девается, просто
+ * перестаёт попадать в любой стандартный запрос Hibernate по этой сущности
+ * (включая {@code findById}), как если бы её правда удалили. Единственное
+ * место, которое это не покрывает само — bulk-запрос {@code claim()} в
+ * {@link com.karyakina.repository.SupportTaskRepository}, там условие
+ * добавлено явно в JPQL.
+ */
 @Entity
+@SQLRestriction("deleted = false")
 public class SupportTask {
 
     public static final int MIN_PRIORITY = 0;
@@ -129,6 +141,16 @@ public class SupportTask {
      * если задача никогда не ставилась задним числом.
      */
     private String backdateComment;
+
+    /**
+     * Soft-delete (день 53) — true, если заявку "удалили"; физически строка
+     * остаётся в БД. {@code @ColumnDefault} обязателен: это NOT NULL-поле
+     * (примитивный boolean), а таблица на её стороне уже не пустая — без
+     * дефолта `ddl-auto=update` упал бы на ALTER TABLE, как уже бывало с
+     * другими обязательными полями (см. workflow-conventions).
+     */
+    @ColumnDefault("false")
+    private boolean deleted = false;
 
     protected SupportTask() {
     }
@@ -308,6 +330,14 @@ public class SupportTask {
 
     public void setBackdateComment(String backdateComment) {
         this.backdateComment = backdateComment;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
     }
 
     @Transient
