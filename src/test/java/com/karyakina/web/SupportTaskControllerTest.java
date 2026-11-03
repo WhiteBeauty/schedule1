@@ -80,7 +80,7 @@ class SupportTaskControllerTest {
 
     @Test
     void addsPlannedTaskAndListsIt() throws Exception {
-        List<Map<String, Object>> tasks = addPlannedTask("Обновление ПО", "2026-11-02T09:00:00");
+        List<Map<String, Object>> tasks = addPlannedTask("Обновление ПО", "2030-01-15T09:00:00");
 
         assertTrue(tasks.stream().anyMatch(task -> "Обновление ПО".equals(task.get("title"))));
     }
@@ -99,7 +99,7 @@ class SupportTaskControllerTest {
 
     @Test
     void deletesTask() throws Exception {
-        List<Map<String, Object>> tasks = addPlannedTask("Удалить меня", "2026-11-03T09:00:00");
+        List<Map<String, Object>> tasks = addPlannedTask("Удалить меня", "2030-01-16T09:00:00");
         Object createdId = tasks.stream()
                 .filter(task -> "Удалить меня".equals(task.get("title")))
                 .findFirst().orElseThrow().get("id");

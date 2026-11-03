@@ -90,7 +90,7 @@ public class WorkflowStatsService {
 
     /** Сводная таблица по всем пользователям — для админа. */
     public List<UserCreatorStat> computeUserStats(LocalDate weekStart) {
-        List<SupportTask> weekTasks = tasksInWeek(weekStart);
+        List<SupportTask> weekTasks = tasksSubmittedInWeek(weekStart);
         return userRepository.findByRole(User.Role.USER).stream()
                 .map(user -> userStatFor(user, weekTasks))
                 .sorted(Comparator.comparingInt(UserCreatorStat::createdCount).reversed())
@@ -101,11 +101,25 @@ public class WorkflowStatsService {
     public UserCreatorStat computeUserStat(LocalDate weekStart, Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
-        return userStatFor(user, tasksInWeek(weekStart));
+        return userStatFor(user, tasksSubmittedInWeek(weekStart));
     }
 
     private List<SupportTask> tasksInWeek(LocalDate weekStart) {
         return repository.findAllByStartTimeBetween(weekStart.atStartOfDay(), weekStart.plusDays(7).atStartOfDay());
+    }
+
+    /**
+     * "Сколько заявок завёл пользователь на этой неделе" должно считаться по
+     * моменту подачи ({@code submittedAt}), а не по плановой дате начала
+     * задачи ({@code startTime}, как делает {@link #tasksInWeek}) — иначе
+     * заявка, поданная сегодня на следующую неделю, не попадала бы в счётчик
+     * этой недели, а старая заявка, сдвинутая пересчётом (день 39) на эту
+     * неделю, засчиталась бы ошибочно. Для системных/админских заявок
+     * {@code submittedAt} ставится в момент создания (совпадает с
+     * {@code approvedAt}), так что фильтр работает одинаково для всех путей.
+     */
+    private List<SupportTask> tasksSubmittedInWeek(LocalDate weekStart) {
+        return repository.findAllBySubmittedAtBetween(weekStart.atStartOfDay(), weekStart.plusDays(7).atStartOfDay());
     }
 
     private OperatorStat operatorStatFor(User operator, List<SupportTask> weekTasks) {

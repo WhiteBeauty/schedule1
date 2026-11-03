@@ -35,6 +35,9 @@ public class NotificationService {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Текст сообщения не может быть пустым");
         }
+        if (recipient.getId().equals(sender.getId())) {
+            throw new IllegalArgumentException("Нельзя отправить сообщение самому себе");
+        }
         Notification notification = new Notification(recipient, NotificationType.ADMIN_MESSAGE, text.trim(), null);
         notification.setSender(sender);
         notification.setCreatedAt(LocalDateTime.now(clock));

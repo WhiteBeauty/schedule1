@@ -104,6 +104,11 @@ class NotificationServiceTest {
     }
 
     @Test
+    void sendAdminMessageRejectsSendingToSelf() {
+        assertThrows(IllegalArgumentException.class, () -> notificationService.sendAdminMessage(admin, "Себе", admin));
+    }
+
+    @Test
     void findSentByReturnsOnlyThatAdminsMessagesNewestFirst() {
         notificationService.sendAdminMessage(recipient, "Первое", admin);
         notificationService.sendAdminMessage(stranger, "Второе", admin);

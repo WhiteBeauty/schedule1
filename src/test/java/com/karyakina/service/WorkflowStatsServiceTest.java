@@ -145,6 +145,7 @@ class WorkflowStatsServiceTest {
 
         SupportTask task = new SupportTask("Заявка пользователя", TaskType.PLANNED, referenceMonday.atTime(9, 0), 10);
         task.setCreatedBy(user);
+        task.setSubmittedAt(referenceMonday.atTime(8, 0));
         task.setStatus(TaskStatus.DONE);
         task.setCompletedAt(referenceMonday.atTime(14, 0));
         repository.save(task);
@@ -154,6 +155,31 @@ class WorkflowStatsServiceTest {
 
         assertEquals(1, stat.createdCount());
         assertEquals(1, stat.overdueCount());
+    }
+
+    @Test
+    void userStatsCountBySubmissionMomentNotPlannedStartTime() {
+        User user = userRepository.save(new User("usr2_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.USER));
+
+        // Подана на этой неделе, но запланирована на следующую — должна попасть в счётчик.
+        SupportTask submittedThisWeek = new SupportTask("На будущее", TaskType.PLANNED,
+                referenceMonday.plusDays(7).atTime(9, 0), 10);
+        submittedThisWeek.setCreatedBy(user);
+        submittedThisWeek.setSubmittedAt(referenceMonday.atTime(9, 0));
+        repository.save(submittedThisWeek);
+
+        // Подана давно (на прошлой неделе), но её startTime сдвинулся пересчётом на эту неделю — не должна попасть.
+        SupportTask submittedLastWeek = new SupportTask("Сдвинутая", TaskType.PLANNED,
+                referenceMonday.atTime(10, 0), 10);
+        submittedLastWeek.setCreatedBy(user);
+        submittedLastWeek.setSubmittedAt(referenceMonday.minusDays(7).atTime(9, 0));
+        repository.save(submittedLastWeek);
+
+        List<UserCreatorStat> stats = statsService.computeUserStats(referenceMonday);
+        UserCreatorStat stat = stats.stream().filter(s -> s.username().equals(user.getUsername())).findFirst().orElseThrow();
+
+        assertEquals(1, stat.createdCount());
     }
 
     private StageStat findStage(WeekStageStats stats, String label) {
