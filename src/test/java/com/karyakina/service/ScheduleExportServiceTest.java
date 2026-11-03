@@ -10,8 +10,11 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -54,6 +57,35 @@ class ScheduleExportServiceTest {
             Sheet sheet = workbook.getSheetAt(0);
             assertEquals(0, sheet.getLastRowNum());
             assertTrue(sheet.getRow(1) == null || sheet.getRow(1).getCell(0) == null);
+        }
+    }
+
+    @Test
+    void exportsMonthAsGridNotFlatList() throws IOException {
+        LocalDate monday = LocalDate.of(2026, 11, 2);
+        List<LocalDate> week = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            week.add(monday.plusDays(i));
+        }
+
+        SupportTask task = new SupportTask("Заявка в сетке", TaskType.PLANNED,
+                LocalDateTime.of(2026, 11, 3, 10, 0), 15);
+
+        byte[] xlsx = service.exportMonthGrid("Ноябрь 2026", List.of(week), Map.of(monday.plusDays(1), List.of(task)));
+
+        try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(xlsx))) {
+            Sheet sheet = workbook.getSheetAt(0);
+
+            assertEquals("Ноябрь 2026", sheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals("Пн", sheet.getRow(1).getCell(0).getStringCellValue());
+            assertEquals("Вс", sheet.getRow(1).getCell(6).getStringCellValue());
+
+            String tuesdayCell = sheet.getRow(2).getCell(1).getStringCellValue();
+            assertTrue(tuesdayCell.contains("03.11"));
+            assertTrue(tuesdayCell.contains("10:00 Заявка в сетке"));
+
+            String emptyCell = sheet.getRow(2).getCell(0).getStringCellValue();
+            assertEquals("02.11", emptyCell);
         }
     }
 }

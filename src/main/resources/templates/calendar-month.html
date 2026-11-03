@@ -39,7 +39,7 @@
                     <a class="task-chip" th:each="task : ${tasksByDay.get(day)}"
                        th:classappend="(${task.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${task.status.name() == 'DONE'} ? ' task-done' : '')"
                        th:href="@{/schedule/{id}/edit(id=${task.id}, from='month', date=${monthAnchor})}"
-                       th:text="(${task.slaBreached} ? '⚠ ' : '') + ${#temporals.format(task.startTime, 'HH:mm')} + ' ' + ${task.title}"></a>
+                       th:text="${#temporals.format(task.startTime, 'HH:mm')} + ' ' + ${task.title}"></a>
                 </td>
             </tr>
             </tbody>

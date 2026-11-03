@@ -106,7 +106,11 @@ public class CalendarController {
         return "calendar-month";
     }
 
-    /** Экспорт в .xlsx ровно того, что видно на открытом месяце — у оператора только его задачи, у админа все (день 45). */
+    /**
+     * Экспорт месяца календарной сеткой (день 52, по её просьбе — "в экспорте
+     * месяца надо как месяц экспортировать", не плоским списком, как было).
+     * У оператора только его задачи, у админа все (день 45, видимость не меняли).
+     */
     @GetMapping("/month/export")
     public ResponseEntity<byte[]> exportMonth(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                                Authentication authentication) {
@@ -114,8 +118,14 @@ public class CalendarController {
         LocalDate firstOfMonth = anchor.withDayOfMonth(1);
         List<LocalDate> flatDays = monthGridDays(firstOfMonth);
 
-        List<SupportTask> tasks = visibleTasks(flatDays, authentication);
-        byte[] xlsx = scheduleExportService.exportToExcel(tasks);
+        List<List<LocalDate>> weeks = new ArrayList<>();
+        for (int i = 0; i < flatDays.size(); i += 7) {
+            weeks.add(flatDays.subList(i, i + 7));
+        }
+
+        Map<LocalDate, List<SupportTask>> tasksByDay = groupByDay(flatDays, authentication);
+        String monthLabel = MONTH_NAMES[firstOfMonth.getMonthValue() - 1] + " " + firstOfMonth.getYear();
+        byte[] xlsx = scheduleExportService.exportMonthGrid(monthLabel, weeks, tasksByDay);
 
         String filename = "schedule-" + firstOfMonth.getYear() + "-" + String.format("%02d", firstOfMonth.getMonthValue()) + ".xlsx";
         return ResponseEntity.ok()

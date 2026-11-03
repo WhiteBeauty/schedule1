@@ -29,8 +29,6 @@
                      th:text="${#temporals.format(task.startTime, 'HH:mm')} + '–' + ${#temporals.format(task.endTime, 'HH:mm')}"></div>
                 <div th:text="${task.title}"></div>
                 <div style="opacity:.7;" th:text="${task.operatorUsername}"></div>
-                <div th:if="${task.slaBreached}" style="color:var(--danger); font-weight:700; font-size:11px;">SLA: +<span
-                        th:text="${task.reactionMinutes}"></span> мин</div>
             </a>
 
             <div class="empty" th:if="${#lists.isEmpty(tasksByDay.get(day))}">—</div>
