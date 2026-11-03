@@ -14,6 +14,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -54,9 +58,13 @@ class SupportTaskControllerTest {
     private String adminToken;
     private String operatorToken;
     private Long operatorId;
+    private LocalDateTime nextMonday;
 
     @BeforeEach
     void setUp() {
+        nextMonday = LocalDateTime.now()
+                .with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+                .withHour(9).withMinute(0).withSecond(0).withNano(0);
         String username = "api_test_" + UUID.randomUUID();
         userRepository.save(new User(username, passwordEncoder.encode("irrelevant"), User.Role.USER));
         token = jwtService.generateToken(username);
@@ -155,6 +163,125 @@ class SupportTaskControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    /**
+     * День 54: эндпоинты рабочего цикла (взять/завершить/отменить/отказаться +
+     * "мои задачи"/общий список) — чтобы не зависеть от очереди одобрения
+     * (её у REST нет осознанно, админу API не нужен), фикстуры создаются
+     * сразу от имени админа — его заявки минуют модерацию (день 36).
+     */
+    @Test
+    void unassignedListShowsAddresslessUrgentTask() throws Exception {
+        Map<String, Object> task = addAdminUrgentTask("ОбщийСписокTest", null);
+
+        String body = mockMvc.perform(get("/api/tasks/unassigned").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> unassigned = objectMapper.readValue(body, List.class);
+
+        assertTrue(unassigned.stream().anyMatch(t -> task.get("id").equals(t.get("id"))));
+    }
+
+    @Test
+    void operatorCanClaimThenItLeavesUnassignedList() throws Exception {
+        Map<String, Object> task = addAdminUrgentTask("ВзятьTest", null);
+        Object id = task.get("id");
+
+        String claimBody = mockMvc.perform(post("/api/tasks/" + id + "/claim")
+                        .header("Authorization", "Bearer " + operatorToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        Map<String, Object> claimed = objectMapper.readValue(claimBody, Map.class);
+        assertTrue("ASSIGNED".equals(claimed.get("status")));
+
+        String unassignedBody = mockMvc.perform(get("/api/tasks/unassigned").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> unassigned = objectMapper.readValue(unassignedBody, List.class);
+        assertFalse(unassigned.stream().anyMatch(t -> id.equals(t.get("id"))));
+    }
+
+    @Test
+    void operatorCanCompleteAssignedTask() throws Exception {
+        Map<String, Object> task = addAdminPlannedTask("ЗавершитьTest", weekday(0), operatorId);
+
+        String body = mockMvc.perform(post("/api/tasks/" + task.get("id") + "/complete")
+                        .header("Authorization", "Bearer " + operatorToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        Map<String, Object> completed = objectMapper.readValue(body, Map.class);
+
+        assertTrue("DONE".equals(completed.get("status")));
+    }
+
+    @Test
+    void creatorCanCancelTheirOwnAssignedTask() throws Exception {
+        // Создатель здесь — сам админ (его заявки минуют модерацию), поэтому
+        // отменять может adminToken, как и любой другой создатель свою заявку.
+        Map<String, Object> task = addAdminPlannedTask("ОтменитьTest", weekday(1), operatorId);
+
+        String body = mockMvc.perform(post("/api/tasks/" + task.get("id") + "/cancel")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        Map<String, Object> cancelled = objectMapper.readValue(body, Map.class);
+
+        assertTrue("CANCELLED".equals(cancelled.get("status")));
+    }
+
+    @Test
+    void operatorCanDeclineWithReasonAndTaskReturnsToUnassignedList() throws Exception {
+        Map<String, Object> task = addAdminPlannedTask("ОтказатьсяTest", weekday(2), operatorId);
+        Object id = task.get("id");
+
+        String body = mockMvc.perform(post("/api/tasks/" + id + "/decline")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .contentType("application/json")
+                        .content("{\"reason\":\"Не успею сегодня\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        Map<String, Object> declined = objectMapper.readValue(body, Map.class);
+        assertTrue("UNASSIGNED".equals(declined.get("status")));
+
+        String unassignedBody = mockMvc.perform(get("/api/tasks/unassigned").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> unassigned = objectMapper.readValue(unassignedBody, List.class);
+        assertTrue(unassigned.stream().anyMatch(t -> id.equals(t.get("id"))));
+    }
+
+    @Test
+    void declineWithoutReasonIsRejected() throws Exception {
+        Map<String, Object> task = addAdminPlannedTask("ОтказБезПричиныTest", weekday(3), operatorId);
+
+        mockMvc.perform(post("/api/tasks/" + task.get("id") + "/decline")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .contentType("application/json")
+                        .content("{\"reason\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+    }
+
+    @Test
+    void mineReturnsOnlyOperatorsOwnAssignedTasks() throws Exception {
+        Map<String, Object> task = addAdminPlannedTask("МоиTest", weekday(4), operatorId);
+
+        String body = mockMvc.perform(get("/api/tasks/mine").header("Authorization", "Bearer " + operatorToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> mine = objectMapper.readValue(body, List.class);
+
+        assertTrue(mine.stream().anyMatch(t -> task.get("id").equals(t.get("id"))));
+
+        // У обычного пользователя, который ничего не создавал, в "моих" этой задачи быть не должно.
+        String otherBody = mockMvc.perform(get("/api/tasks/mine").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> other = objectMapper.readValue(otherBody, List.class);
+        assertFalse(other.stream().anyMatch(t -> task.get("id").equals(t.get("id"))));
+    }
+
+    /** Понедельник + offset рабочих дней (0..4 => Пн..Пт) — чтобы не угадывать даты вручную и не упереться в выходной. */
+    private String weekday(int offsetDays) {
+        return nextMonday.plusDays(offsetDays).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+    }
+
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> addPlannedTask(String title, String startTime) throws Exception {
         String responseBody = mockMvc.perform(post("/api/tasks/planned")
@@ -166,5 +293,34 @@ class SupportTaskControllerTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         return objectMapper.readValue(responseBody, List.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> addAdminPlannedTask(String title, String startTime, Long addressedToId) throws Exception {
+        String responseBody = mockMvc.perform(post("/api/tasks/planned")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType("application/json")
+                        .content("{\"title\":\"" + title + "\",\"durationMinutes\":15,\"startTime\":\"" + startTime
+                                + "\",\"department\":\"IT\",\"priority\":2,\"addressedToId\":" + addressedToId + "}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        List<Map<String, Object>> tasks = objectMapper.readValue(responseBody, List.class);
+        return tasks.stream().filter(t -> title.equals(t.get("title"))).findFirst().orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> addAdminUrgentTask(String title, Long addressedToId) throws Exception {
+        String addressed = addressedToId == null ? "null" : String.valueOf(addressedToId);
+        String responseBody = mockMvc.perform(post("/api/tasks/urgent")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType("application/json")
+                        .content("{\"title\":\"" + title + "\",\"durationMinutes\":15,"
+                                + "\"department\":\"IT\",\"priority\":2,\"addressedToId\":" + addressed + "}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        List<Map<String, Object>> tasks = objectMapper.readValue(responseBody, List.class);
+        return tasks.stream().filter(t -> title.equals(t.get("title"))).findFirst().orElseThrow();
     }
 }

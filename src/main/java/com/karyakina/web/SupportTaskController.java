@@ -4,6 +4,7 @@ import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskHistory;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
+import com.karyakina.dto.ReasonRequest;
 import com.karyakina.dto.TaskRequest;
 import com.karyakina.repository.UserRepository;
 import com.karyakina.service.ScheduleService;
@@ -29,6 +30,29 @@ public class SupportTaskController {
     @GetMapping
     public List<SupportTask> getAll() {
         return scheduleService.getTasks();
+    }
+
+    /** Общий список — пул неадресованных заявок, доступных для "Взять" (день 54, зеркалит /schedule). */
+    @GetMapping("/unassigned")
+    public List<SupportTask> unassigned() {
+        return scheduleService.getUnassignedTasks();
+    }
+
+    /**
+     * "Мои задачи" (день 54, зеркалит MyTasksController) — у оператора это то,
+     * что он ведёт, у пользователя/админа — то, что он создал. Активные и
+     * завершённые вместе, разделить по статусу — дело клиента (поле status
+     * уже есть в каждой задаче в JSON).
+     */
+    @GetMapping("/mine")
+    public List<SupportTask> mine(Authentication authentication) {
+        User me = currentUser(authentication);
+        boolean isOperator = hasRole(authentication, "ROLE_OPERATOR");
+        return scheduleService.getTasks().stream()
+                .filter(task -> isOperator
+                        ? (task.getOperator() != null && task.getOperator().getId().equals(me.getId()))
+                        : (task.getCreatedBy() != null && task.getCreatedBy().getId().equals(me.getId())))
+                .toList();
     }
 
     /** Заявка от пользователя (не от админа) уходит на одобрение админу, не становится активной сразу (день 36). */
@@ -65,7 +89,11 @@ public class SupportTaskController {
     }
 
     private boolean isAdmin(Authentication authentication) {
-        return authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        return hasRole(authentication, "ROLE_ADMIN");
+    }
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals(role));
     }
 
     /**
@@ -89,6 +117,34 @@ public class SupportTaskController {
     public List<SupportTask> delete(@PathVariable Long id, Authentication authentication) {
         scheduleService.deleteTask(id, currentUser(authentication).getId());
         return scheduleService.getTasks();
+    }
+
+    /** Оператор берёт неадресованную заявку из общего списка (день 54, зеркалит кнопку "Взять" на /schedule). */
+    @PostMapping("/{id}/claim")
+    public SupportTask claim(@PathVariable Long id, Authentication authentication) {
+        scheduleService.claimTask(id, currentUser(authentication).getId());
+        return scheduleService.getTask(id);
+    }
+
+    /** Завершить может оператор, который ведёт заявку, или её создатель (день 54). */
+    @PostMapping("/{id}/complete")
+    public SupportTask complete(@PathVariable Long id, Authentication authentication) {
+        scheduleService.completeTask(id, currentUser(authentication).getId());
+        return scheduleService.getTask(id);
+    }
+
+    /** Создатель отменяет уже взятую заявку — сразу, без одобрения админа (день 54). */
+    @PostMapping("/{id}/cancel")
+    public SupportTask cancel(@PathVariable Long id, Authentication authentication) {
+        scheduleService.cancelTask(id, currentUser(authentication).getId());
+        return scheduleService.getTask(id);
+    }
+
+    /** Оператор снимает с себя заявку, причина обязательна (день 54). */
+    @PostMapping("/{id}/decline")
+    public SupportTask decline(@PathVariable Long id, @RequestBody ReasonRequest request, Authentication authentication) {
+        scheduleService.declineTask(id, currentUser(authentication).getId(), request.getReason());
+        return scheduleService.getTask(id);
     }
 
     /** История изменений одной заявки (день 53, API-требование "нужна история") — только чтение, GET. */
