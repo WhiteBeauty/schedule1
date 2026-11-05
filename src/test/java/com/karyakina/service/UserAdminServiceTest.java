@@ -1,6 +1,7 @@
 package com.karyakina.service;
 
 import com.karyakina.domain.SupportTask;
+import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.repository.SupportTaskRepository;
@@ -15,7 +16,9 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,6 +37,12 @@ class UserAdminServiceTest {
 
     @Autowired
     private SupportTaskRepository taskRepository;
+
+    @Autowired
+    private SettingsService settingsService;
+
+    @Autowired
+    private ScheduleService scheduleService;
 
     @Test
     void changesRoleOfAnOrdinaryUser() {
@@ -172,5 +181,101 @@ class UserAdminServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> userAdminService.deleteUser(user.getId(), admin.getId()));
         assertTrue(userRepository.findById(user.getId()).isPresent());
+    }
+
+    /**
+     * День 55: индивидуальный лимит заявок на оператора — авторассчёт по
+     * выработке (её прямая просьба), но ручная правка админа держится, пока
+     * он сам её не снимет.
+     */
+    @Test
+    void setDailyTaskLimitMarksOperatorAsManuallySet() {
+        User operator = userRepository.save(new User("limit_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+
+        userAdminService.setDailyTaskLimit(operator.getId(), 7);
+
+        User reloaded = userRepository.findById(operator.getId()).orElseThrow();
+        assertEquals(7, reloaded.getDailyTaskLimit());
+        assertTrue(reloaded.isLimitManuallySet());
+    }
+
+    @Test
+    void setDailyTaskLimitRejectsNonOperator() {
+        User user = userRepository.save(new User("notop_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.USER));
+
+        assertThrows(IllegalArgumentException.class, () -> userAdminService.setDailyTaskLimit(user.getId(), 5));
+    }
+
+    @Test
+    void resetLimitToAutomaticClearsManualFlag() {
+        User operator = userRepository.save(new User("reset_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+        userAdminService.setDailyTaskLimit(operator.getId(), 3);
+
+        userAdminService.resetLimitToAutomatic(operator.getId());
+
+        User reloaded = userRepository.findById(operator.getId()).orElseThrow();
+        assertNull(reloaded.getDailyTaskLimit());
+        assertFalse(reloaded.isLimitManuallySet());
+    }
+
+    @Test
+    void recalculateSetsLimitFromAverageCompletedPerDayInWindow() {
+        settingsService.setOperatorLimitLookbackDays(4);
+        User operator = userRepository.save(new User("avg_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+        // 8 завершённых за последние 4 дня (окно) => среднее 2/день.
+        for (int i = 0; i < 8; i++) {
+            saveCompletedTask(operator, LocalDateTime.now().minusHours(i * 10L));
+        }
+
+        // Не проверяю точное количество обновлённых — в БД уже есть сидовый
+        // "operator" (UserSeeder, день 22), пересчёт заденет и его.
+        int updated = userAdminService.recalculateOperatorLimits();
+
+        assertTrue(updated >= 1);
+        User reloaded = userRepository.findById(operator.getId()).orElseThrow();
+        assertEquals(2, reloaded.getDailyTaskLimit());
+        assertFalse(reloaded.isLimitManuallySet());
+    }
+
+    @Test
+    void recalculateSkipsOperatorsWithManualOverride() {
+        settingsService.setOperatorLimitLookbackDays(4);
+        User operator = userRepository.save(new User("manual_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+        userAdminService.setDailyTaskLimit(operator.getId(), 9);
+        for (int i = 0; i < 8; i++) {
+            saveCompletedTask(operator, LocalDateTime.now().minusHours(i * 10L));
+        }
+
+        userAdminService.recalculateOperatorLimits();
+
+        User reloaded = userRepository.findById(operator.getId()).orElseThrow();
+        assertEquals(9, reloaded.getDailyTaskLimit());
+        assertTrue(reloaded.isLimitManuallySet());
+    }
+
+    @Test
+    void recalculateFallsBackToGlobalDefaultWhenNoCompletedTasksInWindow() {
+        settingsService.setOperatorLimitLookbackDays(4);
+        User operator = userRepository.save(new User("nohistory_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+
+        userAdminService.recalculateOperatorLimits();
+
+        User reloaded = userRepository.findById(operator.getId()).orElseThrow();
+        assertNull(reloaded.getDailyTaskLimit());
+        assertEquals(settingsService.getOperatorDailyTaskLimit(), scheduleService.effectiveDailyLimit(reloaded));
+    }
+
+    private void saveCompletedTask(User operator, LocalDateTime completedAt) {
+        SupportTask task = new SupportTask("Выполненная", TaskType.PLANNED, completedAt.minusMinutes(30), 15);
+        task.setOperator(operator);
+        task.setStatus(TaskStatus.DONE);
+        task.setCompletedAt(completedAt);
+        taskRepository.save(task);
     }
 }

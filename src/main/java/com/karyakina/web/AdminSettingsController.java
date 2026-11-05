@@ -22,6 +22,7 @@ public class AdminSettingsController {
     @GetMapping
     public String settingsPage(Model model) {
         model.addAttribute("operatorDailyTaskLimit", settingsService.getOperatorDailyTaskLimit());
+        model.addAttribute("operatorLimitLookbackDays", settingsService.getOperatorLimitLookbackDays());
         model.addAttribute("stageApprovalTargetHours", settingsService.getStageApprovalTargetHours());
         model.addAttribute("stageClaimTargetHours", settingsService.getStageClaimTargetHours());
         model.addAttribute("stageCompletionDeviationTargetHours", settingsService.getStageCompletionDeviationTargetHours());
@@ -29,9 +30,11 @@ public class AdminSettingsController {
     }
 
     @PostMapping
-    public String updateSettings(@RequestParam int operatorDailyTaskLimit, RedirectAttributes redirectAttributes) {
+    public String updateSettings(@RequestParam int operatorDailyTaskLimit, @RequestParam int operatorLimitLookbackDays,
+                                  RedirectAttributes redirectAttributes) {
         try {
             settingsService.setOperatorDailyTaskLimit(operatorDailyTaskLimit);
+            settingsService.setOperatorLimitLookbackDays(operatorLimitLookbackDays);
             redirectAttributes.addFlashAttribute("settingsMessage", "Настройки сохранены");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("settingsError", e.getMessage());

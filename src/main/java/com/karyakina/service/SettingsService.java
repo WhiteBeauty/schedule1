@@ -13,6 +13,13 @@ public class SettingsService {
     public static final int DEFAULT_OPERATOR_DAILY_TASK_LIMIT = 10;
 
     /**
+     * За сколько последних дней считать среднюю выработку при пересчёте
+     * индивидуальных лимитов операторов (день 55, кнопка в /admin/users).
+     */
+    public static final String OPERATOR_LIMIT_LOOKBACK_DAYS_KEY = "operator.limit.lookback.days";
+    public static final int DEFAULT_OPERATOR_LIMIT_LOOKBACK_DAYS = 14;
+
+    /**
      * Пороги по стадиям жизненного цикла заявки (день 48, замена старого SLA
      * 15/20 минут) — настраиваемые, а не захардкоженные, чтобы админ сам
      * подбирал реалистичные нормативы под свою команду, не трогая код.
@@ -55,6 +62,18 @@ public class SettingsService {
             throw new IllegalArgumentException("Лимит заявок в день должен быть не меньше 1");
         }
         setInt(OPERATOR_DAILY_TASK_LIMIT_KEY, limit);
+    }
+
+    public int getOperatorLimitLookbackDays() {
+        return getInt(OPERATOR_LIMIT_LOOKBACK_DAYS_KEY, DEFAULT_OPERATOR_LIMIT_LOOKBACK_DAYS);
+    }
+
+    @Transactional
+    public void setOperatorLimitLookbackDays(int days) {
+        if (days < 1) {
+            throw new IllegalArgumentException("Окно для пересчёта лимита должно быть не меньше 1 дня");
+        }
+        setInt(OPERATOR_LIMIT_LOOKBACK_DAYS_KEY, days);
     }
 
     public int getStageApprovalTargetHours() {

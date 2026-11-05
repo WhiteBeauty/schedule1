@@ -18,13 +18,22 @@
         <strong>Дневной лимит заявок на оператора</strong>
         <p>
             Как только оператор наберёт столько задач на сегодняшний день, кнопка
-            «Взять» в общем списке становится ему недоступна (см. день 25).
+            «Взять» в общем списке становится ему недоступна (см. день 25). Это
+            лимит по умолчанию — у каждого оператора теперь может быть свой
+            индивидуальный (день 55, настраивается на <a th:href="@{/admin/users}">странице пользователей</a>,
+            кнопка «Пересчитать лимиты по выработке»); этот общий остаётся
+            стартовым значением для новых операторов и для тех, у кого нет
+            истории выполнения за окно ниже.
         </p>
         <form th:action="@{/admin/settings}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
             <label>
-                Заявок в день
+                Заявок в день (по умолчанию)
                 <input type="number" name="operatorDailyTaskLimit" th:value="${operatorDailyTaskLimit}" min="1" required>
+            </label>
+            <label>
+                Окно для пересчёта по выработке, дней
+                <input type="number" name="operatorLimitLookbackDays" th:value="${operatorLimitLookbackDays}" min="1" required>
             </label>
             <button type="submit">Сохранить</button>
         </form>

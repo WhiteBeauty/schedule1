@@ -14,6 +14,13 @@
     <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
     <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
 
+    <!-- Индивидуальные лимиты операторов (день 55) — пересчёт по выработке за N дней
+         из настроек, операторов с ручной правкой не трогает. -->
+    <form th:action="@{/admin/users/recalculate-limits}" method="post" style="margin-bottom: 16px;">
+        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+        <button type="submit">Пересчитать лимиты по выработке</button>
+    </form>
+
     <!-- Пустые формы редактирования — вынесены за пределы таблицы (<form> нельзя
          растягивать через несколько <td>), поля в ячейках привязаны к ним по id
          через form="...", независимо от того, где форма физически в DOM. -->
@@ -29,6 +36,7 @@
                 <th>Логин</th>
                 <th>Новый пароль</th>
                 <th>Роль</th>
+                <th>Дневной лимит</th>
                 <th>Сообщение</th>
                 <th>Действия</th>
             </tr>
@@ -46,6 +54,22 @@
                     <select name="role" th:form="'edit-form-' + ${u.id}" style="width:auto;">
                         <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == u.role}"></option>
                     </select>
+                </td>
+                <td style="white-space:nowrap;">
+                    <span th:if="${u.role.name() != 'OPERATOR'}">—</span>
+                    <span th:if="${u.role.name() == 'OPERATOR'}">
+                        <form th:action="@{/admin/users/{id}/limit(id=${u.id})}" method="post" style="display:inline-flex;gap:4px;align-items:center;">
+                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="number" name="dailyTaskLimit" min="1" style="width:55px;"
+                                   th:value="${@scheduleService.effectiveDailyLimit(u)}">
+                            <button type="submit">OK</button>
+                        </form>
+                        <span style="font-size:11px;opacity:.7;" th:text="${u.limitManuallySet} ? 'ручной' : 'авто'"></span>
+                        <form th:if="${u.limitManuallySet}" th:action="@{/admin/users/{id}/limit/reset(id=${u.id})}" method="post" style="display:inline;">
+                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <button type="submit" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:0;font-size:11px;">сброс</button>
+                        </form>
+                    </span>
                 </td>
                 <td>
                     <form th:action="@{/admin/users/{id}/message(id=${u.id})}" method="post" style="display:flex; gap:6px;">

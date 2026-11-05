@@ -8,7 +8,6 @@ import com.karyakina.dto.TaskRequest;
 import com.karyakina.repository.UserRepository;
 import com.karyakina.service.ScheduleExportService;
 import com.karyakina.service.ScheduleService;
-import com.karyakina.service.SettingsService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -30,16 +29,13 @@ import java.util.List;
 public class PageController {
 
     private final ScheduleService scheduleService;
-    private final SettingsService settingsService;
     private final ScheduleExportService scheduleExportService;
     private final UserRepository userRepository;
 
     public PageController(ScheduleService scheduleService,
-                           SettingsService settingsService,
                            ScheduleExportService scheduleExportService,
                            UserRepository userRepository) {
         this.scheduleService = scheduleService;
-        this.settingsService = settingsService;
         this.scheduleExportService = scheduleExportService;
         this.userRepository = userRepository;
     }
@@ -69,7 +65,7 @@ public class PageController {
             User me = currentUser(authentication);
             model.addAttribute("meId", me.getId());
             if (isOperator) {
-                model.addAttribute("dailyLimit", settingsService.getOperatorDailyTaskLimit());
+                model.addAttribute("dailyLimit", scheduleService.effectiveDailyLimit(me));
                 model.addAttribute("myTodayCount", scheduleService.countActiveTasksToday(me));
             }
         }

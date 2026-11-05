@@ -74,6 +74,38 @@ public class AdminUserController {
         return "redirect:/admin/users";
     }
 
+    /** Ручная правка индивидуального лимита оператора (день 55) — держится, пока админ сам не поменяет. */
+    @PostMapping("/{id}/limit")
+    public String setLimit(@PathVariable Long id, @RequestParam int dailyTaskLimit, RedirectAttributes redirectAttributes) {
+        try {
+            userAdminService.setDailyTaskLimit(id, dailyTaskLimit);
+            redirectAttributes.addFlashAttribute("settingsMessage", "Лимит обновлён");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
+    /** Снять ручную правку — лимит снова будет пересчитываться по выработке (день 55). */
+    @PostMapping("/{id}/limit/reset")
+    public String resetLimit(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            userAdminService.resetLimitToAutomatic(id);
+            redirectAttributes.addFlashAttribute("settingsMessage", "Лимит снова авторасчётный");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
+    /** Пересчитать лимиты всех операторов без ручной правки по их выработке (день 55). */
+    @PostMapping("/recalculate-limits")
+    public String recalculateLimits(RedirectAttributes redirectAttributes) {
+        int updated = userAdminService.recalculateOperatorLimits();
+        redirectAttributes.addFlashAttribute("settingsMessage", "Пересчитано лимитов: " + updated);
+        return "redirect:/admin/users";
+    }
+
     private User currentUser(Authentication authentication) {
         return userRepository.findByUsername(authentication.getName())
                 .orElseThrow(() -> new IllegalStateException("Текущий пользователь не найден: " + authentication.getName()));

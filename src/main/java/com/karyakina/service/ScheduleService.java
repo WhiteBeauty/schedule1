@@ -366,7 +366,7 @@ public class ScheduleService {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
 
-        int limit = settingsService.getOperatorDailyTaskLimit();
+        int limit = effectiveDailyLimit(operator);
         if (countActiveTasksOnDay(operator, placedStart.toLocalDate()) >= limit) {
             throw new IllegalArgumentException("Дневной лимит заявок исчерпан (" + limit + " в день)");
         }
@@ -459,6 +459,16 @@ public class ScheduleService {
     /** Сколько активных (не DONE) задач уже стоит сегодня у оператора — для дневного лимита. */
     public long countActiveTasksToday(User operator) {
         return countActiveTasksOnDay(operator, LocalDateTime.now(clock).toLocalDate());
+    }
+
+    /**
+     * Действующий дневной лимит оператора (день 55) — свой индивидуальный,
+     * если он задан (вручную админом или авторассчётом по выработке), иначе
+     * общий из настроек (так начинает каждый новый оператор, пока за ним
+     * нет истории).
+     */
+    public int effectiveDailyLimit(User operator) {
+        return operator.getDailyTaskLimit() != null ? operator.getDailyTaskLimit() : settingsService.getOperatorDailyTaskLimit();
     }
 
     private long countActiveTasksOnDay(User operator, LocalDate day) {

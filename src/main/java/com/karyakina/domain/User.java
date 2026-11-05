@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.ColumnDefault;
 
 /** Таблица названа app_user, а не user — "user" зарезервированное слово в PostgreSQL. */
 @Entity
@@ -36,6 +37,19 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
+
+    /**
+     * Индивидуальный дневной лимит заявок для оператора (день 55) — null
+     * означает "использовать общий лимит из настроек" (новый оператор без
+     * истории выполнения начинает именно с него). Пересчитывается кнопкой
+     * админа по выработке (среднее в день за N дней), но только если
+     * {@link #limitManuallySet} не true — ручная правка держится, пока
+     * админ сам её не поменяет (её прямая просьба).
+     */
+    private Integer dailyTaskLimit;
+
+    @ColumnDefault("false")
+    private boolean limitManuallySet;
 
     protected User() {
     }
@@ -79,5 +93,21 @@ public class User {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public Integer getDailyTaskLimit() {
+        return dailyTaskLimit;
+    }
+
+    public void setDailyTaskLimit(Integer dailyTaskLimit) {
+        this.dailyTaskLimit = dailyTaskLimit;
+    }
+
+    public boolean isLimitManuallySet() {
+        return limitManuallySet;
+    }
+
+    public void setLimitManuallySet(boolean limitManuallySet) {
+        this.limitManuallySet = limitManuallySet;
     }
 }
