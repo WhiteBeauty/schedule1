@@ -98,7 +98,7 @@ public class ScheduleService {
     /** Плановая задача обязательно адресуется конкретному оператору при создании. */
     @Transactional
     public void addPlannedTask(SupportTask task, Long addressedToId) {
-        addTaskAddressed(task, addressedToId, true);
+        addTaskAddressed(task, addressedToId, true, LocalDateTime.now(clock));
     }
 
     /**
@@ -115,7 +115,13 @@ public class ScheduleService {
         }
         task.setRequestedAt(now);
 
-        addTaskAddressed(task, addressedToId, false);
+        // Передаём именно этот now дальше (не даём addTaskAddressed вычислить
+        // свежий) — иначе startTime, только что выставленный в "сейчас" строкой
+        // выше, редко но воспроизводимо оказывался "раньше" следующего now(),
+        // вычисленного чуть позже внутри validateBackdating (день 57, живая
+        // проверка поймала это как изредка падающее "нужно указать комментарий"
+        // для заявки без явной даты вообще).
+        addTaskAddressed(task, addressedToId, false, now);
     }
 
     /**
@@ -127,7 +133,7 @@ public class ScheduleService {
      */
     @Transactional
     public SupportTask submitPlannedForApproval(SupportTask task, Long addressedToId) {
-        return submitForApproval(task, addressedToId, true);
+        return submitForApproval(task, addressedToId, true, LocalDateTime.now(clock));
     }
 
     /**
@@ -139,19 +145,21 @@ public class ScheduleService {
      */
     @Transactional
     public SupportTask submitUrgentForApproval(SupportTask task, Long addressedToId) {
+        LocalDateTime now = LocalDateTime.now(clock);
         if (task.getStartTime() == null) {
-            task.setStartTime(LocalDateTime.now(clock));
+            task.setStartTime(now);
         }
-        return submitForApproval(task, addressedToId, false);
+        // Тот же now, не даём submitForApproval вычислить свежий — см. пояснение в addUrgentTask.
+        return submitForApproval(task, addressedToId, false, now);
     }
 
-    private SupportTask submitForApproval(SupportTask task, Long addressedToId, boolean addressingRequired) {
+    private SupportTask submitForApproval(SupportTask task, Long addressedToId, boolean addressingRequired, LocalDateTime now) {
         validateTitle(task.getTitle());
         validateDuration(task.getDurationMinutes());
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
         validateWorkingDay(task.getStartTime());
-        validateBackdating(task.getStartTime(), task.getBackdateComment());
+        validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
 
         if (addressedToId != null) {
             task.setAddressedTo(requireOperator(addressedToId));
@@ -161,7 +169,7 @@ public class ScheduleService {
 
         // Момент подачи — стадия 1 (создание → одобрение, день 48) стартует
         // здесь; approvedAt/claimedAt появятся только при решении админа.
-        task.setSubmittedAt(LocalDateTime.now(clock));
+        task.setSubmittedAt(now);
         task.setStatus(TaskStatus.PENDING_APPROVAL);
         repository.save(task);
         taskHistoryService.record(task, TaskHistoryAction.CREATED, "Подана на рассмотрение", task.getCreatedBy());
@@ -333,7 +341,7 @@ public class ScheduleService {
         // уже была в прошлом на момент создания — заново оправдываться не нужно,
         // "задним числом" — это именно ДЕЙСТВИЕ переноса даты назад (день 49).
         if (task.getType() == TaskType.PLANNED && !targetStart.equals(originalStart)) {
-            validateBackdating(targetStart, backdateComment);
+            validateBackdating(targetStart, backdateComment, LocalDateTime.now(clock));
             task.setBackdateComment(backdateComment);
         }
         task.setStartTime(WorkCalendar.fitIntoWorkingWindow(targetStart, durationMinutes));
@@ -647,17 +655,16 @@ public class ScheduleService {
         resolveOverlaps();
     }
 
-    private void addTaskAddressed(SupportTask task, Long addressedToId, boolean addressingRequired) {
+    private void addTaskAddressed(SupportTask task, Long addressedToId, boolean addressingRequired, LocalDateTime now) {
         validateTitle(task.getTitle());
         validateDuration(task.getDurationMinutes());
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
         validateWorkingDay(task.getStartTime());
-        validateBackdating(task.getStartTime(), task.getBackdateComment());
+        validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
 
         // Создание админом напрямую — без модерации, одобрение наступает в тот
         // же момент, что и подача (день 48).
-        LocalDateTime now = LocalDateTime.now(clock);
         task.setSubmittedAt(now);
         task.setApprovedAt(now);
 
@@ -753,12 +760,17 @@ public class ScheduleService {
     /**
      * Плановую задачу можно поставить задним числом (startTime раньше текущего
      * момента) только с обязательным комментарием-причиной (день 49, её прямая
-     * просьба: "только с ним"). Срочные и системные (импорт/циклы) сюда не
-     * попадают — у срочных startTime всегда "сейчас", у системных считается
-     * программно и не бывает в прошлом.
+     * просьба: "только с ним"). Срочным разрешено то же самое для админа (день 56).
+     *
+     * {@code now} принимается параметром, а не вычисляется здесь заново —
+     * важно: когда startTime сам только что выставлен в "сейчас" (авто-дефолт
+     * для срочной без явной даты), он посчитан чуть раньше вызова этого метода;
+     * если здесь вызвать {@code LocalDateTime.now(clock)} ещё раз, второй момент
+     * неизбежно окажется позже первого, и свежесозданная "сейчас"-задача изредка
+     * ошибочно считалась бы "в прошлом" (гонка, пойманная живой проверкой в день 57).
      */
-    private void validateBackdating(LocalDateTime startTime, String backdateComment) {
-        if (startTime != null && startTime.isBefore(LocalDateTime.now(clock))
+    private void validateBackdating(LocalDateTime startTime, String backdateComment, LocalDateTime now) {
+        if (startTime != null && startTime.isBefore(now)
                 && (backdateComment == null || backdateComment.isBlank())) {
             throw new IllegalArgumentException(
                     "Чтобы поставить задачу задним числом, нужно указать комментарий с причиной");
