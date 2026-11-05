@@ -84,6 +84,7 @@ public class MyTasksController {
         model.addAttribute("completedTasks", filtered.stream().filter(t -> t.getStatus() == TaskStatus.DONE).toList());
         model.addAttribute("isOperator", isOperator);
         model.addAttribute("isUser", isUser);
+        model.addAttribute("isAdmin", isAdmin);
         model.addAttribute("canCreateTasks", isUser || isAdmin);
         model.addAttribute("meId", me.getId());
         model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
@@ -158,6 +159,7 @@ public class MyTasksController {
             task.setDepartment(urgentRequest.getDepartment());
             task.setDescription(urgentRequest.getDescription());
             task.setPriority(urgentRequest.getPriority());
+            task.setBackdateComment(urgentRequest.getBackdateComment());
             task.setCreatedBy(currentUser(authentication));
             if (isAdmin) {
                 scheduleService.addUrgentTask(task, urgentRequest.getAddressedToId());

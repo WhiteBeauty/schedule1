@@ -82,6 +82,14 @@ class ScheduleServiceBackdatingTest {
         return task;
     }
 
+    private SupportTask urgentTask(LocalDateTime startTime, String backdateComment) {
+        SupportTask task = new SupportTask("Срочная задним числом", TaskType.URGENT, startTime, 15);
+        task.setDepartment("IT");
+        task.setPriority(5);
+        task.setBackdateComment(backdateComment);
+        return task;
+    }
+
     @Test
     void creatingPlannedTaskInThePastWithoutCommentIsRejected() {
         SupportTask task = plannedTask(pastNineAm, null);
@@ -154,5 +162,48 @@ class ScheduleServiceBackdatingTest {
         SupportTask reloaded = scheduleService.getTask(task.getId());
         assertEquals("Новое название", reloaded.getTitle());
         assertEquals(pastNineAm, reloaded.getStartTime());
+    }
+
+    /**
+     * День 56: админ теперь может адресовать срочную заявку задним числом —
+     * ровно тем же механизмом, что и плановую (общий {@code validateBackdating}
+     * срабатывает и для URGENT, раз дата явно задана и в прошлом). Единственное,
+     * чего не хватало — поля в веб-форме (день 51 ошибочно решила, что мешает
+     * код; на деле мешала только форма).
+     */
+    @Test
+    void addressedUrgentTaskInThePastWithoutCommentIsRejected() {
+        SupportTask task = urgentTask(pastNineAm, null);
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.addUrgentTask(task, operatorId));
+    }
+
+    @Test
+    void addressedUrgentTaskInThePastWithCommentSucceeds() {
+        SupportTask task = urgentTask(pastNineAm, "Заявка поступила по телефону вчера, забыли внести");
+
+        scheduleService.addUrgentTask(task, operatorId);
+
+        SupportTask reloaded = scheduleService.getTask(task.getId());
+        assertEquals(pastNineAm, reloaded.getStartTime());
+        assertEquals("Заявка поступила по телефону вчера, забыли внести", reloaded.getBackdateComment());
+    }
+
+    @Test
+    void unaddressedUrgentTaskInThePastWithoutCommentIsRejected() {
+        SupportTask task = urgentTask(pastNineAm, null);
+
+        assertThrows(IllegalArgumentException.class, () -> scheduleService.addUrgentTask(task, null));
+    }
+
+    @Test
+    void urgentTaskWithNullStartTimeDefaultsToNowAndNeedsNoComment() {
+        SupportTask task = urgentTask(null, null);
+
+        scheduleService.addUrgentTask(task, operatorId);
+
+        SupportTask reloaded = scheduleService.getTask(task.getId());
+        assertEquals(LocalDateTime.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+                .withHour(10).withMinute(0).withSecond(0).withNano(0), reloaded.getStartTime());
     }
 }

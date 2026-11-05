@@ -63,6 +63,7 @@ public class SupportTaskController {
                 TaskType.PLANNED, request.getStartTime(), request.getDurationMinutes());
         task.setDepartment(request.getDepartment());
         task.setPriority(request.getPriority());
+        task.setBackdateComment(request.getBackdateComment());
         task.setCreatedBy(currentUser(authentication));
         if (isAdmin(authentication)) {
             scheduleService.addPlannedTask(task, request.getAddressedToId());
@@ -79,6 +80,7 @@ public class SupportTaskController {
                 TaskType.URGENT, request.getStartTime(), request.getDurationMinutes());
         task.setDepartment(request.getDepartment());
         task.setPriority(request.getPriority());
+        task.setBackdateComment(request.getBackdateComment());
         task.setCreatedBy(currentUser(authentication));
         if (isAdmin(authentication)) {
             scheduleService.addUrgentTask(task, request.getAddressedToId());
