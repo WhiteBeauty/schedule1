@@ -10,6 +10,8 @@
 <div th:fragment="topbarRight" class="topbar-right"></div>
 
 <div th:fragment="pageContent" class="app-content">
+    <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
+    <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
     <a th:href="${returnUrl}" class="task-back">← Назад к списку</a>
     <article class="card task-detail-main">
@@ -26,7 +28,7 @@
             <div><dt>Адресована</dt><dd th:text="${task.addressedTo != null ? task.addressedTo.username : 'Без адресата'}"></dd></div>
             <div><dt>Исполнитель</dt><dd th:text="${task.operatorUsername} ?: 'Не назначен'"></dd></div>
             <div><dt>Приоритет</dt><dd th:text="${task.priority} + ' из 7'"></dd></div>
-            <div><dt>Сложность</dt><dd th:text="${task.complexity != null ? task.complexity + ' из 7' : 'Не оценена'}"></dd></div>
+            <div><dt>Сложность</dt><dd data-current-complexity th:text="${task.complexity != null ? task.complexity + ' из 7' : 'Не оценена'}"></dd></div>
             <div><dt>Подана</dt><dd th:text="${task.submittedAt != null ? #temporals.format(task.submittedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
             <div><dt>Одобрена</dt><dd th:text="${task.approvedAt != null ? #temporals.format(task.approvedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
             <div><dt>Взята в работу</dt><dd th:text="${task.claimedAt != null ? #temporals.format(task.claimedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
@@ -66,6 +68,48 @@
 
     <div class="card form-card">
         <h2 th:text="${canManage} ? 'Редактирование и действия' : 'Действия с заявкой'"></h2>
+        <form th:if="${canSetComplexity}" class="task-autosave task-action"
+              th:action="@{/schedule/{id}/complexity(id=${task.id}, from=${from}, date=${date})}"
+              th:attr="data-autosave-url=@{/schedule/{id}/complexity/autosave(id=${task.id})}" method="post">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <label>Сложность (оценка исполнителя)
+                <select name="complexity" required>
+                    <option value="" disabled th:selected="${task.complexity == null}">Выберите сложность</option>
+                    <option th:each="c : ${#numbers.sequence(1, 7)}" th:value="${c}" th:text="${c}"
+                            th:selected="${task.complexity != null and task.complexity == c}"></option>
+                </select>
+            </label>
+            <span data-save-status role="status" aria-live="polite"></span>
+            <button type="submit" data-save-button>Сохранить сложность</button>
+        </form>
+        <form th:if="${canClaim}" class="task-action" th:action="@{/schedule/{id}/claim(id=${task.id})}" method="post">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <button type="submit">Взять в работу</button>
+        </form>
+        <form th:if="${canCancel}" class="task-action"
+              th:action="@{/schedule/{id}/cancel(id=${task.id}, from=${from}, date=${date})}" method="post"
+              onsubmit="return confirm('Отменить эту заявку?');">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <button type="submit" class="btn-muted">Отменить заявку</button>
+        </form>
+        <form th:if="${canDecline}" class="task-action"
+              th:action="@{/schedule/{id}/decline(id=${task.id}, from=${from}, date=${date})}" method="post"
+              onsubmit="return confirm('Отказаться от этой заявки?');">
+            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <label>Причина отказа<textarea name="reason" required rows="3" placeholder="Объясните, почему не можете выполнить заявку"></textarea></label>
+            <button type="submit" class="btn-muted">Отказаться от заявки</button>
+        </form>
+        <div th:if="${canApprove}" class="task-action">
+            <form th:action="@{/admin/approvals/{id}/approve(id=${task.id})}" method="post">
+                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <button type="submit">Одобрить заявку</button>
+            </form>
+            <form th:action="@{/admin/approvals/{id}/reject(id=${task.id})}" method="post" class="task-action">
+                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <label>Причина отклонения<textarea name="comment" required rows="3"></textarea></label>
+                <button type="submit" class="btn-muted">Отклонить заявку</button>
+            </form>
+        </div>
         <form th:if="${canManage}" th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 
@@ -111,9 +155,6 @@
         </form>
 
         <div th:unless="${canManage}">
-            <p style="font-size:13px; color:var(--muted);">
-                Редактировать или удалить эту заявку нельзя: либо она не ваша, либо её уже взял оператор.
-            </p>
             <a th:href="${returnUrl}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; text-align:center;">Назад</a>
         </div>
 

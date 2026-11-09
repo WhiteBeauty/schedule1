@@ -1,0 +1,74 @@
+/* Делегирование сохраняет открытие строк после обновления общего списка. */
+(function () {
+    'use strict';
+
+    function openRow(event) {
+        const row = event.target.closest('.task-row');
+        if (!row || event.defaultPrevented) return;
+        if (event.target.closest('a, button, input, select, textarea, form')) return;
+        const link = row.querySelector('.task-open-link');
+        if (!link) return;
+        if (event.type === 'keydown') {
+            if (event.target !== row || !['Enter', ' '].includes(event.key)) return;
+            event.preventDefault();
+        } else {
+            if (event.button !== 0 || window.getSelection()?.toString()) return;
+        }
+        if (event.ctrlKey || event.metaKey) {
+            window.open(link.href, '_blank', 'noopener');
+        } else {
+            window.location.assign(link.href);
+        }
+    }
+
+    document.addEventListener('click', openRow);
+    document.addEventListener('keydown', openRow);
+
+    document.querySelectorAll('.task-autosave').forEach(function (form) {
+        const select = form.querySelector('select');
+        const status = form.querySelector('[data-save-status]');
+        const button = form.querySelector('[data-save-button]');
+        let saving = false;
+        button.hidden = true;
+        status.textContent = 'Сохраняется автоматически при выборе';
+
+        select.addEventListener('change', function () { form.requestSubmit(); });
+        form.addEventListener('submit', async function (event) {
+            event.preventDefault();
+            if (saving || !form.reportValidity()) return;
+            saving = true;
+            const body = new FormData(form); // CSRF и значение собираем до disabled.
+            const controller = new AbortController();
+            const timeout = setTimeout(function () { controller.abort(); }, 15000);
+            select.disabled = true;
+            button.hidden = true;
+            status.textContent = 'Сохранение…';
+            status.dataset.state = 'saving';
+            try {
+                const response = await fetch(form.dataset.autosaveUrl, {
+                    method: 'POST', body: body, headers: {Accept: 'application/json'},
+                    signal: controller.signal
+                });
+                if (response.redirected || !response.headers.get('content-type')?.includes('application/json')) {
+                    throw new Error('Не удалось сохранить. Обновите страницу и проверьте вход в систему.');
+                }
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || 'Не удалось сохранить');
+                status.textContent = 'Сохранено';
+                status.dataset.state = 'saved';
+                document.querySelectorAll('[data-current-complexity]').forEach(function (field) {
+                    field.textContent = result.value + ' из 7';
+                });
+            } catch (error) {
+                status.textContent = 'Не сохранено. ' + (error.name === 'AbortError' ? 'Сервер не ответил вовремя.' : error.message);
+                status.dataset.state = 'error';
+                button.textContent = 'Повторить сохранение';
+                button.hidden = false;
+            } finally {
+                clearTimeout(timeout);
+                select.disabled = false;
+                saving = false;
+            }
+        });
+    });
+})();

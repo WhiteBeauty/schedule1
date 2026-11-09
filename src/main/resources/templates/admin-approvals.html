@@ -31,7 +31,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="task, iter : ${tasks}">
+            <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.title}|">
                 <td th:text="${iter.count}"></td>
                 <td>
                     <span class="badge"
@@ -49,17 +49,7 @@
                 <td th:text="${task.createdByUsername} ?: '—'"></td>
                 <td th:text="${task.addressedTo != null} ? ${task.addressedTo.username} : '— (в общий список)'"></td>
                 <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
-                <td style="white-space:nowrap;">
-                    <form th:action="@{/admin/approvals/{id}/approve(id=${task.id})}" method="post" style="display:inline;">
-                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                        <button type="submit" style="background:var(--success); color:#fff;">Одобрить</button>
-                    </form>
-                    <form th:action="@{/admin/approvals/{id}/reject(id=${task.id})}" method="post" style="display:inline-flex; gap:6px; margin-left:8px;">
-                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                        <input type="text" name="comment" placeholder="причина отказа…" required style="width:160px;">
-                        <button type="submit" style="background:var(--danger); color:#fff;">Отклонить</button>
-                    </form>
-                </td>
+                <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='approvals')}">Открыть</a></td>
             </tr>
             <tr th:if="${#lists.isEmpty(tasks)}">
                 <td colspan="9">Пока нет заявок на рассмотрении.</td>

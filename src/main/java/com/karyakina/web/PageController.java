@@ -157,6 +157,12 @@ public class PageController {
             model.addAttribute("date", date);
             model.addAttribute("returnUrl", returnUrl(from, date));
             model.addAttribute("canComplete", canComplete(task, authentication));
+            model.addAttribute("canClaim", viewer.getRole() == User.Role.OPERATOR && task.getStatus() == TaskStatus.UNASSIGNED);
+            model.addAttribute("canDecline", viewer.getRole() == User.Role.OPERATOR && isOperator && task.getStatus() == TaskStatus.ASSIGNED);
+            model.addAttribute("canCancel", isCreator && task.getStatus() == TaskStatus.ASSIGNED);
+            model.addAttribute("canSetComplexity", viewer.getRole() == User.Role.OPERATOR && isOperator
+                    && (task.getStatus() == TaskStatus.ASSIGNED || task.getStatus() == TaskStatus.DONE));
+            model.addAttribute("canApprove", isAdmin && task.getStatus() == TaskStatus.PENDING_APPROVAL);
             model.addAttribute("canManage", authentication != null
                     && scheduleService.canEditOrDelete(task, currentUser(authentication).getId()));
             return "edit-task";
@@ -265,6 +271,15 @@ public class PageController {
         }
         if ("month".equals(from)) {
             return "/schedule/calendar/month" + dateQuery;
+        }
+        if ("mytasks-completed".equals(from)) {
+            return "/my-tasks?tab=completed";
+        }
+        if ("approvals".equals(from)) {
+            return "/admin/approvals";
+        }
+        if ("performance".equals(from)) {
+            return "/performance";
         }
         if ("mytasks".equals(from)) {
             return "/my-tasks";

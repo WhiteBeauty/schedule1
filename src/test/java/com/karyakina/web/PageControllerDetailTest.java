@@ -69,17 +69,31 @@ class PageControllerDetailTest {
 
     @Test
     void assignedOperatorAndAddresseeCanReadTask() {
+        when(viewer.getRole()).thenReturn(User.Role.OPERATOR);
         task.setOperator(viewer);
         assertEquals("edit-task", open());
+        assertEquals(true, model.get("canDecline"));
+        assertEquals(true, model.get("canSetComplexity"));
         task.setOperator(null);
         task.setAddressedTo(viewer);
         assertEquals("edit-task", open());
+        assertEquals(false, model.get("canDecline"));
+        assertEquals(false, model.get("canSetComplexity"));
     }
 
     @Test
     void publicQueueTaskRemainsReadable() {
         task.setStatus(TaskStatus.UNASSIGNED);
+        when(viewer.getRole()).thenReturn(User.Role.OPERATOR);
         assertEquals("edit-task", open());
+        assertEquals(true, model.get("canClaim"));
+        assertEquals(false, model.get("canCancel"));
+    }
+
+    @Test
+    void completedTabAndApprovalReturnPathsStayInTheirSections() {
+        assertEquals("/my-tasks?tab=completed", PageController.returnUrl("mytasks-completed", null));
+        assertEquals("/admin/approvals", PageController.returnUrl("approvals", null));
     }
 
     @Test

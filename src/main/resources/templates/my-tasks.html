@@ -76,7 +76,8 @@
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="task, iter : ${activeTasks}" th:id="'task-row-' + ${task.id}">
+                <tr class="task-row" tabindex="0" th:each="task, iter : ${activeTasks}" th:id="'task-row-' + ${task.id}"
+                    th:attr="aria-label=|Открыть заявку ${task.title}|">
                     <td th:text="${iter.count}"></td>
                     <td>
                         <span class="badge"
@@ -100,18 +101,7 @@
                             <span th:text="${task.priority}"></span>
                         </span>
                     </td>
-                    <td th:if="${isOperator}">
-                        <form th:action="@{/schedule/{id}/complexity(id=${task.id}, from='mytasks')}" method="post"
-                              style="display:flex; gap:4px; align-items:center;">
-                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                            <select name="complexity" style="width:auto; padding:3px 6px;">
-                                <option value="">—</option>
-                                <option th:each="c : ${#numbers.sequence(1, 7)}" th:value="${c}" th:text="${c}"
-                                        th:selected="${task.complexity != null and task.complexity == c}"></option>
-                            </select>
-                            <button type="submit" style="padding:3px 8px; font-size:12px;">OK</button>
-                        </form>
-                    </td>
+                    <td th:if="${isOperator}" th:text="${task.complexity} ?: '—'"></td>
                     <td>
                         <span th:switch="${task.status.name()}">
                             <span th:case="'PENDING_APPROVAL'" class="badge badge-breach">На рассмотрении</span>
@@ -126,43 +116,10 @@
                     <td th:if="${isOperator}" th:text="${task.createdByUsername} ?: '—'"></td>
                     <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                     <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
-                    <td style="white-space: nowrap;">
-                        <form th:if="${task.status.name() == 'ASSIGNED'}" th:action="@{/schedule/{id}/complete(id=${task.id}, from='mytasks')}" method="post"
-                              style="display:inline;" onsubmit="return confirm('Завершить заявку?');">
-                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                            <button type="submit" style="background:none;border:none;color:var(--success);cursor:pointer;padding:0;font-size:14px;">Завершить</button>
-                        </form>
-                        <form th:if="${!isOperator and task.status.name() == 'ASSIGNED'}"
-                              th:action="@{/schedule/{id}/cancel(id=${task.id}, from='mytasks')}" method="post"
-                              style="display:inline;" onsubmit="return confirm('Отменить эту заявку?');">
-                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                            &nbsp;<button type="submit" style="background:none;border:none;color:var(--warning);cursor:pointer;padding:0;font-size:14px;">
-                            Отменить</button>
-                        </form>
-                        <form th:if="${isOperator and task.status.name() == 'ASSIGNED'}"
-                              th:action="@{/schedule/{id}/decline(id=${task.id}, from='mytasks')}" method="post"
-                              style="display:inline-flex; gap:4px; align-items:center; margin-left:8px;"
-                              onsubmit="return confirm('Отказаться от этой заявки? Она вернётся в общий список.');">
-                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                            <input type="text" name="reason" placeholder="причина отказа…" required style="width:120px; font-size:12px; padding:2px 4px;">
-                            <button type="submit" style="background:none;border:none;color:var(--warning);cursor:pointer;padding:0;font-size:14px;">Отказаться</button>
-                        </form>
-                        &nbsp;
-                        <a th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks')}"
-                           th:text="${@scheduleService.canEditOrDelete(task, meId)} ? 'Изменить' : 'Открыть'"></a>
-                        <form th:if="${@scheduleService.canEditOrDelete(task, meId)}" th:action="@{/schedule/{id}/delete(id=${task.id}, from='mytasks')}" method="post"
-                              style="display:inline;" onsubmit="return confirm('Удалить задачу?');">
-                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                            &nbsp;
-                            <button type="submit"
-                                    style="background:none;border:none;color:var(--danger);cursor:pointer;padding:0;font-size:14px;">
-                                Удалить
-                            </button>
-                        </form>
-                    </td>
+                    <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks')}">Открыть</a></td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(activeTasks)}">
-                    <td colspan="11">Пока пусто.</td>
+                    <td th:colspan="${isOperator ? 11 : 10}">Пока пусто.</td>
                 </tr>
                 </tbody>
             </table>
@@ -183,10 +140,12 @@
                     <th>Начало</th>
                     <th>Конец (план)</th>
                     <th>Завершено (факт)</th>
+                    <th>Действия</th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="task, iter : ${completedTasks}" th:id="'task-row-' + ${task.id}" style="opacity:.6; text-decoration: line-through;">
+                <tr class="task-row" tabindex="0" th:each="task, iter : ${completedTasks}"
+                    th:id="'task-row-' + ${task.id}" th:attr="aria-label=|Открыть заявку ${task.title}|">
                     <td th:text="${iter.count}"></td>
                     <td>
                         <span class="badge"
@@ -196,24 +155,14 @@
                     <td th:text="${task.title}"></td>
                     <td th:text="${task.department} ?: '—'"></td>
                     <td th:text="${task.priority}"></td>
-                    <td th:if="${isOperator}" style="text-decoration:none;">
-                        <form th:action="@{/schedule/{id}/complexity(id=${task.id}, from='mytasks')}" method="post"
-                              style="display:flex; gap:4px; align-items:center;">
-                            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                            <select name="complexity" style="width:auto; padding:3px 6px;">
-                                <option value="">—</option>
-                                <option th:each="c : ${#numbers.sequence(1, 7)}" th:value="${c}" th:text="${c}"
-                                        th:selected="${task.complexity != null and task.complexity == c}"></option>
-                            </select>
-                            <button type="submit" style="padding:3px 8px; font-size:12px;">OK</button>
-                        </form>
-                    </td>
+                    <td th:if="${isOperator}" th:text="${task.complexity} ?: '—'"></td>
                     <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                     <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
-                    <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}" style="text-decoration:none;"></td>
+                    <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks-completed')}">Открыть</a></td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(completedTasks)}" style="opacity:1; text-decoration:none;">
-                    <td colspan="9">Пока нет завершённых.</td>
+                    <td th:colspan="${isOperator ? 10 : 9}">Пока нет завершённых.</td>
                 </tr>
                 </tbody>
             </table>

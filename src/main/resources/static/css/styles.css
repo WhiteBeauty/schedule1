@@ -1393,3 +1393,12 @@ button:disabled, .btn:disabled {
     overflow-wrap: anywhere;
     line-height: 1.6;
 }
+
+.task-row { cursor: pointer; }
+.task-row:hover > td { background: var(--bg); }
+.task-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.task-action { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border-light); }
+.task-autosave [data-save-status] { display: block; margin: 8px 0; font-size: 13px; color: var(--muted); }
+.task-autosave [data-state="saved"] { color: var(--success); }
+.task-autosave [data-state="error"] { color: var(--danger); }
+.task-autosave [hidden] { display: none; }

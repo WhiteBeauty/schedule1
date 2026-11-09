@@ -583,7 +583,7 @@ public class ScheduleService {
         }
 
         SupportTask task = getTask(taskId);
-        if (task.getStatus() == TaskStatus.UNASSIGNED) {
+        if (task.getStatus() != TaskStatus.ASSIGNED && task.getStatus() != TaskStatus.DONE) {
             throw new IllegalArgumentException("Сложность можно указать только для заявки, которая уже в работе");
         }
         if (task.getOperator() == null || !task.getOperator().getId().equals(operatorId)) {

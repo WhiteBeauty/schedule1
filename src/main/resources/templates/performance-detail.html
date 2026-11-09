@@ -40,14 +40,14 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="task, iter : ${tasks}">
+            <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.title}|">
                 <td th:text="${iter.count}"></td>
                 <td>
                     <span class="badge"
                           th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
                           th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                 </td>
-                <td th:text="${task.title}"></td>
+                <td><span th:text="${task.title}"></span> <a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='performance')}">Открыть</a></td>
                 <td>
                     <span class="priority-badge">
                         <span class="priority-dot" th:style="'background: var(--priority-' + ${task.priority} + ')'"></span>
