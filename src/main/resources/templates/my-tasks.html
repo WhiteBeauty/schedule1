@@ -15,7 +15,7 @@
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
     <form th:action="@{/my-tasks}" method="get" class="card" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:16px;">
-        <input type="hidden" name="tab" th:value="${activeTab}"/>
+        <input type="hidden" name="tab" id="filterTab" th:value="${activeTab}"/>
         <label style="flex:1; min-width:160px;">
             Поиск по названию
             <input type="text" name="q" th:value="${filterQ}" placeholder="например, сервер">
@@ -37,8 +37,15 @@
             </select>
         </label>
         <button type="submit">Применить</button>
-        <a th:href="@{/my-tasks(tab=${activeTab})}" style="align-self:center;">Сбросить</a>
+        <a id="filterReset" th:href="@{/my-tasks(tab=${activeTab})}" style="align-self:center;">Сбросить</a>
     </form>
+
+    <details class="task-list-section" open>
+        <summary>
+            <span th:text="${isOperator} ? 'Моё расписание' : 'Мои задачи'">Мои задачи</span>
+            <span class="task-list-count" th:text="${#lists.size(activeTasks) + #lists.size(completedTasks)}">0</span>
+            <span class="task-list-toggle" aria-hidden="true"></span>
+        </summary>
 
     <div class="segmented">
         <button type="button" id="tabActiveBtn" th:classappend="${activeTab != 'completed'} ? 'active'" onclick="showTab('active')">
@@ -213,12 +220,23 @@
         </div>
     </div>
 
+    </details>
+
     <script>
         function showTab(tab) {
             document.getElementById('tabActive').style.display = tab === 'active' ? '' : 'none';
             document.getElementById('tabCompleted').style.display = tab === 'completed' ? '' : 'none';
             document.getElementById('tabActiveBtn').classList.toggle('active', tab === 'active');
             document.getElementById('tabCompletedBtn').classList.toggle('active', tab === 'completed');
+            document.getElementById('filterTab').value = tab;
+            var url = new URL(window.location.href);
+            url.searchParams.set('tab', tab);
+            // При переходе с уведомления highlight принудительно выбирает вкладку.
+            // После ручного переключения выбор пользователя должен иметь приоритет.
+            url.searchParams.delete('highlight');
+            window.history.replaceState(null, '', url);
+            var resetLink = document.getElementById('filterReset');
+            resetLink.href = '/my-tasks?tab=' + encodeURIComponent(tab);
         }
         function toggleRecurringFields(checked) {
             document.getElementById('recurringFields').style.display = checked ? '' : 'none';

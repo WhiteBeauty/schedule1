@@ -1187,3 +1187,56 @@ button:disabled, .btn:disabled {
     text-align: right;
     flex-shrink: 0;
 }
+
+/* Сворачиваемый личный список. Нативный summary работает и с клавиатуры. */
+.task-list-section {
+    min-width: 0;
+    margin-bottom: 24px;
+}
+
+.task-list-section > summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.task-list-section > summary::-webkit-details-marker {
+    display: none;
+}
+
+.task-list-section > summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+.task-list-section[open] > summary {
+    margin-bottom: 16px;
+}
+
+.task-list-count {
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.task-list-toggle {
+    margin-left: auto;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+}
+
+.task-list-section[open] > summary .task-list-toggle {
+    transform: rotate(45deg);
+}
