@@ -5,31 +5,67 @@
 <body>
 
 <div th:fragment="topbarLeft" class="topbar-left">
-    <span class="topbar-title">Редактирование задачи</span>
+    <span class="topbar-title" th:text="'Заявка №' + ${task.id}">Заявка</span>
 </div>
 <div th:fragment="topbarRight" class="topbar-right"></div>
 
 <div th:fragment="pageContent" class="app-content">
 
+    <a th:href="${returnUrl}" class="task-back">← Назад к списку</a>
+    <article class="card task-detail-main">
+        <div class="task-detail-heading">
+            <span class="badge" th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
+                  th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
+            <span class="badge" th:classappend="${task.status.name() == 'DONE'} ? 'badge-ok' : 'badge-planned'"
+                  th:text="${task.status.label}"></span>
+        </div>
+        <h1 class="task-title" th:text="${task.title}"></h1>
+        <dl class="task-detail-meta">
+            <div><dt>Автор</dt><dd th:text="${task.createdByUsername} ?: 'Не указан'"></dd></div>
+            <div><dt>Отдел</dt><dd th:text="${task.department} ?: 'Не указан'"></dd></div>
+            <div><dt>Адресована</dt><dd th:text="${task.addressedTo != null ? task.addressedTo.username : 'Без адресата'}"></dd></div>
+            <div><dt>Исполнитель</dt><dd th:text="${task.operatorUsername} ?: 'Не назначен'"></dd></div>
+            <div><dt>Приоритет</dt><dd th:text="${task.priority} + ' из 7'"></dd></div>
+            <div><dt>Сложность</dt><dd th:text="${task.complexity != null ? task.complexity + ' из 7' : 'Не оценена'}"></dd></div>
+            <div><dt>Подана</dt><dd th:text="${task.submittedAt != null ? #temporals.format(task.submittedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
+            <div><dt>Одобрена</dt><dd th:text="${task.approvedAt != null ? #temporals.format(task.approvedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
+            <div><dt>Взята в работу</dt><dd th:text="${task.claimedAt != null ? #temporals.format(task.claimedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
+            <div><dt>Поступление срочной заявки</dt><dd th:text="${task.requestedAt != null ? #temporals.format(task.requestedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
+            <div><dt>Завершил(а)</dt><dd th:text="${task.completedByUsername} ?: '—'"></dd></div>
+        </dl>
+        <h2>Описание</h2>
+        <p class="task-description" th:text="${#strings.isEmpty(task.description) ? 'Описание не указано' : task.description}"></p>
+        <div th:if="${task.rejectionComment}" class="message error">
+            <strong>Причина отклонения</strong>
+            <p class="task-description" th:text="${task.rejectionComment}"></p>
+        </div>
+        <div th:if="${task.backdateComment}" class="message">
+            <strong>Причина даты задним числом</strong>
+            <p class="task-description" th:text="${task.backdateComment}"></p>
+        </div>
+        <div th:replace="~{fragments/task-timing :: timing(${task})}"></div>
+    </article>
+
+    <section class="card task-detail-main">
+        <h2>История изменений</h2>
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Подробности</th></tr></thead>
+                <tbody>
+                    <tr th:each="event : ${history}">
+                        <td th:text="${event.changedAt != null ? #temporals.format(event.changedAt, 'dd.MM.yyyy HH:mm') : '—'}"></td>
+                        <td th:text="${event.actorUsername} ?: 'Не указан'"></td>
+                        <td th:text="${event.action.label}"></td>
+                        <td class="task-description" th:text="${event.details} ?: '—'"></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(history)}"><td colspan="4">История пока отсутствует.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <div class="card form-card">
-        <span class="badge" th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
-              th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"
-              style="margin-bottom: 16px;"></span>
-
-        <p style="font-size:13px; color:var(--muted); margin-top:0;">
-            Оператор: <strong th:text="${task.operatorUsername} ?: '—'"></strong><br>
-            Статус:
-            <span class="badge" th:classappend="${task.status.name() == 'DONE'} ? 'badge-ok' : (${task.status.name() == 'UNASSIGNED'} ? 'badge-breach' : 'badge-planned')"
-                  th:text="${task.status.name() == 'DONE'} ? 'Завершена' : (${task.status.name() == 'UNASSIGNED'} ? 'В общем списке' : 'Взята')"></span>
-        </p>
-        <p th:if="${task.status.name() == 'DONE'}" style="font-size:13px; color:var(--muted);">
-            Завершил(а) <strong th:text="${task.completedByUsername} ?: '—'"></strong>
-            <span th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></span>
-        </p>
-        <p th:if="${!canManage and task.description}" style="font-size:13px; color:var(--muted);">
-            Описание: <span th:text="${task.description}"></span>
-        </p>
-
+        <h2 th:text="${canManage} ? 'Редактирование и действия' : 'Действия с заявкой'"></h2>
         <form th:if="${canManage}" th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 

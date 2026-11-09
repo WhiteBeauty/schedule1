@@ -347,7 +347,7 @@ public class SupportTask {
 
     @Transient
     public LocalDateTime getEndTime() {
-        return startTime.plusMinutes(durationMinutes);
+        return startTime != null ? startTime.plusMinutes(durationMinutes) : null;
     }
 
     /** Стадия 1: создание → одобрение, в минутах. Null, пока submittedAt или approvedAt не заданы. */
@@ -375,7 +375,7 @@ public class SupportTask {
      */
     @Transient
     public Long getCompletionDeltaMinutes() {
-        if (completedAt == null) {
+        if (completedAt == null || startTime == null) {
             return null;
         }
         return Duration.between(getEndTime(), completedAt).toMinutes();

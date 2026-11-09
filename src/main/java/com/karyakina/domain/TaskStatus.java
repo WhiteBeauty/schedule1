@@ -13,5 +13,16 @@ package com.karyakina.domain;
  * ОТМЕНУ уже взятой заявки от её создателя, тоже терминальный (день 37).
  */
 public enum TaskStatus {
-    PENDING_APPROVAL, UNASSIGNED, ASSIGNED, DONE, REJECTED, CANCELLED
+    PENDING_APPROVAL("На рассмотрении"), UNASSIGNED("В общем списке"),
+    ASSIGNED("В работе"), DONE("Завершена"), REJECTED("Отклонена"), CANCELLED("Отменена");
+
+    private final String label;
+
+    TaskStatus(String label) {
+        this.label = label;
+    }
+
+    public String getLabel() {
+        return label;
+    }
 }

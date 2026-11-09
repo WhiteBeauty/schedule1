@@ -34,6 +34,7 @@
                 <th>Задача</th>
                 <th>Приоритет</th>
                 <th>Сложность (самооценка)</th>
+                <th>Теоретическое завершение</th>
                 <th>Отклонение от плана</th>
                 <th>Завершено</th>
             </tr>
@@ -54,6 +55,7 @@
                     </span>
                 </td>
                 <td th:text="${task.complexity} ?: '—'"></td>
+                <td th:text="${task.endTime != null ? #temporals.format(task.endTime, 'dd.MM.yyyy HH:mm') : '—'}"></td>
                 <td>
                     <span th:if="${task.completionDeltaMinutes != null and task.completionDeltaMinutes > 0}"
                           class="badge badge-breach" th:text="'+' + ${task.completionDeltaMinutes} + ' мин'"></span>
@@ -64,7 +66,7 @@
                 <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></td>
             </tr>
             <tr th:if="${#lists.isEmpty(tasks)}">
-                <td colspan="7">Пока нет завершённых задач.</td>
+                <td colspan="8">Пока нет завершённых задач.</td>
             </tr>
             </tbody>
         </table>

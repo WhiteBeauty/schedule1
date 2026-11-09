@@ -132,6 +132,14 @@ public class PageController {
                                 Model model, Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
             SupportTask task = scheduleService.getTask(id);
+            User viewer = currentUser(authentication);
+            boolean isAdmin = viewer.getRole() == User.Role.ADMIN;
+            boolean isCreator = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(viewer.getId());
+            boolean isOperator = task.getOperator() != null && task.getOperator().getId().equals(viewer.getId());
+            boolean isAddressee = task.getAddressedTo() != null && task.getAddressedTo().getId().equals(viewer.getId());
+            if (!isAdmin && !isCreator && !isOperator && !isAddressee && task.getStatus() != TaskStatus.UNASSIGNED) {
+                throw new org.springframework.security.access.AccessDeniedException("Нет доступа к этой заявке");
+            }
 
             TaskRequest editRequest = new TaskRequest();
             editRequest.setTitle(task.getTitle());
@@ -143,6 +151,7 @@ public class PageController {
             editRequest.setBackdateComment(task.getBackdateComment());
 
             model.addAttribute("task", task);
+            model.addAttribute("history", scheduleService.getHistory(id));
             model.addAttribute("editRequest", editRequest);
             model.addAttribute("from", from);
             model.addAttribute("date", date);
