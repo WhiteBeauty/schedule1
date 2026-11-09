@@ -14,9 +14,9 @@
     <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
-    <form th:action="@{/my-tasks}" method="get" class="card" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:16px;">
+    <form th:action="@{/my-tasks}" method="get" class="card filter-form">
         <input type="hidden" name="tab" id="filterTab" th:value="${activeTab}"/>
-        <label style="flex:1; min-width:160px;">
+        <label class="filter-search">
             Поиск по названию
             <input type="text" name="q" th:value="${filterQ}" placeholder="например, сервер">
         </label>
@@ -37,7 +37,7 @@
             </select>
         </label>
         <button type="submit">Применить</button>
-        <a id="filterReset" th:href="@{/my-tasks(tab=${activeTab})}" style="align-self:center;">Сбросить</a>
+        <a id="filterReset" class="filter-reset" th:href="@{/my-tasks(tab=${activeTab})}">Сбросить</a>
     </form>
 
     <details class="task-list-section" open>

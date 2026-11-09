@@ -455,6 +455,7 @@ h2 {
  * ничего не прокручивалось, только текст.
  */
 .table-scroll {
+    max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
 }
@@ -470,6 +471,12 @@ th, td {
     text-align: left;
     font-size: 14px;
     border-bottom: 1px solid var(--border-light);
+    vertical-align: middle;
+    line-height: 1.45;
+}
+
+td {
+    overflow-wrap: anywhere;
 }
 
 th {
@@ -479,7 +486,7 @@ th {
     text-transform: uppercase;
     letter-spacing: .04em;
     border-bottom: 1px solid var(--border);
-    white-space: nowrap;
+    white-space: normal;
 }
 
 tbody tr:last-child td {
@@ -529,7 +536,22 @@ tr.row-highlight td {
 
 .form-card {
     flex: 1;
-    min-width: 240px;
+    min-width: 0;
+    width: 100%;
+    max-width: 720px;
+}
+
+.settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    align-items: start;
+    gap: 24px;
+    max-width: 1100px;
+}
+
+.settings-grid > .form-card {
+    max-width: none;
+    margin-bottom: 0;
 }
 
 .form-card strong {
@@ -547,7 +569,8 @@ tr.row-highlight td {
     color: var(--muted);
 }
 
-.form-card input, .form-card select {
+.form-card input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+.form-card select, .form-card textarea {
     display: block;
     width: 100%;
     padding: 9px 11px;
@@ -556,6 +579,51 @@ tr.row-highlight td {
     border-radius: var(--radius-control);
     font-size: 14px;
     color: var(--text);
+}
+
+/* Общие поля: в фильтрах и таблицах они тоже должны выглядеть как поля формы. */
+:is(.app-content, .auth-form) :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    min-height: 40px;
+    max-width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+:is(.app-content, .auth-form) textarea {
+    min-height: 104px;
+    resize: vertical;
+}
+
+:is(.app-content, .auth-form) :is(input, textarea)::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+:is(.app-content, .auth-form) :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+:is(.app-content, .auth-form) :is(input, select, textarea):disabled {
+    background: var(--bg);
+    color: var(--muted);
+    cursor: not-allowed;
+}
+
+:is(.app-content, .auth-form) [aria-invalid="true"],
+:is(.app-content, .auth-form) :is(input, select, textarea):user-invalid {
+    border-color: var(--danger);
+}
+
+.app-content input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--primary);
+    flex-shrink: 0;
 }
 
 .form-card p {
@@ -578,6 +646,12 @@ button, .btn {
     align-items: center;
     gap: 8px;
     text-decoration: none;
+    line-height: 1.4;
+}
+
+:is(button, .btn, .btn-muted):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
 }
 
 button:hover, .btn:hover {
@@ -754,22 +828,52 @@ button:disabled, .btn:disabled {
     gap: 16px;
     align-items: end;
     flex-wrap: wrap;
+    row-gap: 14px;
 }
 
-.filter-form .field {
+.filter-form label {
     display: flex;
     flex-direction: column;
     font-size: 13px;
     color: var(--muted);
+    flex: 1 1 140px;
+    min-width: 0;
+    gap: 6px;
+    line-height: 1.4;
 }
 
-.filter-form select, .filter-form input[type="date"] {
+.filter-form select, .filter-form input:not([type="hidden"]) {
     padding: 8px 10px;
-    margin-top: 5px;
+    margin-top: 0;
+    width: 100%;
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
     font-size: 14px;
     color: var(--text);
+}
+
+.filter-form .filter-search {
+    flex-basis: 240px;
+}
+
+.filter-reset {
+    align-self: flex-end;
+    padding: 10px 0;
+}
+
+@media (max-width: 600px) {
+    .filter-form label {
+        flex-basis: 100%;
+    }
+
+    .filter-form > :is(button, .btn, .btn-muted) {
+        justify-content: center;
+        flex: 1 1 100%;
+    }
+
+    .form-card {
+        padding: 16px;
+    }
 }
 
 .filter-form .checkbox-field {
@@ -950,6 +1054,7 @@ button:disabled, .btn:disabled {
 
 .auth-form {
     width: 340px;
+    max-width: 100%;
 }
 
 .auth-form h1 {
@@ -971,7 +1076,7 @@ button:disabled, .btn:disabled {
     color: var(--text);
 }
 
-.auth-form input, .auth-form select {
+.auth-form input:not([type="hidden"]), .auth-form select {
     display: block;
     width: 100%;
     margin-top: 6px;

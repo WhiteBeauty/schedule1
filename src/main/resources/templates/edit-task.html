@@ -11,7 +11,7 @@
 
 <div th:fragment="pageContent" class="app-content">
 
-    <div class="card form-card" style="max-width: 360px;">
+    <div class="card form-card">
         <span class="badge" th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
               th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"
               style="margin-bottom: 16px;"></span>

@@ -14,7 +14,8 @@
     <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
     <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
 
-    <div class="card form-card" style="max-width: 420px;">
+    <div class="settings-grid">
+    <div class="card form-card">
         <strong>Дневной лимит заявок на оператора</strong>
         <p>
             Как только оператор наберёт столько задач на сегодняшний день, кнопка
@@ -39,7 +40,7 @@
         </form>
     </div>
 
-    <div class="card form-card" style="max-width: 420px;">
+    <div class="card form-card">
         <strong>Пороги по стадиям заявки</strong>
         <p>
             Вместо старого норматива «15 минут на реакцию» (день 48) — реалистичные
@@ -68,6 +69,7 @@
         </form>
     </div>
 
+    </div>
 </div>
 
 </body>

@@ -45,13 +45,16 @@
             <tr th:each="u : ${users}">
                 <td th:text="${u.id}"></td>
                 <td>
-                    <input type="text" name="username" th:value="${u.username}" th:form="'edit-form-' + ${u.id}" required style="width:140px;">
+                    <input type="text" name="username" th:value="${u.username}" th:form="'edit-form-' + ${u.id}" required style="width:140px;"
+                           th:attr="aria-label=|Логин пользователя ${u.username}|">
                 </td>
                 <td>
-                    <input type="password" name="password" th:form="'edit-form-' + ${u.id}" placeholder="оставить как есть" style="width:160px;" autocomplete="new-password">
+                    <input type="password" name="password" th:form="'edit-form-' + ${u.id}" placeholder="оставить как есть" style="width:160px;" autocomplete="new-password"
+                           th:attr="aria-label=|Новый пароль пользователя ${u.username}|">
                 </td>
                 <td>
-                    <select name="role" th:form="'edit-form-' + ${u.id}" style="width:auto;">
+                    <select name="role" th:form="'edit-form-' + ${u.id}" style="width:auto;"
+                            th:attr="aria-label=|Роль пользователя ${u.username}|">
                         <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == u.role}"></option>
                     </select>
                 </td>
@@ -60,7 +63,8 @@
                     <span th:if="${u.role.name() == 'OPERATOR'}">
                         <form th:action="@{/admin/users/{id}/limit(id=${u.id})}" method="post" style="display:inline-flex;gap:4px;align-items:center;">
                             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                            <input type="number" name="dailyTaskLimit" min="1" style="width:55px;"
+                            <input type="number" name="dailyTaskLimit" min="1" style="width:80px;"
+                                   th:attr="aria-label=|Дневной лимит пользователя ${u.username}|"
                                    th:value="${@scheduleService.effectiveDailyLimit(u)}">
                             <button type="submit">OK</button>
                         </form>
@@ -74,7 +78,8 @@
                 <td>
                     <form th:action="@{/admin/users/{id}/message(id=${u.id})}" method="post" style="display:flex; gap:6px;">
                         <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                        <input type="text" name="text" placeholder="сообщение…" required style="width:160px;">
+                        <input type="text" name="text" placeholder="сообщение…" required style="width:160px;"
+                               th:attr="aria-label=|Сообщение пользователю ${u.username}|">
                         <button type="submit">Отправить</button>
                     </form>
                 </td>
