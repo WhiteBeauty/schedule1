@@ -47,11 +47,13 @@ public class PageController {
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                 @RequestParam(required = false) Integer priority,
                                 @RequestParam(required = false) String department,
+                                @RequestParam(defaultValue = "false") boolean dueSoon,
                                 Model model, Authentication authentication) {
         TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
         List<SupportTask> tasks = filterTasks(type, from, to, priority, department);
 
-        model.addAttribute("tasks", tasks);
+        model.addAttribute("tasks", dueSoon ? tasks.stream().filter(scheduleService::isDueSoon).toList() : tasks);
+        model.addAttribute("dueSoon", dueSoon);
         model.addAttribute("filterType", filterType);
         model.addAttribute("filterFrom", from);
         model.addAttribute("filterTo", to);
@@ -79,9 +81,10 @@ public class PageController {
                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                                @RequestParam(required = false) Integer priority,
-                                               @RequestParam(required = false) String department) {
+                                               @RequestParam(required = false) String department,
+                                               @RequestParam(defaultValue = "false") boolean dueSoon) {
         List<SupportTask> tasks = filterTasks(type, from, to, priority, department);
-        byte[] xlsx = scheduleExportService.exportToExcel(tasks);
+        byte[] xlsx = scheduleExportService.exportToExcel(dueSoon ? tasks.stream().filter(scheduleService::isDueSoon).toList() : tasks);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"schedule-export.xlsx\"")
@@ -103,15 +106,6 @@ public class PageController {
                         || (task.getDepartment() != null
                         && task.getDepartment().toLowerCase().contains(departmentFilter.toLowerCase())))
                 .toList();
-    }
-
-    /** Ручной запуск автоназначения просроченных срочных (день 38) — обычно это делает планировщик раз в минуту. */
-    @PostMapping("/schedule/auto-assign-overdue")
-    public String autoAssignOverdue(RedirectAttributes redirectAttributes) {
-        int assigned = scheduleService.autoAssignOverdueUrgentTasks();
-        redirectAttributes.addFlashAttribute("importMessage",
-                assigned > 0 ? "Автоназначено просроченных заявок: " + assigned : "Просроченных заявок нет");
-        return "redirect:/schedule";
     }
 
     @PostMapping("/schedule/{id}/claim")
@@ -157,7 +151,17 @@ public class PageController {
             model.addAttribute("date", date);
             model.addAttribute("returnUrl", returnUrl(from, date));
             model.addAttribute("canComplete", canComplete(task, authentication));
-            model.addAttribute("canClaim", viewer.getRole() == User.Role.OPERATOR && task.getStatus() == TaskStatus.UNASSIGNED);
+            var offer = task.getStatus() == TaskStatus.UNASSIGNED ? scheduleService.activeOffer(id) : null;
+            boolean ownOffer = offer != null && viewer.getId().equals(offer.getOperatorId());
+            model.addAttribute("canClaim", viewer.getRole() == User.Role.OPERATOR
+                    && task.getStatus() == TaskStatus.UNASSIGNED && (offer == null || ownOffer));
+            model.addAttribute("ownOffer", ownOffer ? offer : null);
+            model.addAttribute("reservedForOffer", offer != null && !ownOffer);
+            if (task.getStatus() == TaskStatus.DONE && task.getOperator() != null) {
+                model.addAttribute("qualityReview", scheduleService.qualityReview(id));
+                model.addAttribute("canRequestQualityReview", isCreator || isAdmin);
+                model.addAttribute("canDecideQualityReview", isAdmin);
+            }
             model.addAttribute("canDecline", viewer.getRole() == User.Role.OPERATOR && isOperator && task.getStatus() == TaskStatus.ASSIGNED);
             model.addAttribute("canCancel", isCreator && task.getStatus() == TaskStatus.ASSIGNED);
             model.addAttribute("canSetComplexity", viewer.getRole() == User.Role.OPERATOR && isOperator

@@ -49,13 +49,7 @@ public class SupportTask {
 
     private int durationMinutes;
 
-    /**
-     * Момент поступления заявки — только для URGENT, используется таймером
-     * автоназначения просроченных ({@link com.karyakina.service.ScheduleService#autoAssignOverdueUrgentTasks()},
-     * день 38). Раньше от этого же поля считался 15-минутный SLA-норматив —
-     * его убрали (день 48, по просьбе Елизаветы: "реальная жизнь — это часы
-     * и дни, а не секунды"), это поле оставлено только ради таймера автоназначения.
-     */
+    /** Момент поступления срочной заявки. */
     private LocalDateTime requestedAt;
 
     /**

@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         AdminApprovalController.class,
         DashboardController.class,
         PerformanceController.class,
+        PerformanceEvidenceController.class,
         AdminMessagesController.class,
         NotificationController.class
 })

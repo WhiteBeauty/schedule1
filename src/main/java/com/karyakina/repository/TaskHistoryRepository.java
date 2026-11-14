@@ -10,5 +10,4 @@ public interface TaskHistoryRepository extends JpaRepository<TaskHistory, Long> 
 
     List<TaskHistory> findAllByTaskIdOrderByChangedAtDesc(Long taskId);
     List<TaskHistory> findAllByActionOrderByChangedAtDescIdDesc(TaskHistoryAction action);
-    boolean existsByTaskIdAndAction(Long taskId, TaskHistoryAction action);
 }

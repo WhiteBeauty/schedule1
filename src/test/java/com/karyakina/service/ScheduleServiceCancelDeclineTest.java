@@ -141,14 +141,13 @@ class ScheduleServiceCancelDeclineTest {
     }
 
     @Test
-    void oldUrgentTaskStaysInThePoolAfterDeclineAndAutoAssignment() {
+    void oldUrgentTaskStaysInThePoolAfterDecline() {
         SupportTask urgent = new SupportTask("Срочная заявка", TaskType.URGENT, nineAm, 15);
         urgent.setDepartment("IT");
         urgent.setCreatedBy(creator);
         scheduleService.addUrgentTask(urgent, operator.getId());
         urgent.setRequestedAt(nineAm.minusDays(14));
         scheduleService.declineTask(urgent.getId(), operator.getId(), "Другая работа");
-        scheduleService.autoAssignOverdueUrgentTasks();
         assertEquals(TaskStatus.UNASSIGNED, scheduleService.getTask(urgent.getId()).getStatus());
     }
 

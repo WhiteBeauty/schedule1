@@ -66,6 +66,42 @@
         </div>
     </section>
 
+    <section class="card form-card" th:if="${ownOffer != null}">
+        <h2>Предложение заявки</h2>
+        <p th:text="|Ответить до ${#temporals.format(ownOffer.answerBy, 'dd.MM.yyyy HH:mm')}|"></p>
+        <form th:action="@{/schedule/{id}/offer/decline(id=${task.id})}" method="post">
+            <button type="submit">Отклонить предложение</button>
+        </form>
+    </section>
+    <p class="message" th:if="${reservedForOffer}">По заявке ожидается ответ оператора.</p>
+
+    <section class="card form-card" th:if="${qualityReview != null || canRequestQualityReview == true}">
+        <h2>Проверка качества закрытия</h2>
+        <form th:if="${qualityReview == null && canRequestQualityReview == true}"
+              th:action="@{/schedule/{id}/quality/request(id=${task.id})}" method="post">
+            <label>Почему требуется переделка <textarea name="reason" required></textarea></label>
+            <button type="submit">Запросить проверку</button>
+        </form>
+        <div th:if="${qualityReview != null}">
+            <p th:text="|${qualityReview.requestedBy}: ${qualityReview.requestReason}|"></p>
+            <p th:if="${qualityReview.operatorFault == null}">Ожидает решения администратора.</p>
+            <form th:if="${qualityReview.operatorFault == null && canDecideQualityReview == true}"
+                  th:action="@{/admin/performance-inputs/quality/{id}(id=${task.id})}" method="post">
+                <label>Решение <select name="operatorFault" required>
+                    <option value="">Выберите решение</option>
+                    <option value="true">Переделка по вине оператора</option>
+                    <option value="false">Ошибка оператора не подтверждена</option>
+                </select></label>
+                <label>Причина решения <textarea name="reason" required></textarea></label>
+                <button type="submit">Записать решение</button>
+            </form>
+            <p th:if="${qualityReview.operatorFault != null}"
+               th:text="${qualityReview.operatorFault ? 'Переделка по вине оператора' : 'Ошибка оператора не подтверждена'}"></p>
+            <p th:if="${qualityReview.reviewedBy != null}"
+               th:text="|${qualityReview.reviewedBy}: ${qualityReview.decisionReason}|"></p>
+        </div>
+    </section>
+
     <div class="card form-card">
         <h2 th:text="${canManage} ? 'Редактирование и действия' : 'Действия с заявкой'"></h2>
         <form th:if="${canSetComplexity}" class="task-autosave task-action"

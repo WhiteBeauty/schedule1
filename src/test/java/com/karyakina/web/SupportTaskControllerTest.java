@@ -14,6 +14,9 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.web.csrf.CsrfToken;
+import jakarta.servlet.http.HttpServletRequest;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -260,6 +263,62 @@ class SupportTaskControllerTest {
                 .andExpect(content().string(containsString("/schedule/" + id + "/edit?from=declines")));
         mockMvc.perform(get("/admin/approvals/declines").session(webSession(operatorToken, "ROLE_OPERATOR")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void performanceInputsAndOfferPagesRenderWithRoleChecks() throws Exception {
+        mockMvc.perform(get("/admin/performance-inputs").session(webSession(adminToken, "ROLE_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Отметка за день")));
+        mockMvc.perform(get("/admin/performance-inputs").session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/performance/offers").session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Предложенные заявки")));
+        mockMvc.perform(get("/performance/" + operatorId).session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Качество закрытия")));
+        mockMvc.perform(get("/schedule").param("dueSoon", "true").session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Подгорает")));
+    }
+
+    @Test
+    void qualityReviewRequestAndAdminDecisionGoThroughWebForms() throws Exception {
+        Object id = addAdminPlannedTask("Проверка качества", weekday(2), operatorId).get("id");
+        mockMvc.perform(post("/api/tasks/" + id + "/complete")
+                        .header("Authorization", "Bearer " + operatorToken))
+                .andExpect(status().isOk());
+        MockHttpSession admin = webSession(adminToken, "ROLE_ADMIN");
+        MockHttpSession stranger = webSession(token, "ROLE_USER");
+        String card = "/schedule/" + id + "/edit";
+        CsrfToken adminCsrf = csrfAt(card, admin);
+        CsrfToken strangerCsrf = csrfAt("/schedule", stranger);
+        mockMvc.perform(post("/schedule/" + id + "/quality/request").session(stranger)
+                        .param(strangerCsrf.getParameterName(), strangerCsrf.getToken()).param("reason", "Чужая заявка"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash().attributeExists("importError"));
+        mockMvc.perform(post("/schedule/" + id + "/quality/request").session(admin)
+                        .param(adminCsrf.getParameterName(), adminCsrf.getToken()).param("reason", "Исходный дефект остался"))
+                .andExpect(redirectedUrl(card));
+        mockMvc.perform(get("/admin/performance-inputs").session(admin))
+                .andExpect(content().string(containsString("Исходный дефект остался")));
+        mockMvc.perform(post("/admin/performance-inputs/quality/" + id).session(stranger)
+                        .param(strangerCsrf.getParameterName(), strangerCsrf.getToken())
+                        .param("operatorFault", "true").param("reason", "Подтверждено"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/performance-inputs/quality/" + id).session(admin)
+                        .param(adminCsrf.getParameterName(), adminCsrf.getToken())
+                        .param("operatorFault", "true").param("reason", "Подтверждено"))
+                .andExpect(redirectedUrl("/admin/performance-inputs"));
+        mockMvc.perform(get(card).session(admin))
+                .andExpect(content().string(containsString("Переделка по вине оператора")));
+    }
+
+    private CsrfToken csrfAt(String url, MockHttpSession session) throws Exception {
+        HttpServletRequest request = mockMvc.perform(get(url).session(session))
+                .andExpect(status().isOk()).andReturn().getRequest();
+        return (CsrfToken) request.getAttribute("_csrf");
     }
 
     private MockHttpSession webSession(String jwt, String role) {

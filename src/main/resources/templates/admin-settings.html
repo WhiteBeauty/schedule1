@@ -30,7 +30,7 @@
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
             <label>
                 Заявок в день (по умолчанию)
-                <input type="number" name="operatorDailyTaskLimit" th:value="${operatorDailyTaskLimit}" min="1" required>
+                <input type="number" name="operatorDailyTaskLimit" th:value="${operatorDailyTaskLimit}" min="0" title="0 означает без ограничения" required>
             </label>
             <label>
                 Окно для пересчёта по выработке, дней

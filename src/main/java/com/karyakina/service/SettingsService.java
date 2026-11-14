@@ -58,8 +58,8 @@ public class SettingsService {
 
     @Transactional
     public void setOperatorDailyTaskLimit(int limit) {
-        if (limit < 1) {
-            throw new IllegalArgumentException("Лимит заявок в день должен быть не меньше 1");
+        if (limit < 0) {
+            throw new IllegalArgumentException("Дневной лимит не может быть отрицательным");
         }
         setInt(OPERATOR_DAILY_TASK_LIMIT_KEY, limit);
     }

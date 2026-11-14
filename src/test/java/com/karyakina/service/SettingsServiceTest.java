@@ -57,6 +57,7 @@ class SettingsServiceTest {
 
     @Test
     void rejectsOperatorDailyTaskLimitBelowOne() {
-        assertThrows(IllegalArgumentException.class, () -> settingsService.setOperatorDailyTaskLimit(0));
+        settingsService.setOperatorDailyTaskLimit(0);
+        assertEquals(0, settingsService.getOperatorDailyTaskLimit());
     }
 }

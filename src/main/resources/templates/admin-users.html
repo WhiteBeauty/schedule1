@@ -63,7 +63,7 @@
                     <span th:if="${u.role.name() == 'OPERATOR'}">
                         <form th:action="@{/admin/users/{id}/limit(id=${u.id})}" method="post" style="display:inline-flex;gap:4px;align-items:center;">
                             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                            <input type="number" name="dailyTaskLimit" min="1" style="width:80px;"
+                            <input type="number" name="dailyTaskLimit" min="0" title="0 означает без ограничения" style="width:80px;"
                                    th:attr="aria-label=|Дневной лимит пользователя ${u.username}|"
                                    th:value="${@scheduleService.effectiveDailyLimit(u)}">
                             <button type="submit">OK</button>

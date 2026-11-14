@@ -21,12 +21,18 @@
 
     <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
-    <div class="message error" th:if="${isOperator} and ${myTodayCount >= dailyLimit}">
+    <div class="message error" th:if="${isOperator} and ${dailyLimit > 0 and myTodayCount >= dailyLimit}">
         Вы набрали дневной лимит заявок (<span th:text="${dailyLimit}"></span> в день) — новые пока недоступны.
     </div>
 
+    <nav class="segmented" aria-label="Списки заявок">
+     <a th:href="@{/schedule(type=${filterType},from=${filterFrom},to=${filterTo},priority=${filterPriority},department=${filterDepartment})}">Все заявки</a>
+     <a th:href="@{/schedule(dueSoon=true,type=${filterType},from=${filterFrom},to=${filterTo},priority=${filterPriority},department=${filterDepartment})}">Подгорает</a>
+    </nav>
+    <p th:if="${dueSoon}">Заявки, чей расчётный срок истёк или наступит в течение 24 часов.</p>
     <div class="card">
         <form method="get" th:action="@{/schedule}" class="filter-form">
+            <input th:if="${dueSoon}" type="hidden" name="dueSoon" value="true">
             <label class="field">
                 Тип
                 <select name="type">
@@ -60,10 +66,6 @@
                 <span th:replace="~{fragments/icons :: download}"></span>Экспорт в Excel
             </button>
             <a th:href="@{/schedule}" class="btn-muted">Сбросить</a>
-        </form>
-        <form th:if="${isOperator}" th:action="@{/schedule/auto-assign-overdue}" method="post" style="margin-top:12px;">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-            <button type="submit" class="btn-muted">Проверить просроченные (автоназначение)</button>
         </form>
     </div>
 

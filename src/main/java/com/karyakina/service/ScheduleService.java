@@ -5,6 +5,8 @@ import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskHistory;
 import com.karyakina.domain.TaskHistoryAction;
 import com.karyakina.domain.TaskStatus;
+import com.karyakina.domain.TaskOffer;
+import com.karyakina.domain.TaskQualityReview;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.repository.SupportTaskRepository;
@@ -30,16 +32,19 @@ public class ScheduleService {
     private final SettingsService settingsService;
     private final NotificationService notificationService;
     private final TaskHistoryService taskHistoryService;
+    private final PerformanceEvidenceService performanceEvidence;
     private final Clock clock;
 
     public ScheduleService(SupportTaskRepository repository, UserRepository userRepository,
                             SettingsService settingsService, NotificationService notificationService,
-                            TaskHistoryService taskHistoryService, Clock clock) {
+                            TaskHistoryService taskHistoryService, Clock clock,
+                            PerformanceEvidenceService performanceEvidence) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.settingsService = settingsService;
         this.notificationService = notificationService;
         this.taskHistoryService = taskHistoryService;
+        this.performanceEvidence = performanceEvidence;
         this.clock = clock;
     }
 
@@ -65,7 +70,11 @@ public class ScheduleService {
 
     /** Общий список — пул неадресованных срочных заявок, которые ещё никто не взял. */
     public List<SupportTask> getUnassignedTasks() {
-        return repository.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.UNASSIGNED);
+        return repository.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.UNASSIGNED).stream()
+                .sorted(Comparator.comparingInt(SupportTask::getPriority).reversed()
+                        .thenComparing(SupportTask::getEndTime, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(SupportTask::getId))
+                .toList();
     }
 
     /**
@@ -232,6 +241,7 @@ public class ScheduleService {
 
         taskHistoryService.record(task, TaskHistoryAction.APPROVED, null, null);
         resolveOverlaps();
+        performanceEvidence.onAssigned(task, now);
     }
 
     /** Отклонить заявку, ожидающую рассмотрения — терминально, с комментарием для создателя. */
@@ -279,6 +289,7 @@ public class ScheduleService {
             throw new IllegalArgumentException("Отменить можно только уже взятую в работу заявку");
         }
 
+        performanceEvidence.onReleased(task, LocalDateTime.now(clock), false);
         task.setStatus(TaskStatus.CANCELLED);
         taskHistoryService.record(task, TaskHistoryAction.CANCELLED, null, task.getCreatedBy());
         if (task.getOperator() != null) {
@@ -311,6 +322,7 @@ public class ScheduleService {
         }
 
         User decliningOperator = task.getOperator();
+        performanceEvidence.onDeclined(task, LocalDateTime.now(clock));
         String comment = reason.trim();
         task.setOperator(null);
         task.setAddressedTo(null);
@@ -388,7 +400,7 @@ public class ScheduleService {
     public void claimTask(Long taskId, Long operatorId) {
         User operator = requireOperator(operatorId);
 
-        SupportTask task = getTask(taskId);
+        SupportTask task = lockTask(taskId);
         if (task.getStatus() != TaskStatus.UNASSIGNED) {
             throw new IllegalArgumentException("Заявка уже взята или недоступна для взятия");
         }
@@ -398,10 +410,17 @@ public class ScheduleService {
         // на тот день, куда задача в итоге встанет — иначе подсчёт "на сегодня" и
         // фактическое размещение расходятся, и лимит можно было бы обойти.
         LocalDateTime now = LocalDateTime.now(clock);
+        var activeOffer = performanceEvidence.activeOffer(taskId, now);
+        if (activeOffer != null && !activeOffer.getOperatorId().equals(operatorId)) {
+            throw new IllegalArgumentException("Заявка предложена другому оператору до " + activeOffer.getAnswerBy().toLocalTime());
+        }
         LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
 
+        operator = userRepository.findLockedById(operatorId).filter(candidate -> candidate.getRole() == User.Role.OPERATOR)
+                .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
         int limit = effectiveDailyLimit(operator);
-        if (countActiveTasksOnDay(operator, placedStart.toLocalDate()) >= limit) {
+        long reserved = performanceEvidence.reservedOffersFor(operatorId, taskId, now);
+        if (limit > 0 && countActiveTasksOnDay(operator, placedStart.toLocalDate()) + reserved >= limit) {
             throw new IllegalArgumentException("Дневной лимит заявок исчерпан (" + limit + " в день)");
         }
 
@@ -411,6 +430,7 @@ public class ScheduleService {
         if (updated == 0) {
             throw new IllegalArgumentException("Заявку уже взяли — обновите список");
         }
+        performanceEvidence.onTaken(taskId, operatorId, now);
 
         taskHistoryService.record(task, TaskHistoryAction.CLAIMED, null, operator);
         if (task.getCreatedBy() != null) {
@@ -420,82 +440,24 @@ public class ScheduleService {
         }
 
         resolveOverlaps();
-    }
-
-    /**
-     * Таймер на взятие срочной заявки (день 38) — чем выше приоритет, тем
-     * меньше времени даём операторам среагировать самим, прежде чем система
-     * назначит её сама на наименее загруженного. Минуты от момента, когда
-     * включился SLA-таймер ({@code requestedAt}, см. {@link #approveTask}) —
-     * не от создания, та же логика, что и у самого SLA.
-     */
-    private static int claimTimeoutMinutes(int priority) {
-        return switch (priority) {
-            case 7 -> 5;
-            case 6 -> 10;
-            case 5 -> 15;
-            case 4 -> 20;
-            case 3 -> 30;
-            case 2 -> 45;
-            case 1 -> 60;
-            default -> 90;
-        };
-    }
-
-    /**
-     * Проходит по всем неадресованным срочным заявкам в общем списке и
-     * назначает просроченные (никто не взял за отведённое по приоритету
-     * время) на наименее загруженного оператора — дневной лимит здесь
-     * намеренно не проверяем: раз никто не взял добровольно, систему это
-     * уже не должно останавливать, иначе просроченная заявка зависнет
-     * навсегда. Вызывается и по расписанию ({@code UrgentAutoAssignScheduler}),
-     * и вручную кнопкой на общем списке.
-     */
-    @Transactional
-    public int autoAssignOverdueUrgentTasks() {
-        LocalDateTime now = LocalDateTime.now(clock);
-
-        List<SupportTask> overdue = getUnassignedTasks().stream()
-                .filter(t -> t.getType() == TaskType.URGENT)
-                .filter(t -> t.getRequestedAt() != null)
-                .filter(t -> Duration.between(t.getRequestedAt(), now).toMinutes() >= claimTimeoutMinutes(t.getPriority()))
-                .toList();
-
-        int assignedCount = 0;
-        for (SupportTask task : overdue) {
-            if (repository.findLockedById(task.getId()).isEmpty() || taskHistoryService.hasDeclined(task.getId())) {
-                continue;
-            }
-            User operator = pickLeastLoadedOperator();
-            LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
-
-            int updated = repository.claim(task.getId(), operator, placedStart, now);
-            if (updated == 0) {
-                continue;
-            }
-            assignedCount++;
-            taskHistoryService.record(task, TaskHistoryAction.AUTO_ASSIGNED,
-                    "Никто не взял за отведённое время — назначено оператору " + operator.getUsername(), null);
-
-            notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
-                    "Вам автоматически назначена просроченная заявка «" + task.getTitle()
-                            + "» — её никто не взял вовремя", myTasksLink(task));
-            if (task.getCreatedBy() != null) {
-                notificationService.notify(task.getCreatedBy(), NotificationType.TASK_CLAIMED,
-                        "Заявка «" + task.getTitle() + "» автоматически назначена оператору "
-                                + operator.getUsername() + " — никто не взял её вовремя", myTasksLink(task));
-            }
-        }
-
-        if (assignedCount > 0) {
-            resolveOverlaps();
-        }
-        return assignedCount;
+        performanceEvidence.onAssigned(getTask(taskId), now);
     }
 
     /** Сколько активных (не DONE) задач уже стоит сегодня у оператора — для дневного лимита. */
     public long countActiveTasksToday(User operator) {
         return countActiveTasksOnDay(operator, LocalDateTime.now(clock).toLocalDate());
+    }
+
+    public boolean isDueSoon(SupportTask task) {
+        return task.getEndTime() != null && !task.getEndTime().isAfter(LocalDateTime.now(clock).plusDays(1));
+    }
+
+    public TaskOffer activeOffer(Long taskId) {
+        return performanceEvidence.activeOffer(taskId, LocalDateTime.now(clock));
+    }
+
+    public TaskQualityReview qualityReview(Long taskId) {
+        return performanceEvidence.reviewFor(taskId);
     }
 
     /**
@@ -551,6 +513,7 @@ public class ScheduleService {
 
         task.setStatus(TaskStatus.DONE);
         task.setCompletedAt(LocalDateTime.now(clock));
+        performanceEvidence.onReleased(task, task.getCompletedAt(), true);
         task.setCompletedBy(currentUser);
         taskHistoryService.record(task, TaskHistoryAction.COMPLETED, null, currentUser);
 
@@ -633,8 +596,9 @@ public class ScheduleService {
      */
     @Transactional
     public void deleteTask(Long id, Long currentUserId) {
-        SupportTask task = getTask(id);
+        SupportTask task = lockTask(id);
         requireCanManage(task, currentUserId);
+        performanceEvidence.onDeleted(task, LocalDateTime.now(clock));
         taskHistoryService.record(task, TaskHistoryAction.DELETED, null, actorOrNull(currentUserId));
         task.setDeleted(true);
     }
@@ -685,6 +649,7 @@ public class ScheduleService {
         repository.save(task);
         taskHistoryService.record(task, TaskHistoryAction.CREATED, "Автоматическое размещение", task.getCreatedBy());
         resolveOverlaps();
+        performanceEvidence.onAssigned(task, now);
     }
 
     private void addTaskAddressed(SupportTask task, Long addressedToId, boolean addressingRequired, LocalDateTime now) {
@@ -726,6 +691,7 @@ public class ScheduleService {
         }
 
         resolveOverlaps();
+        performanceEvidence.onAssigned(task, now);
     }
 
     /** Ссылка в уведомлении на конкретную задачу в "Моём расписании" — чтобы её можно было подсветить (день 46). */

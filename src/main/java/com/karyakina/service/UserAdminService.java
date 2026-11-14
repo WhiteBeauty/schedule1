@@ -120,8 +120,8 @@ public class UserAdminService {
      */
     @Transactional
     public void setDailyTaskLimit(Long operatorId, int limit) {
-        if (limit < 1) {
-            throw new IllegalArgumentException("Лимит заявок в день должен быть не меньше 1");
+        if (limit < 0) {
+            throw new IllegalArgumentException("Дневной лимит не может быть отрицательным");
         }
         User operator = requireOperator(operatorId);
         operator.setDailyTaskLimit(limit);

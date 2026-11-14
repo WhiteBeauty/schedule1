@@ -43,7 +43,7 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
      * (классическая гонка "два оператора нажали 'Взять' одновременно") —
      * этим и достигается защита от двойного взятия, а не только UI-поллингом.
      */
-    @Modifying(clearAutomatically = true)
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update SupportTask t set t.operator = :operator, t.status = com.karyakina.domain.TaskStatus.ASSIGNED, "
             + "t.startTime = :startTime, t.claimedAt = :claimedAt "
             + "where t.id = :id and t.status = com.karyakina.domain.TaskStatus.UNASSIGNED and t.deleted = false")

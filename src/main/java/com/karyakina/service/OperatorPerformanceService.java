@@ -11,42 +11,32 @@ import org.springframework.stereotype.Service;
 import java.util.Comparator;
 import java.util.List;
 import java.util.OptionalDouble;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * "Кто как работает" (день 46) — коэффициент оператора за всё время, в отличие
- * от еженедельной статистики в {@link WorkflowStatsService}. Защита от накрутки:
- * коэффициент = средний приоритет завершённых задач (1.0 — только низший
- * приоритет, 8.0 — только высший) умноженный на (1 − доля просроченных).
- * Набрать много ЛЁГКИХ (низкоприоритетных) задач эту цифру не поднимет —
- * считается средний вес, а не количество.
- *
- * <p>День 48: раньше "просроченность" считалась только по старому 15-минутному
- * SLA-нормативу реакции срочных заявок — Елизавета попросила убрать его вообще
- * ("реальная жизнь — это часы и дни"). Теперь просроченной считается ЛЮБАЯ
- * завершённая задача (плановая или срочная), у которой факт.завершение
- * разошлось с теоретическим планом (startTime + durationMinutes) больше, чем
- * на настраиваемый порог ({@link SettingsService#getStageCompletionDeviationTargetHours()}) —
- * честнее и полнее, чем раньше: учитываются ВСЕ типы задач, не только срочные.
- */
+/** Коэффициент по рабочим сменам и справочная статистика закрытых заявок. */
 @Service
+@Transactional(readOnly = true)
 public class OperatorPerformanceService {
 
     private final SupportTaskRepository taskRepository;
     private final UserRepository userRepository;
     private final SettingsService settingsService;
+    private final PerformanceScoreService scoreService;
 
     public OperatorPerformanceService(SupportTaskRepository taskRepository, UserRepository userRepository,
-                                       SettingsService settingsService) {
+                                       SettingsService settingsService, PerformanceScoreService scoreService) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.settingsService = settingsService;
+        this.scoreService = scoreService;
     }
 
     /** Все операторы, отсортированы по коэффициенту — для сводной таблицы админа. */
     public List<OperatorPerformance> computeAll() {
         return userRepository.findByRole(User.Role.OPERATOR).stream()
                 .map(this::computeFor)
-                .sorted(Comparator.comparingDouble(OperatorPerformance::coefficient).reversed())
+                .sorted(Comparator.comparingDouble(OperatorPerformance::coefficient).reversed()
+                        .thenComparing(OperatorPerformance::operatorId))
                 .toList();
     }
 
@@ -70,8 +60,6 @@ public class OperatorPerformanceService {
                 .count();
         double overdueRate = completedCount == 0 ? 0 : overdue / (double) completedCount;
 
-        double coefficient = avgPriority * (1 - overdueRate);
-
         OptionalDouble avgComplexityOpt = completed.stream()
                 .filter(t -> t.getComplexity() != null)
                 .mapToInt(SupportTask::getComplexity)
@@ -79,7 +67,7 @@ public class OperatorPerformanceService {
         Double avgComplexity = avgComplexityOpt.isPresent() ? avgComplexityOpt.getAsDouble() : null;
 
         return new OperatorPerformance(operator.getId(), operator.getUsername(), completedCount,
-                avgPriority, avgComplexity, overdue, overdueRate, coefficient);
+                avgPriority, avgComplexity, overdue, overdueRate, scoreService.compute(operator.getId(), completed));
     }
 
     /** Разбор "сколько и как сделано" по клику на оператора — новые сверху. */
