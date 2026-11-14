@@ -27,6 +27,15 @@ public class AdminApprovalController {
         return "admin-approvals";
     }
 
+    @GetMapping("/declines")
+    public String declinesPage(Model model) {
+        var declines = scheduleService.getOperatorDeclines();
+        model.addAttribute("declines", declines);
+        model.addAttribute("availableTaskIds", scheduleService.findExistingTaskIds(
+                declines.stream().map(com.karyakina.domain.TaskHistory::getTaskId).distinct().toList()));
+        return "admin-declines";
+    }
+
     @PostMapping("/{id}/approve")
     public String approve(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {

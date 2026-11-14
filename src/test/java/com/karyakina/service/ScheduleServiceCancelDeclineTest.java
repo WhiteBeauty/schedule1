@@ -111,16 +111,45 @@ class ScheduleServiceCancelDeclineTest {
     @Test
     void operatorDecliningReleasesTaskBackToUnassignedImmediatelyAndNotifiesCreator() {
         SupportTask task = assignedTask();
+        User admin = userRepository.save(new User("adm_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
+        scheduleService.setComplexity(task.getId(), operator.getId(), 5);
 
-        scheduleService.declineTask(task.getId(), operator.getId(), "Не хватает квалификации");
+        String reason = "Не хватает квалификации. ".repeat(16).trim();
+        scheduleService.declineTask(task.getId(), operator.getId(), reason);
 
         SupportTask reloaded = scheduleService.getTask(task.getId());
         assertEquals(TaskStatus.UNASSIGNED, reloaded.getStatus());
         assertNull(reloaded.getOperator());
+        assertNull(reloaded.getAddressedTo());
+        assertNull(reloaded.getClaimedAt());
+        assertNull(reloaded.getComplexity());
+        assertTrue(scheduleService.getUnassignedTasks().stream().anyMatch(t -> t.getId().equals(task.getId())));
 
         List<Notification> notifications = notificationService.findForUser(creator.getId());
         assertEquals(1, notifications.size());
         assertEquals(NotificationType.TASK_DECLINED, notifications.get(0).getType());
+        var adminNotifications = notificationService.findForUser(admin.getId());
+        assertEquals(1, adminNotifications.size());
+        assertTrue(adminNotifications.getFirst().getMessage().contains(operator.getUsername()));
+        assertTrue(adminNotifications.getFirst().getMessage().endsWith(reason));
+        assertTrue(scheduleService.getOperatorDeclines().stream()
+                .anyMatch(entry -> task.getId().equals(entry.getTaskId()) && reason.equals(entry.getDetails())));
+
+        scheduleService.claimTask(task.getId(), otherOperator.getId());
+        assertEquals(otherOperator.getId(), scheduleService.getTask(task.getId()).getOperator().getId());
+    }
+
+    @Test
+    void oldUrgentTaskStaysInThePoolAfterDeclineAndAutoAssignment() {
+        SupportTask urgent = new SupportTask("Срочная заявка", TaskType.URGENT, nineAm, 15);
+        urgent.setDepartment("IT");
+        urgent.setCreatedBy(creator);
+        scheduleService.addUrgentTask(urgent, operator.getId());
+        urgent.setRequestedAt(nineAm.minusDays(14));
+        scheduleService.declineTask(urgent.getId(), operator.getId(), "Другая работа");
+        scheduleService.autoAssignOverdueUrgentTasks();
+        assertEquals(TaskStatus.UNASSIGNED, scheduleService.getTask(urgent.getId()).getStatus());
     }
 
     @Test

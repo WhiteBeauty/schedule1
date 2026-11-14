@@ -39,4 +39,12 @@ public class TaskHistoryService {
     public List<TaskHistory> findForTask(Long taskId) {
         return repository.findAllByTaskIdOrderByChangedAtDesc(taskId);
     }
+
+    public List<TaskHistory> findDeclines() {
+        return repository.findAllByActionOrderByChangedAtDescIdDesc(TaskHistoryAction.DECLINED);
+    }
+
+    public boolean hasDeclined(Long taskId) {
+        return repository.existsByTaskIdAndAction(taskId, TaskHistoryAction.DECLINED);
+    }
 }

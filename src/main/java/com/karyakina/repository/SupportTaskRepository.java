@@ -5,14 +5,21 @@ import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+import jakarta.persistence.LockModeType;
 
 public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from SupportTask t where t.id = :id")
+    Optional<SupportTask> findLockedById(@Param("id") Long id);
 
     List<SupportTask> findAllByOrderByStartTimeAsc();
 

@@ -1,6 +1,7 @@
 package com.karyakina.domain;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
@@ -31,6 +32,7 @@ public class TaskHistory {
     @Enumerated(EnumType.STRING)
     private TaskHistoryAction action;
 
+    @Column(columnDefinition = "text")
     private String details;
 
     private String actorUsername;

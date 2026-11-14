@@ -278,6 +278,9 @@ public class PageController {
         if ("approvals".equals(from)) {
             return "/admin/approvals";
         }
+        if ("declines".equals(from)) {
+            return "/admin/approvals/declines";
+        }
         if ("performance".equals(from)) {
             return "/performance";
         }

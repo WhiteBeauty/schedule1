@@ -10,6 +10,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +32,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.web.context.HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
 
 /**
  * Проверяет REST API (/api/tasks) через настоящий HTTP-слой: JWT-фильтр,
@@ -245,6 +252,22 @@ class SupportTaskControllerTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         List<Map<String, Object>> unassigned = objectMapper.readValue(unassignedBody, List.class);
         assertTrue(unassigned.stream().anyMatch(t -> id.equals(t.get("id"))));
+
+        mockMvc.perform(get("/admin/approvals/declines").session(webSession(adminToken, "ROLE_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Не успею сегодня")))
+                .andExpect(content().string(containsString(jwtService.extractUsername(operatorToken))))
+                .andExpect(content().string(containsString("/schedule/" + id + "/edit?from=declines")));
+        mockMvc.perform(get("/admin/approvals/declines").session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isForbidden());
+    }
+
+    private MockHttpSession webSession(String jwt, String role) {
+        var session = new MockHttpSession();
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(
+                jwtService.extractUsername(jwt), null, List.of(new SimpleGrantedAuthority(role)));
+        session.setAttribute(SPRING_SECURITY_CONTEXT_KEY, new SecurityContextImpl(authentication));
+        return session;
     }
 
     @Test

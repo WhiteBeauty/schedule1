@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -45,6 +46,17 @@ public class ScheduleService {
     /** История изменений заявки (день 53, API-требование "нужна история") — отдаётся через REST, см. SupportTaskController. */
     public List<TaskHistory> getHistory(Long taskId) {
         return taskHistoryService.findForTask(taskId);
+    }
+
+    public List<TaskHistory> getOperatorDeclines() {
+        return taskHistoryService.findDeclines();
+    }
+
+    public Set<Long> findExistingTaskIds(List<Long> taskIds) {
+        return repository.findAllById(taskIds).stream()
+                .filter(task -> !task.isDeleted())
+                .map(SupportTask::getId)
+                .collect(Collectors.toSet());
     }
 
     public List<SupportTask> getTasks() {
@@ -259,7 +271,7 @@ public class ScheduleService {
      */
     @Transactional
     public void cancelTask(Long taskId, Long creatorId) {
-        SupportTask task = getTask(taskId);
+        SupportTask task = lockTask(taskId);
         if (task.getCreatedBy() == null || !task.getCreatedBy().getId().equals(creatorId)) {
             throw new IllegalArgumentException("Отменить можно только свою заявку");
         }
@@ -290,7 +302,7 @@ public class ScheduleService {
             throw new IllegalArgumentException("Нужно указать причину отказа");
         }
 
-        SupportTask task = getTask(taskId);
+        SupportTask task = lockTask(taskId);
         if (task.getOperator() == null || !task.getOperator().getId().equals(operatorId)) {
             throw new IllegalArgumentException("Отказаться может только оператор, который ведёт эту заявку");
         }
@@ -299,16 +311,30 @@ public class ScheduleService {
         }
 
         User decliningOperator = task.getOperator();
+        String comment = reason.trim();
         task.setOperator(null);
+        task.setAddressedTo(null);
+        task.setClaimedAt(null);
+        task.setComplexity(null);
         task.setStatus(TaskStatus.UNASSIGNED);
-        taskHistoryService.record(task, TaskHistoryAction.DECLINED, reason, decliningOperator);
-        if (task.getCreatedBy() != null) {
+        taskHistoryService.record(task, TaskHistoryAction.DECLINED, comment, decliningOperator);
+        String message = "Оператор " + decliningOperator.getUsername() + " отказался от заявки «"
+                + task.getTitle() + "». Причина: " + comment;
+        for (User admin : userRepository.findByRole(User.Role.ADMIN)) {
+            notificationService.notify(admin, NotificationType.TASK_DECLINED, message,
+                    "/schedule/" + taskId + "/edit?from=declines");
+        }
+        if (task.getCreatedBy() != null && task.getCreatedBy().getRole() != User.Role.ADMIN) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_DECLINED,
-                    "Оператор отказался от вашей заявки «" + task.getTitle() + "» (причина: " + reason
-                            + ") — она снова в общем списке", myTasksLink(task));
+                    message + ". Заявка снова в общем списке", myTasksLink(task));
         }
 
         resolveOverlaps();
+    }
+
+    private SupportTask lockTask(Long taskId) {
+        return repository.findLockedById(taskId).filter(task -> !task.isDeleted())
+                .orElseThrow(() -> new IllegalArgumentException("Задача не найдена"));
     }
 
     @Transactional
@@ -437,6 +463,9 @@ public class ScheduleService {
 
         int assignedCount = 0;
         for (SupportTask task : overdue) {
+            if (repository.findLockedById(task.getId()).isEmpty() || taskHistoryService.hasDeclined(task.getId())) {
+                continue;
+            }
             User operator = pickLeastLoadedOperator();
             LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
 
@@ -497,13 +526,16 @@ public class ScheduleService {
      */
     @Transactional
     public void completeTask(Long taskId, Long currentUserId) {
-        SupportTask task = getTask(taskId);
+        SupportTask task = lockTask(taskId);
 
         if (task.getStatus() == TaskStatus.UNASSIGNED) {
             throw new IllegalArgumentException("Заявку сначала нужно взять в работу");
         }
         if (task.getStatus() == TaskStatus.DONE) {
             throw new IllegalArgumentException("Заявка уже завершена");
+        }
+        if (task.getStatus() != TaskStatus.ASSIGNED) {
+            throw new IllegalArgumentException("Завершить можно только заявку в работе");
         }
 
         boolean isAssignedOperator = task.getOperator() != null && task.getOperator().getId().equals(currentUserId);

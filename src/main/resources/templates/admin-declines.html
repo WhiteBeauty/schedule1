@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('admin-approvals', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head>
+<body>
+<div th:fragment="topbarLeft" class="topbar-left">
+    <span class="topbar-title">Отказы операторов</span>
+</div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
+<div th:fragment="pageContent" class="app-content">
+    <p><a th:href="@{/admin/approvals}">Заявки на одобрение</a></p>
+    <div class="card table-scroll">
+        <table>
+            <thead><tr><th>Когда</th><th>Заявка</th><th>Оператор</th><th>Причина</th><th>Карточка</th></tr></thead>
+            <tbody>
+            <tr th:each="decline : ${declines}">
+                <td th:text="${#temporals.format(decline.changedAt, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="|${decline.taskTitle} №${decline.taskId}|"></td>
+                <td th:text="${decline.actorUsername}"></td>
+                <td th:text="${decline.details}"></td>
+                <td>
+                    <a th:if="${availableTaskIds.contains(decline.taskId)}"
+                       th:href="@{/schedule/{id}/edit(id=${decline.taskId}, from='declines')}">Открыть</a>
+                    <span th:unless="${availableTaskIds.contains(decline.taskId)}">Удалена</span>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(declines)}"><td colspan="5">Отказов пока нет.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+</body>
+</html>
