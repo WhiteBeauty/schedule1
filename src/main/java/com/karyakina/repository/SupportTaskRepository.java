@@ -17,6 +17,9 @@ import jakarta.persistence.LockModeType;
 
 public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> {
 
+    @Query(value = "select nextval('task_public_number_seq')", nativeQuery = true)
+    Long nextPublicNumber();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from SupportTask t where t.id = :id")
     Optional<SupportTask> findLockedById(@Param("id") Long id);

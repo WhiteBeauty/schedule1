@@ -40,6 +40,14 @@ public class SupportTask {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @jakarta.persistence.Column(unique = true)
+    private Long number;
+
+    public Long getNumber() { return number; }
+    public void assignNumber(Long number) {
+        if (this.number == null) this.number = number;
+    }
+
     private String title;
 
     @Enumerated(EnumType.STRING)
@@ -48,6 +56,17 @@ public class SupportTask {
     private LocalDateTime startTime;
 
     private int durationMinutes;
+    private Integer durationMonths;
+
+    public Integer getDurationMonths() { return durationMonths; }
+    public void setDurationMonths(Integer durationMonths) { this.durationMonths = durationMonths; }
+
+    @Transient
+    public String getDurationLabel() {
+        if (durationMonths != null) return durationMonths + " мес.";
+        if (durationMinutes >= 1440 && durationMinutes % 1440 == 0) return durationMinutes / 1440 + " дн.";
+        return durationMinutes + " мин";
+    }
 
     /** Момент поступления срочной заявки. */
     private LocalDateTime requestedAt;
@@ -167,6 +186,8 @@ public class SupportTask {
     public void setTitle(String title) {
         this.title = title;
     }
+
+    public void setType(TaskType type) { this.type = type; }
 
     public TaskType getType() {
         return type;
@@ -341,7 +362,8 @@ public class SupportTask {
 
     @Transient
     public LocalDateTime getEndTime() {
-        return startTime != null ? startTime.plusMinutes(durationMinutes) : null;
+        if (startTime == null) return null;
+        return durationMonths == null ? startTime.plusMinutes(durationMinutes) : startTime.plusMonths(durationMonths);
     }
 
     /** Стадия 1: создание → одобрение, в минутах. Null, пока submittedAt или approvedAt не заданы. */

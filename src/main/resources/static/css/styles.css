@@ -946,7 +946,7 @@ button:disabled, .btn:disabled {
     cursor: not-allowed;
 }
 
-/* ===== Метрики / дашборд (используется начиная с дня 23/30) ===== */
+/* ===== Метрики ===== */
 
 .metric-grid {
     display: grid;
@@ -1194,7 +1194,7 @@ button:disabled, .btn:disabled {
     max-width: 440px;
 }
 
-/* ===== Рейтинги по людям на дашборде (день 30) ===== */
+/* ===== Таблицы статистики ===== */
 
 .stat-list-grid {
     display: flex;
@@ -1402,3 +1402,19 @@ button:disabled, .btn:disabled {
 .task-autosave [data-state="saved"] { color: var(--success); }
 .task-autosave [data-state="error"] { color: var(--danger); }
 .task-autosave [hidden] { display: none; }
+
+/* Keep cards and their scrollable tables within the same content column. */
+.app-content .card { box-sizing: border-box; min-width: 0; }
+.app-content > .table-scroll { width: 100%; margin-inline: 0; }
+.task-number { white-space: nowrap; min-width: 5ch; font-variant-numeric: tabular-nums; }
+.task-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem); gap: 1.25rem; align-items: start; }
+.task-detail-primary, .task-detail-actions { min-width: 0; }
+.task-detail-actions { position: sticky; top: 1rem; }
+.task-detail-layout summary, .message-composer summary { cursor: pointer; font-weight: 600; }
+.message-composer form { display: grid; gap: .65rem; min-width: 14rem; padding-block: .65rem; }
+.message-composer textarea { resize: vertical; width: 100%; }
+.message-composer button { justify-self: start; }
+@media (max-width: 950px) {
+    .task-detail-layout { grid-template-columns: 1fr; }
+    .task-detail-actions { position: static; grid-row: 1; }
+}

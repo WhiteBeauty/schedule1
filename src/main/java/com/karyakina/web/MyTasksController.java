@@ -88,7 +88,10 @@ public class MyTasksController {
         model.addAttribute("canCreateTasks", isUser || isAdmin);
         model.addAttribute("meId", me.getId());
         model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
-        model.addAttribute("recurringDefinitions", recurringRepository.findAll());
+        model.addAttribute("recurringDefinitions", recurringRepository.findAll().stream()
+                .filter(def -> def.getCreatedBy() != null && me.getId().equals(def.getCreatedBy().getId()))
+                .filter(def -> def.isDue(java.time.LocalDateTime.now()))
+                .toList());
         model.addAttribute("plannedRequest", new TaskRequest());
         model.addAttribute("urgentRequest", new TaskRequest());
         model.addAttribute("filterQ", highlighting ? null : q);
@@ -124,12 +127,14 @@ public class MyTasksController {
             boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
             if (plannedRequest.isRecurring()) {
                 recurringPlacementService.registerRecurringPlanned(
-                        plannedRequest.getTitle(), plannedRequest.getDurationMinutes(), plannedRequest.getDepartment(),
+                        plannedRequest.getTitle(), plannedRequest.durationInMinutes(), plannedRequest.getDepartment(),
                         plannedRequest.getPriority(), plannedRequest.getAddressedToId(), currentUser(authentication).getId(),
-                        plannedRequest.getIntervalAmount(), plannedRequest.getRecurrenceUnit());
+                        plannedRequest.getIntervalAmount(), plannedRequest.getRecurrenceUnit(),
+                        plannedRequest.durationMonths(), plannedRequest.getStartTime());
             } else {
                 SupportTask task = new SupportTask(plannedRequest.getTitle(),
-                        TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.getDurationMinutes());
+                        TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.durationInMinutes());
+            task.setDurationMonths(plannedRequest.durationMonths());
                 task.setDepartment(plannedRequest.getDepartment());
                 task.setDescription(plannedRequest.getDescription());
                 task.setPriority(plannedRequest.getPriority());
@@ -153,20 +158,15 @@ public class MyTasksController {
                              RedirectAttributes redirectAttributes) {
         try {
             requireCanCreateTasks(authentication);
-            boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
             SupportTask task = new SupportTask(urgentRequest.getTitle(),
-                    TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.getDurationMinutes());
+                    TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.durationInMinutes());
+            task.setDurationMonths(urgentRequest.durationMonths());
             task.setDepartment(urgentRequest.getDepartment());
             task.setDescription(urgentRequest.getDescription());
             task.setPriority(urgentRequest.getPriority());
             task.setBackdateComment(urgentRequest.getBackdateComment());
             task.setCreatedBy(currentUser(authentication));
-            if (isAdmin) {
-                scheduleService.addUrgentTask(task, urgentRequest.getAddressedToId());
-            } else {
-                scheduleService.submitUrgentForApproval(task, urgentRequest.getAddressedToId());
-                redirectAttributes.addFlashAttribute("importMessage", "Заявка отправлена на рассмотрение администратору");
-            }
+            scheduleService.addUrgentTask(task, urgentRequest.getAddressedToId());
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }
@@ -180,14 +180,14 @@ public class MyTasksController {
     }
 
     @PostMapping("/import")
-    public String importFile(@RequestParam("file") MultipartFile file, RedirectAttributes redirectAttributes) {
+    public String importFile(@RequestParam("file") MultipartFile file, Authentication authentication, RedirectAttributes redirectAttributes) {
         if (file.isEmpty()) {
             redirectAttributes.addFlashAttribute("importError", "Файл не выбран");
             return "redirect:/my-tasks";
         }
 
         try {
-            ImportSummary summary = scheduleImportService.importFile(file);
+            ImportSummary summary = scheduleImportService.importFile(file, currentUser(authentication));
             redirectAttributes.addFlashAttribute("importMessage",
                     "Импортировано: " + summary.fixedCount() + " плановых, "
                             + summary.recurringCount() + " повторяющихся шаблонов");
@@ -199,8 +199,8 @@ public class MyTasksController {
     }
 
     @PostMapping("/distribute")
-    public String distributeRecurringTasks(RedirectAttributes redirectAttributes) {
-        int placed = recurringPlacementService.placeDueRecurringTasks();
+    public String distributeRecurringTasks(Authentication authentication, RedirectAttributes redirectAttributes) {
+        int placed = recurringPlacementService.placeDueRecurringTasks(java.time.LocalDateTime.now(), currentUser(authentication).getId());
         redirectAttributes.addFlashAttribute("importMessage", "Распределено задач: " + placed);
         return "redirect:/my-tasks";
     }

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 
 @Component
+@org.springframework.core.annotation.Order(20)
 public class ScheduleSeeder implements CommandLineRunner {
 
     private final SupportTaskRepository repository;

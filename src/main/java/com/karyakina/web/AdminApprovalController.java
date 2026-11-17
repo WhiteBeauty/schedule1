@@ -31,8 +31,9 @@ public class AdminApprovalController {
     public String declinesPage(Model model) {
         var declines = scheduleService.getOperatorDeclines();
         model.addAttribute("declines", declines);
-        model.addAttribute("availableTaskIds", scheduleService.findExistingTaskIds(
-                declines.stream().map(com.karyakina.domain.TaskHistory::getTaskId).distinct().toList()));
+        var taskIds = declines.stream().map(com.karyakina.domain.TaskHistory::getTaskId).distinct().toList();
+        model.addAttribute("availableTaskIds", scheduleService.findExistingTaskIds(taskIds));
+        model.addAttribute("taskNumbers", scheduleService.taskNumbers(taskIds));
         return "admin-declines";
     }
 

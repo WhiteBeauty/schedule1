@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,15 +37,21 @@ public class RecurringPlacementService {
     private final SupportTaskRepository taskRepository;
     private final ScheduleService scheduleService;
     private final UserRepository userRepository;
+    private final org.springframework.transaction.support.TransactionTemplate transactions;
+    private final java.time.Clock clock;
 
     public RecurringPlacementService(RecurringTaskDefinitionRepository definitionRepository,
                                       SupportTaskRepository taskRepository,
                                       ScheduleService scheduleService,
-                                      UserRepository userRepository) {
+                                      UserRepository userRepository,
+                                      org.springframework.transaction.PlatformTransactionManager transactionManager,
+                                      java.time.Clock clock) {
         this.definitionRepository = definitionRepository;
         this.taskRepository = taskRepository;
         this.scheduleService = scheduleService;
         this.userRepository = userRepository;
+        this.transactions = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        this.clock = clock;
     }
 
     /**
@@ -56,6 +64,14 @@ public class RecurringPlacementService {
     public RecurringTaskDefinition registerRecurringPlanned(String title, int durationMinutes, String department,
                                                               int priority, Long addressedToId, Long createdById,
                                                               int intervalAmount, RecurrenceUnit recurrenceUnit) {
+        return registerRecurringPlanned(title, durationMinutes, department, priority, addressedToId,
+                createdById, intervalAmount, recurrenceUnit, null, null);
+    }
+
+    @Transactional
+    public RecurringTaskDefinition registerRecurringPlanned(String title, int durationMinutes, String department,
+                                                              int priority, Long addressedToId, Long createdById,
+                                                              int intervalAmount, RecurrenceUnit recurrenceUnit, Integer durationMonths, LocalDateTime start) {
         scheduleService.validateTitle(title);
         scheduleService.validateDuration(durationMinutes);
         scheduleService.validatePriority(priority);
@@ -68,19 +84,21 @@ public class RecurringPlacementService {
                 : null;
 
         RecurringTaskDefinition definition = new RecurringTaskDefinition(title, durationMinutes, intervalAmount, recurrenceUnit);
+        definition.setDurationMonths(durationMonths);
         definition.setDepartment(department);
         definition.setPriority(priority);
         definition.setAddressedTo(operator);
         definition.setCreatedBy(createdBy);
         definitionRepository.save(definition);
 
-        placeOneInstance(definition, LocalDate.now());
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime firstStart = start == null ? now : start;
+        placeOneInstance(definition, firstStart.toLocalDate(), firstStart);
         return definition;
     }
 
-    @Transactional
     public int placeDueRecurringTasks() {
-        return placeDueRecurringTasks(LocalDate.now());
+        return placeDueRecurringTasks(LocalDateTime.now(clock), null);
     }
 
     /**
@@ -88,8 +106,11 @@ public class RecurringPlacementService {
      *                       параметром, чтобы логика не зависела от системных
      *                       часов и её можно было детерминированно тестировать.
      */
-    @Transactional
     public int placeDueRecurringTasks(LocalDate referenceDate) {
+        return placeDueRecurringTasks(referenceDate.atTime(WorkCalendar.WORK_START), null);
+    }
+
+    public int placeDueRecurringTasks(LocalDateTime now, Long ownerId) {
         int placedCount = 0;
 
         // Каждое определение обрабатывается независимо и ошибки в одном (например,
@@ -99,12 +120,15 @@ public class RecurringPlacementService {
         // и ни одна из задач в этом запуске не размещалась, даже те, что были в
         // порядке (баг из фидбэка Елизаветы "задачи не распределяются", день 46).
         for (RecurringTaskDefinition definition : definitionRepository.findAll()) {
-            if (definition.getNextDueDate() != null && definition.getNextDueDate().isAfter(referenceDate)) {
-                continue;
-            }
-
+            if (!definition.isDue(now)) continue;
             try {
-                if (placeOneInstance(definition, referenceDate)) {
+                Boolean placed = transactions.execute(status -> definitionRepository.lockById(definition.getId())
+                        .filter(current -> ownerId == null || (current.getCreatedBy() != null
+                                && ownerId.equals(current.getCreatedBy().getId())))
+                        .filter(current -> current.isDue(now))
+                        .map(current -> placeOneInstance(current, now.toLocalDate(),
+                                current.isSubdaily() ? now.truncatedTo(ChronoUnit.MINUTES) : null)).orElse(false));
+                if (Boolean.TRUE.equals(placed)) {
                     placedCount++;
                 }
             } catch (RuntimeException e) {
@@ -124,8 +148,9 @@ public class RecurringPlacementService {
      * (импорт из файла, без человека-инициатора) — автоподбор наименее
      * загруженного оператора, как раньше.
      */
-    private boolean placeOneInstance(RecurringTaskDefinition definition, LocalDate referenceDate) {
-        LocalDate windowStart = definition.getNextDueDate() != null ? definition.getNextDueDate() : referenceDate;
+    private boolean placeOneInstance(RecurringTaskDefinition definition, LocalDate referenceDate,
+                                     LocalDateTime requestedStart) {
+        LocalDate windowStart = referenceDate;
         LocalDate windowEnd = definition.advanceDate(windowStart);
         // Защита от "застрявших" определений со старых данных, где интервал мог
         // быть 0 (до валидации, добавленной в день 46) — тогда windowEnd совпадал
@@ -136,24 +161,34 @@ public class RecurringPlacementService {
             windowEnd = windowStart.plusDays(1);
         }
 
-        LocalDate targetDay = pickLeastBusyWorkingDay(windowStart, windowEnd);
+        LocalDate targetDay = requestedStart == null ? pickLeastBusyWorkingDay(windowStart, windowEnd) : requestedStart.toLocalDate();
         if (targetDay == null) {
             return false;
         }
 
         SupportTask task = new SupportTask(definition.getTitle(), TaskType.PLANNED,
-                targetDay.atTime(WorkCalendar.WORK_START), definition.getDurationMinutes());
+                requestedStart != null ? requestedStart : targetDay.atTime(WorkCalendar.WORK_START), definition.getDurationMinutes());
+        task.setDurationMonths(definition.getDurationMonths());
         task.setDepartment(definition.getDepartment());
         task.setPriority(definition.getPriority());
         task.setCreatedBy(definition.getCreatedBy());
 
         if (definition.getAddressedTo() != null) {
-            scheduleService.addPlannedTask(task, definition.getAddressedTo().getId());
+            scheduleService.addRecurringInstance(task, definition.getAddressedTo().getId());
         } else {
             scheduleService.addPlannedTask(task);
         }
 
-        definition.setNextDueDate(definition.advanceDate(task.getStartTime().toLocalDate()));
+        LocalDate scheduledDay = task.getStartTime().toLocalDate();
+        if (definition.isSubdaily()) {
+            var unit = definition.getRecurrenceUnit() == RecurrenceUnit.MINUTE ? ChronoUnit.MINUTES : ChronoUnit.HOURS;
+            LocalDateTime next = task.getStartTime().plus(Math.max(1, definition.getIntervalAmount()), unit);
+            definition.setNextDueAt(next);
+            definition.setNextDueDate(next.toLocalDate());
+        } else {
+            LocalDate next = definition.advanceDate(scheduledDay);
+            definition.setNextDueDate(next.isAfter(scheduledDay) ? next : scheduledDay.plusDays(1));
+        }
         return true;
     }
 
@@ -176,9 +211,6 @@ public class RecurringPlacementService {
         int bestLoad = Integer.MAX_VALUE;
 
         for (LocalDate day = from; day.isBefore(to); day = day.plusDays(1)) {
-            if (!WorkCalendar.isWorkingDay(day.atStartOfDay())) {
-                continue;
-            }
             int load = loadByDay.getOrDefault(day, 0);
             if (load < bestLoad) {
                 bestLoad = load;

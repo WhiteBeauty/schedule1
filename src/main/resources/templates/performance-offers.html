@@ -10,7 +10,7 @@
     <table th:if="${!#lists.isEmpty(offers)}">
         <thead><tr><th>Заявка</th><th>Ответить до</th></tr></thead>
         <tbody><tr th:each="offer : ${offers}">
-            <td><a th:href="@{/schedule/{id}/edit(id=${offer.taskId})}" th:text="|Заявка №${offer.taskId}|"></a></td>
+            <td><a th:href="@{/schedule/{id}/edit(id=${offer.taskId})}" th:text="|Заявка №${taskNumbers.get(offer.taskId) ?: '—'}|"></a></td>
             <td th:text="${#temporals.format(offer.answerBy, 'dd.MM.yyyy HH:mm')}"></td>
         </tr></tbody>
     </table>

@@ -39,11 +39,15 @@ public class PerformanceEvidenceController {
         model.addAttribute("selected", selected);
         model.addAttribute("shiftStatuses", OperatorShift.Status.values());
         model.addAttribute("shifts", selected != null ? evidence.shiftsFor(selected.getId()) : java.util.List.of());
-        model.addAttribute("offers", selected != null ? evidence.operatorOffers(selected.getId()) : java.util.List.of());
+        var offers = selected != null ? evidence.operatorOffers(selected.getId()) : java.util.List.<com.karyakina.domain.TaskOffer>of();
+        model.addAttribute("offers", offers);
         var pendingReviews = evidence.pendingReviews();
         model.addAttribute("pendingReviews", pendingReviews);
         model.addAttribute("availableReviewTaskIds", schedule.findExistingTaskIds(
                 pendingReviews.stream().map(com.karyakina.domain.TaskQualityReview::getTaskId).toList()));
+        var taskIds = java.util.stream.Stream.concat(offers.stream().map(com.karyakina.domain.TaskOffer::getTaskId),
+                        pendingReviews.stream().map(com.karyakina.domain.TaskQualityReview::getTaskId)).distinct().toList();
+        model.addAttribute("taskNumbers", schedule.taskNumbers(taskIds));
         model.addAttribute("freeTasks", schedule.getUnassignedTasks());
         return "admin-performance-inputs";
     }
@@ -84,7 +88,10 @@ public class PerformanceEvidenceController {
     @GetMapping("/performance/offers")
     public String offers(Authentication auth, Model model) {
         User viewer = currentUser(auth);
-        model.addAttribute("offers", evidence.pendingOffersFor(viewer.getId()));
+        var offers = evidence.pendingOffersFor(viewer.getId());
+        model.addAttribute("offers", offers);
+        model.addAttribute("taskNumbers", schedule.taskNumbers(offers.stream()
+                .map(com.karyakina.domain.TaskOffer::getTaskId).toList()));
         return "performance-offers";
     }
 

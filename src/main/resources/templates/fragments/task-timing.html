@@ -3,14 +3,14 @@
 <body>
 <section th:fragment="timing(task)" aria-label="План и факт завершения">
     <h2>Теоретическое завершение</h2>
-    <p class="task-note">Плановый конец = начало в текущем расписании + длительность. Отклонение указано в календарных минутах;
+    <p class="task-note">Плановый конец = начало в текущем расписании + длительность в выбранной единице. Отклонение указано в календарных минутах;
         положительное значение означает завершение позже плана.</p>
     <div class="table-scroll">
         <table>
             <thead><tr><th>Плановое начало</th><th>Длительность</th><th>Теоретическое завершение</th><th>Фактическое завершение</th><th>Отклонение</th></tr></thead>
             <tbody><tr>
                 <td th:text="${task.startTime != null ? #temporals.format(task.startTime, 'dd.MM.yyyy HH:mm') : '—'}"></td>
-                <td th:text="${task.durationMinutes} + ' мин'"></td>
+                <td th:text="${task.durationLabel}"></td>
                 <td th:text="${task.endTime != null ? #temporals.format(task.endTime, 'dd.MM.yyyy HH:mm') : '—'}"></td>
                 <td th:text="${task.completedAt != null ? #temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm') : '—'}"></td>
                 <td th:text="${task.completionDeltaMinutes != null ? (task.completionDeltaMinutes > 0 ? '+' : '') + task.completionDeltaMinutes + ' мин' : '—'}"></td>

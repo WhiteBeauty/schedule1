@@ -9,8 +9,11 @@ public record PerformanceScore(double deadlines, double acceptance, double quali
         double deadlines = rate(deadlineCount, deadlineSum);
         double acceptance = rate(acceptanceCount, acceptanceSum);
         double quality = rate(qualityCount, qualitySum);
-        double weighted = 8 * (0.60 * deadlines + 0.25 * acceptance + 0.15 * quality);
-        double coefficient = Math.round(100 * Math.min(weighted, 2 + 6 * acceptance)) / 100.0;
+        double weighted = acceptanceCount == 0
+                ? 8 * (0.60 * deadlines + 0.15 * quality) / 0.75
+                : 8 * (0.60 * deadlines + 0.25 * acceptance + 0.15 * quality);
+        double ceiling = acceptanceCount == 0 ? 8 : 2 + 6 * acceptance;
+        double coefficient = Math.round(100 * Math.min(weighted, ceiling)) / 100.0;
         return new PerformanceScore(deadlines, acceptance, quality, deadlineCount,
                 acceptanceCount, qualityCount, coefficient);
     }

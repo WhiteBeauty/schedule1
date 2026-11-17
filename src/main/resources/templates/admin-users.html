@@ -76,12 +76,15 @@
                     </span>
                 </td>
                 <td>
-                    <form th:action="@{/admin/users/{id}/message(id=${u.id})}" method="post" style="display:flex; gap:6px;">
+                    <details class="message-composer">
+                        <summary>Написать</summary>
+                        <form th:action="@{/admin/users/{id}/message(id=${u.id})}" method="post">
                         <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                        <input type="text" name="text" placeholder="сообщение…" required style="width:160px;"
-                               th:attr="aria-label=|Сообщение пользователю ${u.username}|">
+                        <textarea name="text" placeholder="Текст сообщения" rows="3" required
+                                  th:attr="aria-label=|Сообщение пользователю ${u.username}|"></textarea>
                         <button type="submit">Отправить</button>
-                    </form>
+                        </form>
+                    </details>
                 </td>
                 <td style="white-space:nowrap;">
                     <button type="submit" th:form="'edit-form-' + ${u.id}">Сохранить</button>

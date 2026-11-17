@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         AdminUserController.class,
         AdminSettingsController.class,
         AdminApprovalController.class,
-        DashboardController.class,
         PerformanceController.class,
         PerformanceEvidenceController.class,
         AdminMessagesController.class,

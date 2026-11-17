@@ -321,6 +321,48 @@ class SupportTaskControllerTest {
         return (CsrfToken) request.getAttribute("_csrf");
     }
 
+    @Test
+    void loginCookieLifetimeDependsOnCheckboxAndCannotBeUpgradedByRenaming() throws Exception {
+        for (boolean remember : new boolean[]{false, true}) {
+            var session = new MockHttpSession();
+            CsrfToken csrf = csrfAt("/login", session);
+            var login = post("/login").session(session)
+                    .param(csrf.getParameterName(), csrf.getToken())
+                    .param("username", jwtService.extractUsername(operatorToken))
+                    .param("password", "irrelevant");
+            if (remember) login.param("remember-me", "true");
+            String name = remember ? "login-365-days" : "login-10-days";
+            var cookie = mockMvc.perform(login).andExpect(redirectedUrl("/schedule"))
+                    .andReturn().getResponse().getCookie(name);
+            org.junit.jupiter.api.Assertions.assertNotNull(cookie);
+            org.junit.jupiter.api.Assertions.assertEquals((remember ? 365 : 10) * 86400, cookie.getMaxAge());
+            org.junit.jupiter.api.Assertions.assertTrue(cookie.isHttpOnly());
+            if (!remember) {
+                mockMvc.perform(get("/my-tasks").cookie(new jakarta.servlet.http.Cookie("login-365-days", cookie.getValue())))
+                        .andExpect(status().is3xxRedirection());
+            }
+            mockMvc.perform(get("/my-tasks").cookie(cookie)).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void userCreatesMonthLongUrgentTaskWithoutDateOrApproval() throws Exception {
+        String body = mockMvc.perform(post("/api/tasks/urgent")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType("application/json")
+                        .content("""
+                                {"title":"Срочная на месяц","durationMinutes":1,"durationUnit":"MONTH",
+                                "department":"IT","backdateComment":"Лишний комментарий"}
+                                """))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> tasks = objectMapper.readValue(body, List.class);
+        Map<String, Object> created = tasks.stream().filter(t -> "Срочная на месяц".equals(t.get("title"))).findFirst().orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals("UNASSIGNED", created.get("status"));
+        org.junit.jupiter.api.Assertions.assertNotNull(created.get("number"));
+        org.junit.jupiter.api.Assertions.assertNull(created.get("backdateComment"));
+        org.junit.jupiter.api.Assertions.assertEquals(1, created.get("durationMonths"));
+    }
+
     private MockHttpSession webSession(String jwt, String role) {
         var session = new MockHttpSession();
         var authentication = UsernamePasswordAuthenticationToken.authenticated(

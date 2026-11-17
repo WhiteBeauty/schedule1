@@ -57,6 +57,11 @@ public class ScheduleService {
         return taskHistoryService.findDeclines();
     }
 
+    public Map<Long, Long> taskNumbers(List<Long> ids) {
+        return repository.findAllById(ids).stream().filter(task -> task.getNumber() != null)
+                .collect(Collectors.toMap(SupportTask::getId, SupportTask::getNumber));
+    }
+
     public Set<Long> findExistingTaskIds(List<Long> taskIds) {
         return repository.findAllById(taskIds).stream()
                 .filter(task -> !task.isDeleted())
@@ -129,6 +134,11 @@ public class ScheduleService {
      * (см. день 25).
      */
     @Transactional
+    public void addRecurringInstance(SupportTask task, Long operatorId) {
+        addTaskAddressed(task, operatorId, true, LocalDateTime.now(clock), true);
+    }
+
+    @Transactional
     public void addUrgentTask(SupportTask task, Long addressedToId) {
         LocalDateTime now = LocalDateTime.now(clock);
         if (task.getStartTime() == null) {
@@ -179,8 +189,11 @@ public class ScheduleService {
         validateDuration(task.getDurationMinutes());
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
-        validateWorkingDay(task.getStartTime());
+        if (task.getStartTime() == null) task.setStartTime(now);
         validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
+        if (!task.getStartTime().isBefore(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) {
+            task.setBackdateComment(null);
+        }
 
         if (addressedToId != null) {
             task.setAddressedTo(requireOperator(addressedToId));
@@ -192,6 +205,7 @@ public class ScheduleService {
         // здесь; approvedAt/claimedAt появятся только при решении админа.
         task.setSubmittedAt(now);
         task.setStatus(TaskStatus.PENDING_APPROVAL);
+        task.assignNumber(repository.nextPublicNumber());
         repository.save(task);
         taskHistoryService.record(task, TaskHistoryAction.CREATED, "Подана на рассмотрение", task.getCreatedBy());
         return task;
@@ -227,7 +241,7 @@ public class ScheduleService {
             task.setOperator(operator);
             task.setStatus(TaskStatus.ASSIGNED);
             LocalDateTime baseline = task.getType() == TaskType.URGENT ? now : task.getStartTime();
-            task.setStartTime(WorkCalendar.fitIntoWorkingWindow(baseline, task.getDurationMinutes()));
+            task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(baseline, task.getDurationMinutes()));
             // Адресована — исполнитель появляется в тот же момент, что и одобрение.
             task.setClaimedAt(now);
             notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
@@ -353,6 +367,14 @@ public class ScheduleService {
     public void updateTask(Long id, String title, int durationMinutes, LocalDateTime newStartTime,
                             String department, int priority, String description, String backdateComment,
                             Long currentUserId) {
+        updateTask(id, title, durationMinutes, null, newStartTime, department, priority, description,
+                backdateComment, currentUserId);
+    }
+
+    @Transactional
+    public void updateTask(Long id, String title, int durationMinutes, Integer durationMonths, LocalDateTime newStartTime,
+                            String department, int priority, String description, String backdateComment,
+                            Long currentUserId) {
         SupportTask task = getTask(id);
         requireCanManage(task, currentUserId);
 
@@ -363,6 +385,7 @@ public class ScheduleService {
 
         task.setTitle(title);
         task.setDurationMinutes(durationMinutes);
+        task.setDurationMonths(durationMonths);
         task.setDepartment(department);
         task.setPriority(priority);
         task.setDescription(description);
@@ -371,7 +394,6 @@ public class ScheduleService {
         LocalDateTime targetStart = (task.getType() == TaskType.PLANNED && newStartTime != null)
                 ? newStartTime
                 : originalStart;
-        validateWorkingDay(targetStart);
         // Только для плановых, и только если дату реально ДВИГАЮТ — у срочных
         // startTime всегда "сейчас" на момент создания и со временем неизбежно
         // оказывается в прошлом просто от течения времени; и если плановую
@@ -382,7 +404,7 @@ public class ScheduleService {
             validateBackdating(targetStart, backdateComment, LocalDateTime.now(clock));
             task.setBackdateComment(backdateComment);
         }
-        task.setStartTime(WorkCalendar.fitIntoWorkingWindow(targetStart, durationMinutes));
+        task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(targetStart, durationMinutes));
 
         taskHistoryService.record(task, TaskHistoryAction.UPDATED, null, actorOrNull(currentUserId));
         resolveOverlaps();
@@ -450,6 +472,26 @@ public class ScheduleService {
 
     public boolean isDueSoon(SupportTask task) {
         return task.getEndTime() != null && !task.getEndTime().isAfter(LocalDateTime.now(clock).plusDays(1));
+    }
+
+    public boolean canPromote(SupportTask task, User user) {
+        return task.getType() == TaskType.PLANNED
+                && (task.getStatus() == TaskStatus.ASSIGNED || task.getStatus() == TaskStatus.UNASSIGNED)
+                && isDueSoon(task)
+                && (user.getRole() == User.Role.ADMIN
+                    || (task.getOperator() != null && user.getId().equals(task.getOperator().getId()))
+                    || (task.getCreatedBy() != null && user.getId().equals(task.getCreatedBy().getId())));
+    }
+
+    @Transactional
+    public void promote(Long taskId, User actor) {
+        SupportTask task = lockTask(taskId);
+        if (!canPromote(task, actor)) {
+            throw new IllegalArgumentException("Повысить срочность можно для активной плановой заявки с близким сроком");
+        }
+        task.setType(TaskType.URGENT);
+        task.setRequestedAt(LocalDateTime.now(clock));
+        taskHistoryService.record(task, TaskHistoryAction.UPDATED, "Заявка переведена в срочные", actor);
     }
 
     public TaskOffer activeOffer(Long taskId) {
@@ -558,7 +600,7 @@ public class ScheduleService {
         }
 
         for (SupportTask task : following) {
-            task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime().plus(delta), task.getDurationMinutes()));
+            task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(task.getStartTime().plus(delta), task.getDurationMinutes()));
         }
 
         resolveOverlaps();
@@ -645,7 +687,8 @@ public class ScheduleService {
 
         task.setOperator(pickLeastLoadedOperator());
         task.setStatus(TaskStatus.ASSIGNED);
-        task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
+        task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(task.getStartTime(), task.getDurationMinutes()));
+        task.assignNumber(repository.nextPublicNumber());
         repository.save(task);
         taskHistoryService.record(task, TaskHistoryAction.CREATED, "Автоматическое размещение", task.getCreatedBy());
         resolveOverlaps();
@@ -653,12 +696,20 @@ public class ScheduleService {
     }
 
     private void addTaskAddressed(SupportTask task, Long addressedToId, boolean addressingRequired, LocalDateTime now) {
+        addTaskAddressed(task, addressedToId, addressingRequired, now, false);
+    }
+
+    private void addTaskAddressed(SupportTask task, Long addressedToId, boolean addressingRequired,
+                                  LocalDateTime now, boolean systemInstance) {
         validateTitle(task.getTitle());
         validateDuration(task.getDurationMinutes());
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
-        validateWorkingDay(task.getStartTime());
-        validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
+        if (task.getStartTime() == null) task.setStartTime(now);
+        if (!systemInstance) validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
+        if (!task.getStartTime().isBefore(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) {
+            task.setBackdateComment(null);
+        }
 
         // Создание админом напрямую — без модерации, одобрение наступает в тот
         // же момент, что и подача (день 48).
@@ -671,7 +722,7 @@ public class ScheduleService {
             task.setAddressedTo(operator);
             task.setOperator(operator);
             task.setStatus(TaskStatus.ASSIGNED);
-            task.setStartTime(WorkCalendar.fitIntoWorkingWindow(task.getStartTime(), task.getDurationMinutes()));
+            task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(task.getStartTime(), task.getDurationMinutes()));
             // Адресована — значит исполнитель появился в тот же момент, что и одобрение.
             task.setClaimedAt(now);
         } else if (addressingRequired) {
@@ -682,6 +733,7 @@ public class ScheduleService {
 
         // Сохраняем ДО уведомления — иначе у новой задачи (IDENTITY-генерация) ещё
         // нет id, а ссылка в уведомлении на него опирается (myTasksLink, день 46).
+        task.assignNumber(repository.nextPublicNumber());
         repository.save(task);
         taskHistoryService.record(task, TaskHistoryAction.CREATED, null, task.getCreatedBy());
 
@@ -749,26 +801,8 @@ public class ScheduleService {
         }
     }
 
-    private void validateWorkingDay(LocalDateTime startTime) {
-        if (!WorkCalendar.isWorkingDay(startTime)) {
-            throw new IllegalArgumentException("Нельзя поставить задачу на выходной — рабочие дни пн–пт");
-        }
-    }
-
-    /**
-     * Плановую задачу можно поставить задним числом (startTime раньше текущего
-     * момента) только с обязательным комментарием-причиной (день 49, её прямая
-     * просьба: "только с ним"). Срочным разрешено то же самое для админа (день 56).
-     *
-     * {@code now} принимается параметром, а не вычисляется здесь заново —
-     * важно: когда startTime сам только что выставлен в "сейчас" (авто-дефолт
-     * для срочной без явной даты), он посчитан чуть раньше вызова этого метода;
-     * если здесь вызвать {@code LocalDateTime.now(clock)} ещё раз, второй момент
-     * неизбежно окажется позже первого, и свежесозданная "сейчас"-задача изредка
-     * ошибочно считалась бы "в прошлом" (гонка, пойманная живой проверкой в день 57).
-     */
     private void validateBackdating(LocalDateTime startTime, String backdateComment, LocalDateTime now) {
-        if (startTime != null && startTime.isBefore(now)
+        if (startTime != null && startTime.isBefore(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))
                 && (backdateComment == null || backdateComment.isBlank())) {
             throw new IllegalArgumentException(
                     "Чтобы поставить задачу задним числом, нужно указать комментарий с причиной");
@@ -818,9 +852,9 @@ public class ScheduleService {
 
                 if (next.getStartTime().isBefore(current.getEndTime())) {
                     if (current.getType() == TaskType.PLANNED && next.getType() == TaskType.URGENT) {
-                        current.setStartTime(WorkCalendar.fitIntoWorkingWindow(next.getEndTime(), current.getDurationMinutes()));
+                        current.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(next.getEndTime(), current.getDurationMinutes()));
                     } else {
-                        next.setStartTime(WorkCalendar.fitIntoWorkingWindow(current.getEndTime(), next.getDurationMinutes()));
+                        next.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(current.getEndTime(), next.getDurationMinutes()));
                     }
                     changed = true;
                 }

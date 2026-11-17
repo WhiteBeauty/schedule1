@@ -60,7 +60,8 @@ public class SupportTaskController {
     public List<SupportTask> addPlanned(@RequestBody TaskRequest request, Authentication authentication) {
         requireCanCreateTasks(authentication);
         SupportTask task = new SupportTask(request.getTitle(),
-                TaskType.PLANNED, request.getStartTime(), request.getDurationMinutes());
+                TaskType.PLANNED, request.getStartTime(), request.durationInMinutes());
+            task.setDurationMonths(request.durationMonths());
         task.setDepartment(request.getDepartment());
         task.setPriority(request.getPriority());
         task.setBackdateComment(request.getBackdateComment());
@@ -77,16 +78,13 @@ public class SupportTaskController {
     public List<SupportTask> addUrgent(@RequestBody TaskRequest request, Authentication authentication) {
         requireCanCreateTasks(authentication);
         SupportTask task = new SupportTask(request.getTitle(),
-                TaskType.URGENT, request.getStartTime(), request.getDurationMinutes());
+                TaskType.URGENT, request.getStartTime(), request.durationInMinutes());
+            task.setDurationMonths(request.durationMonths());
         task.setDepartment(request.getDepartment());
         task.setPriority(request.getPriority());
         task.setBackdateComment(request.getBackdateComment());
         task.setCreatedBy(currentUser(authentication));
-        if (isAdmin(authentication)) {
-            scheduleService.addUrgentTask(task, request.getAddressedToId());
-        } else {
-            scheduleService.submitUrgentForApproval(task, request.getAddressedToId());
-        }
+        scheduleService.addUrgentTask(task, request.getAddressedToId());
         return scheduleService.getTasks();
     }
 

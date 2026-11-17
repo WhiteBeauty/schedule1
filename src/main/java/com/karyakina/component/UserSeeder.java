@@ -7,6 +7,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
+@org.springframework.core.annotation.Order(10)
 public class UserSeeder implements CommandLineRunner {
 
     private final UserRepository repository;

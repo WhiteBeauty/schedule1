@@ -104,7 +104,7 @@ class RecurringPlacementServiceTest {
     }
 
     @Test
-    void minuteAndHourUnitsRoundUpToNextDayBecauseDistributionRunsOnceADay() {
+    void minuteIntervalCreatesAnotherInstanceWhenDue() {
         RecurringTaskDefinition definition = definitionRepository.save(
                 new RecurringTaskDefinition("Проверка датчика", 5, 30, RecurrenceUnit.MINUTE));
 
@@ -112,8 +112,12 @@ class RecurringPlacementServiceTest {
 
         RecurringTaskDefinition reloaded = definitionRepository.findById(definition.getId()).orElseThrow();
         assertNotNull(reloaded.getNextDueDate());
-        // окно для поиска дня размещения — всего один день (from..from+1), раньше следующего дня не продвинется
-        assertTrue(reloaded.getNextDueDate().isAfter(referenceMonday));
+        var first = findByTitle(scheduleService.getTasks(), "Проверка датчика");
+        var next = reloaded.getNextDueAt();
+        assertEquals(first.getStartTime().plusMinutes(30), next);
+        assertEquals(0, recurringPlacementService.placeDueRecurringTasks(next.minusMinutes(1), null));
+        assertEquals(1, recurringPlacementService.placeDueRecurringTasks(next, null));
+        assertEquals(0, recurringPlacementService.placeDueRecurringTasks(next, null));
     }
 
     @Test

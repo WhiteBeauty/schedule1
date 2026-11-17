@@ -194,13 +194,13 @@ class ScheduleServiceTest {
     }
 
     @Test
-    void updateTaskRejectsWeekendStartTime() {
+    void updateTaskAllowsWeekendStartTime() {
         SupportTask task = new SupportTask("A", TaskType.PLANNED, nineAm, 15);
         scheduleService.addPlannedTask(task);
         LocalDateTime saturday = nineAm.minusDays(2);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> scheduleService.updateTask(task.getId(), "A", 15, saturday, "IT", 0, null, null, adminId));
+        scheduleService.updateTask(task.getId(), "A", 15, saturday, "IT", 0, null, "Перенос", adminId);
+        assertEquals(saturday, scheduleService.getTask(task.getId()).getStartTime());
     }
 
     @Test

@@ -78,7 +78,7 @@
                 <tbody>
                 <tr class="task-row" tabindex="0" th:each="task, iter : ${activeTasks}" th:id="'task-row-' + ${task.id}"
                     th:attr="aria-label=|Открыть заявку ${task.title}|">
-                    <td th:text="${iter.count}"></td>
+                    <td class="task-number" th:text="${task.number} ?: '—'"></td>
                     <td>
                         <span class="badge"
                               th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
@@ -146,7 +146,7 @@
                 <tbody>
                 <tr class="task-row" tabindex="0" th:each="task, iter : ${completedTasks}"
                     th:id="'task-row-' + ${task.id}" th:attr="aria-label=|Открыть заявку ${task.title}|">
-                    <td th:text="${iter.count}"></td>
+                    <td class="task-number" th:text="${task.number} ?: '—'"></td>
                     <td>
                         <span class="badge"
                               th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
@@ -202,7 +202,7 @@
         function toggleBackdateComment(input, fieldsId) {
             var fields = document.getElementById(fieldsId);
             var textarea = fields.querySelector('textarea');
-            var isPast = input.value && new Date(input.value) < new Date();
+            var isPast = input.value && new Date(input.value).getTime() < Math.floor(Date.now() / 60000) * 60000;
             fields.style.display = isPast ? '' : 'none';
             if (textarea) {
                 textarea.required = !!isPast;
@@ -240,12 +240,17 @@
                         <input type="text" th:field="*{title}" required>
                     </label>
                     <label>
-                        Длительность, мин
+                        Длительность
                         <input type="number" th:field="*{durationMinutes}" min="1" required>
+                        <select th:field="*{durationUnit}" aria-label="Единица длительности">
+                            <option value="MINUTE">Минуты</option>
+                            <option value="DAY">Дни</option>
+                            <option value="MONTH">Месяцы</option>
+                        </select>
                     </label>
                     <label>
                         Начало
-                        <input type="datetime-local" th:field="*{startTime}" onchange="toggleBackdateComment(this, 'plannedBackdateFields')" required>
+                        <input type="datetime-local" th:field="*{startTime}" onchange="toggleBackdateComment(this, 'plannedBackdateFields')">
                     </label>
                     <div id="plannedBackdateFields" style="display:none;">
                         <label>
@@ -311,8 +316,13 @@
                         <input type="text" th:field="*{title}" required>
                     </label>
                     <label>
-                        Длительность, мин
+                        Длительность
                         <input type="number" th:field="*{durationMinutes}" min="1" required>
+                        <select th:field="*{durationUnit}" aria-label="Единица длительности">
+                            <option value="MINUTE">Минуты</option>
+                            <option value="DAY">Дни</option>
+                            <option value="MONTH">Месяцы</option>
+                        </select>
                     </label>
                     <label>
                         Отдел
@@ -339,7 +349,7 @@
                     <!-- Задним числом для срочных — только админу, с обязательным комментарием (день 56).
                          У пользователя поля вообще нет, startTime остаётся null и подставится "сейчас" в сервисе. -->
                     <label th:if="${isAdmin}">
-                        Начало (необязательно — по умолчанию сейчас)
+                        Начало (по умолчанию сейчас)
                         <input type="datetime-local" th:field="*{startTime}" th:id="'urgentStartTime'" onchange="toggleBackdateComment(this, 'urgentBackdateFields')">
                     </label>
                     <div th:if="${isAdmin}" id="urgentBackdateFields" style="display:none;">
@@ -367,7 +377,7 @@
             </div>
         </div>
 
-        <h2>Повторяющиеся работы</h2>
+        <h2>Повторяющиеся работы к распределению</h2>
         <div class="card table-scroll">
             <form th:action="@{/my-tasks/distribute}" method="post" style="margin-bottom: 16px;">
                 <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
@@ -385,14 +395,14 @@
                 </thead>
                 <tbody>
                 <tr th:each="def, iter : ${recurringDefinitions}">
-                    <td th:text="${iter.count}"></td>
+                    <td class="task-number" th:text="${task.number} ?: '—'"></td>
                     <td th:text="${def.title}"></td>
-                    <td th:text="${def.durationMinutes} + ' мин'"></td>
+                    <td th:text="${def.durationMonths != null ? def.durationMonths + ' мес.' : def.durationMinutes + ' мин'}"></td>
                     <td th:text="'раз в ' + ${def.intervalAmount} + ' ' + ${def.unitLabel}"></td>
                     <td th:text="${def.nextDueDate} ? ${#temporals.format(def.nextDueDate, 'dd.MM.yyyy')} : 'ещё не распределялась'"></td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(recurringDefinitions)}">
-                    <td colspan="5">Пока нет — появятся после импорта файла со строками типа RECURRING</td>
+                    <td colspan="5">Нет работ, ожидающих распределения.</td>
                 </tr>
                 </tbody>
             </table>

@@ -26,7 +26,8 @@ public class ScheduleImportService {
         this.recurringRepository = recurringRepository;
     }
 
-    public ImportSummary importFile(MultipartFile file) {
+    @org.springframework.transaction.annotation.Transactional
+    public ImportSummary importFile(MultipartFile file, com.karyakina.domain.User owner) {
         String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
 
         List<ImportRow> rows;
@@ -47,7 +48,9 @@ public class ScheduleImportService {
 
         for (ImportRow row : rows) {
             if (row.type() == ImportRowType.FIXED) {
-                scheduleService.addPlannedTask(new SupportTask(row.title(), TaskType.PLANNED, row.startTime(), row.durationMinutes()));
+                var task = new SupportTask(row.title(), TaskType.PLANNED, row.startTime(), row.durationMinutes());
+                task.setCreatedBy(owner);
+                scheduleService.addPlannedTask(task);
                 fixedCount++;
             } else {
                 // Без этой проверки пустая/нулевая interval_months роняла бы весь
@@ -58,8 +61,10 @@ public class ScheduleImportService {
                     throw new IllegalArgumentException("Строка «" + row.title()
                             + "»: периодичность (interval_months) должна быть указана и быть не меньше 1");
                 }
-                recurringRepository.save(new RecurringTaskDefinition(
-                        row.title(), row.durationMinutes(), row.intervalMonths(), RecurrenceUnit.MONTH));
+                var definition = new RecurringTaskDefinition(
+                        row.title(), row.durationMinutes(), row.intervalMonths(), RecurrenceUnit.MONTH);
+                definition.setCreatedBy(owner);
+                recurringRepository.save(definition);
                 recurringCount++;
             }
         }

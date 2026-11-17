@@ -24,6 +24,10 @@ public class RecurringTaskDefinition {
     private String title;
 
     private int durationMinutes;
+    private Integer durationMonths;
+
+    public Integer getDurationMonths() { return durationMonths; }
+    public void setDurationMonths(Integer durationMonths) { this.durationMonths = durationMonths; }
 
     private int intervalAmount;
 
@@ -56,6 +60,19 @@ public class RecurringTaskDefinition {
      * задачи. Null означает "ещё ни разу не распределялась".
      */
     private LocalDate nextDueDate;
+    private java.time.LocalDateTime nextDueAt;
+
+    public java.time.LocalDateTime getNextDueAt() { return nextDueAt; }
+    public void setNextDueAt(java.time.LocalDateTime nextDueAt) { this.nextDueAt = nextDueAt; }
+
+    public boolean isSubdaily() {
+        return recurrenceUnit == RecurrenceUnit.MINUTE || recurrenceUnit == RecurrenceUnit.HOUR;
+    }
+
+    public boolean isDue(java.time.LocalDateTime now) {
+        if (nextDueAt != null) return !nextDueAt.isAfter(now);
+        return nextDueDate == null || !nextDueDate.isAfter(now.toLocalDate());
+    }
 
     protected RecurringTaskDefinition() {
     }

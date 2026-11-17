@@ -23,10 +23,12 @@ public class RecurringTaskScheduler {
         this.recurringPlacementService = recurringPlacementService;
     }
 
-    /** Каждый день в 02:00 — до начала рабочего дня, чтобы к 8:00 расписание было уже готово. */
-    @Scheduled(cron = "0 0 2 * * *")
+    /** Проверяет наступившие повторы раз в минуту, включая повторы с минутным интервалом. */
+    @Scheduled(fixedDelay = 60_000)
     public void distributeDueRecurringTasks() {
         int placed = recurringPlacementService.placeDueRecurringTasks();
-        log.info("Автораспределение повторяющихся задач: размещено {}", placed);
+        if (placed > 0) {
+            log.info("Автораспределение повторяющихся задач: размещено {}", placed);
+        }
     }
 }

@@ -137,7 +137,12 @@ public class PageController {
 
             TaskRequest editRequest = new TaskRequest();
             editRequest.setTitle(task.getTitle());
-            editRequest.setDurationMinutes(task.getDurationMinutes());
+            if (task.getDurationMonths() != null) {
+                editRequest.setDurationUnit(com.karyakina.domain.RecurrenceUnit.MONTH);
+                editRequest.setDurationMinutes(task.getDurationMonths());
+            } else {
+                editRequest.setDurationMinutes(task.getDurationMinutes());
+            }
             editRequest.setStartTime(task.getStartTime());
             editRequest.setDepartment(task.getDepartment());
             editRequest.setPriority(task.getPriority());
@@ -150,6 +155,7 @@ public class PageController {
             model.addAttribute("from", from);
             model.addAttribute("date", date);
             model.addAttribute("returnUrl", returnUrl(from, date));
+            model.addAttribute("canPromote", scheduleService.canPromote(task, viewer));
             model.addAttribute("canComplete", canComplete(task, authentication));
             var offer = task.getStatus() == TaskStatus.UNASSIGNED ? scheduleService.activeOffer(id) : null;
             boolean ownOffer = offer != null && viewer.getId().equals(offer.getOperatorId());
@@ -176,6 +182,17 @@ public class PageController {
         }
     }
 
+    @PostMapping("/schedule/{id}/promote")
+    public String promote(@PathVariable Long id, Authentication authentication, RedirectAttributes flash) {
+        try {
+            scheduleService.promote(id, currentUser(authentication));
+            flash.addFlashAttribute("importMessage", "Заявка переведена в срочные");
+        } catch (IllegalArgumentException exception) {
+            flash.addFlashAttribute("importError", exception.getMessage());
+        }
+        return "redirect:/schedule/" + id + "/edit";
+    }
+
     @PostMapping("/schedule/{id}/complete")
     public String completeTask(@PathVariable Long id, Authentication authentication,
                                 @RequestParam(required = false) String from,
@@ -196,7 +213,7 @@ public class PageController {
                             @RequestParam(required = false) String date,
                             Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
-            scheduleService.updateTask(id, editRequest.getTitle(), editRequest.getDurationMinutes(),
+            scheduleService.updateTask(id, editRequest.getTitle(), editRequest.durationInMinutes(), editRequest.durationMonths(),
                     editRequest.getStartTime(), editRequest.getDepartment(), editRequest.getPriority(),
                     editRequest.getDescription(), editRequest.getBackdateComment(), currentUser(authentication).getId());
             redirectAttributes.addFlashAttribute("importMessage", "Задача обновлена");

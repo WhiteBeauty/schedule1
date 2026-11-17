@@ -5,7 +5,7 @@
 <body>
 
 <div th:fragment="topbarLeft" class="topbar-left">
-    <span class="topbar-title" th:text="'Заявка №' + ${task.id}">Заявка</span>
+    <span class="topbar-title" th:text="${task.number != null ? 'Заявка №' + task.number : 'Заявка'}">Заявка</span>
 </div>
 <div th:fragment="topbarRight" class="topbar-right"></div>
 
@@ -14,6 +14,8 @@
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
     <a th:href="${returnUrl}" class="task-back">← Назад к списку</a>
+    <div class="task-detail-layout">
+    <div class="task-detail-primary">
     <article class="card task-detail-main">
         <div class="task-detail-heading">
             <span class="badge" th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
@@ -48,8 +50,8 @@
         <div th:replace="~{fragments/task-timing :: timing(${task})}"></div>
     </article>
 
-    <section class="card task-detail-main">
-        <h2>История изменений</h2>
+    <details class="card task-detail-main">
+        <summary>История изменений</summary>
         <div class="table-scroll">
             <table>
                 <thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Подробности</th></tr></thead>
@@ -64,7 +66,9 @@
                 </tbody>
             </table>
         </div>
-    </section>
+    </details>
+    </div>
+    <aside class="task-detail-actions">
 
     <section class="card form-card" th:if="${ownOffer != null}">
         <h2>Предложение заявки</h2>
@@ -118,6 +122,9 @@
             <span data-save-status role="status" aria-live="polite"></span>
             <button type="submit" data-save-button>Сохранить сложность</button>
         </form>
+        <form th:if="${canPromote}" th:action="@{/schedule/{id}/promote(id=${task.id})}" method="post">
+            <button type="submit">Сделать срочной</button>
+        </form>
         <form th:if="${canClaim}" class="task-action" th:action="@{/schedule/{id}/claim(id=${task.id})}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <button type="submit">Взять в работу</button>
@@ -146,7 +153,8 @@
                 <button type="submit" class="btn-muted">Отклонить заявку</button>
             </form>
         </div>
-        <form th:if="${canManage}" th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
+        <details th:if="${canManage}" class="task-action"><summary>Редактировать заявку</summary>
+        <form th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
 
             <label>
@@ -154,8 +162,13 @@
                 <input type="text" th:field="*{title}" required>
             </label>
             <label>
-                Длительность, мин
+                Длительность
                 <input type="number" th:field="*{durationMinutes}" min="1" required>
+                        <select th:field="*{durationUnit}" aria-label="Единица длительности">
+                            <option value="MINUTE">Минуты</option>
+                            <option value="DAY">Дни</option>
+                            <option value="MONTH">Месяцы</option>
+                        </select>
             </label>
             <label th:if="${task.type.name() == 'PLANNED'}">
                 Начало
@@ -190,6 +203,7 @@
             <a th:href="${returnUrl}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; margin-top:10px; text-align:center;">Отмена</a>
         </form>
 
+        </details>
         <div th:unless="${canManage}">
             <a th:href="${returnUrl}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; text-align:center;">Назад</a>
         </div>
@@ -209,12 +223,15 @@
         </form>
     </div>
 
+    </aside>
+    </div>
+
     <script th:if="${task.type.name() == 'PLANNED'}">
         /** Задним числом (день 49) — показывает и требует комментарий, только если выбранная дата раньше сейчас. */
         function toggleBackdateComment(input, fieldsId) {
             var fields = document.getElementById(fieldsId);
             var textarea = fields.querySelector('textarea');
-            var isPast = input.value && new Date(input.value) < new Date();
+            var isPast = input.value && new Date(input.value).getTime() < Math.floor(Date.now() / 60000) * 60000;
             fields.style.display = isPast ? '' : 'none';
             if (textarea) {
                 textarea.required = !!isPast;

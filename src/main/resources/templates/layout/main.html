@@ -37,8 +37,6 @@
             <li sec:authorize="hasAnyRole('OPERATOR','ADMIN')">
                 <a class="sidebar-link" th:classappend="${activeNav == 'month'} ? ' active' : ''" th:href="@{/schedule/calendar/month}">
                     <span th:replace="~{fragments/icons :: grid}"></span>Месяц</a></li>
-            <li><a class="sidebar-link" th:classappend="${activeNav == 'dashboard'} ? ' active' : ''" th:href="@{/dashboard}">
-                <span th:replace="~{fragments/icons :: bar-chart}"></span>Дашборд</a></li>
             <li sec:authorize="hasAnyRole('OPERATOR','ADMIN')">
                 <a class="sidebar-link" th:classappend="${activeNav == 'performance'} ? ' active' : ''" th:href="@{/performance}">
                     <span th:replace="~{fragments/icons :: trending-up}"></span>Статистика</a></li>

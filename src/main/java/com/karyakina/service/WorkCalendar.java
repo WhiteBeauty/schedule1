@@ -70,18 +70,11 @@ public final class WorkCalendar {
      * неадресованную заявку, которую оператор решил взять не в будний день.
      */
     public static LocalDateTime fitIntoWorkingWindowAnyDay(LocalDateTime start, int durationMinutes) {
-        if (durationMinutes > WORK_DAY_MINUTES) {
-            throw new IllegalArgumentException(
-                    "Задача длиннее рабочего дня (" + WORK_DAY_MINUTES + " мин) и не может быть запланирована: "
-                            + durationMinutes + " мин");
-        }
-
         LocalDateTime candidate = nextWorkingHourAnyDay(start);
-
-        if (candidate.toLocalTime().plusMinutes(durationMinutes).isAfter(WORK_END)) {
-            candidate = nextWorkingHourAnyDay(candidate.toLocalDate().plusDays(1).atTime(WORK_START));
+        if (durationMinutes <= WORK_DAY_MINUTES
+                && candidate.plusMinutes(durationMinutes).isAfter(candidate.toLocalDate().atTime(WORK_END))) {
+            return candidate.toLocalDate().plusDays(1).atTime(WORK_START);
         }
-
         return candidate;
     }
 

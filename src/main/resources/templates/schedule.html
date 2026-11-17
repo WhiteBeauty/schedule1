@@ -86,7 +86,7 @@
             </thead>
             <tbody id="taskListBody">
             <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.title}|">
-                <td th:text="${iter.count}"></td>
+                <td class="task-number" th:text="${task.number} ?: '—'"></td>
                 <td>
                     <span class="badge"
                           th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
@@ -105,7 +105,7 @@
                 </td>
                 <td th:text="${task.createdByUsername} ?: '—'"></td>
                 <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
-                <td th:text="${task.durationMinutes} + ' мин'"></td>
+                <td th:text="${task.durationLabel}"></td>
                 <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id})}">Открыть</a></td>
             </tr>
             <tr th:if="${#lists.isEmpty(tasks)}">

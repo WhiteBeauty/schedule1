@@ -123,27 +123,30 @@ class ScheduleServiceAddressingTest {
     }
 
     @Test
-    void plannedTaskOnWeekendIsRejected() {
+    void plannedTaskCanStartOnWeekend() {
         SupportTask task = newTask(TaskType.PLANNED);
         task.setStartTime(saturday());
 
-        assertThrows(IllegalArgumentException.class, () -> scheduleService.addPlannedTask(task, operator.getId()));
+        scheduleService.addPlannedTask(task, operator.getId());
+        assertEquals(saturday(), task.getStartTime());
     }
 
     @Test
-    void addressedUrgentTaskOnWeekendIsRejected() {
+    void addressedUrgentTaskCanStartOnWeekend() {
         SupportTask task = newTask(TaskType.URGENT);
         task.setStartTime(saturday());
 
-        assertThrows(IllegalArgumentException.class, () -> scheduleService.addUrgentTask(task, operator.getId()));
+        scheduleService.addUrgentTask(task, operator.getId());
+        assertEquals(saturday(), task.getStartTime());
     }
 
     @Test
-    void unaddressedUrgentTaskOnWeekendIsRejected() {
+    void unaddressedUrgentTaskCanStartOnWeekend() {
         SupportTask task = newTask(TaskType.URGENT);
         task.setStartTime(saturday());
 
-        assertThrows(IllegalArgumentException.class, () -> scheduleService.addUrgentTask(task, null));
+        scheduleService.addUrgentTask(task, null);
+        assertEquals(saturday(), task.getStartTime());
     }
 
     private LocalDateTime saturday() {

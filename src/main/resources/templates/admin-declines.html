@@ -15,7 +15,7 @@
             <tbody>
             <tr th:each="decline : ${declines}">
                 <td th:text="${#temporals.format(decline.changedAt, 'dd.MM.yyyy HH:mm')}"></td>
-                <td th:text="|${decline.taskTitle} №${decline.taskId}|"></td>
+                <td th:text="|${decline.taskTitle} №${taskNumbers.get(decline.taskId) ?: '—'}|"></td>
                 <td th:text="${decline.actorUsername}"></td>
                 <td th:text="${decline.details}"></td>
                 <td>

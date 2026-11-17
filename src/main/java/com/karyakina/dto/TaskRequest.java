@@ -13,6 +13,25 @@ public class TaskRequest {
     private LocalDateTime startTime;
 
     private int durationMinutes = 15;
+    private RecurrenceUnit durationUnit = RecurrenceUnit.MINUTE;
+
+    public RecurrenceUnit getDurationUnit() { return durationUnit; }
+    public void setDurationUnit(RecurrenceUnit durationUnit) { this.durationUnit = durationUnit; }
+
+    public int durationInMinutes() {
+        if (durationMinutes < 1) throw new IllegalArgumentException("Длительность должна быть положительной");
+        if (durationUnit == null || durationUnit == RecurrenceUnit.MINUTE) return durationMinutes;
+        if (durationUnit != RecurrenceUnit.DAY && durationUnit != RecurrenceUnit.MONTH) {
+            throw new IllegalArgumentException("Укажите длительность в минутах, днях или месяцах");
+        }
+        long minutes = (long) durationMinutes * (durationUnit == RecurrenceUnit.DAY ? 1440 : 43200);
+        if (minutes > Integer.MAX_VALUE) throw new IllegalArgumentException("Слишком большая длительность");
+        return (int) minutes;
+    }
+
+    public Integer durationMonths() {
+        return durationUnit == RecurrenceUnit.MONTH ? durationMinutes : null;
+    }
 
     private String department;
 
