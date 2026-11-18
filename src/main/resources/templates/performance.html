@@ -16,6 +16,8 @@
     <p>Коэффициент от 0 до 8 учитывает сроки и качество закрытия. При малой выборке оценка предварительная.</p>
     <p th:if="${isAdmin}"><a th:href="@{/admin/performance-inputs}">Смены, назначения и проверки качества</a></p>
 
+    <section th:replace="~{fragments/sla-summary :: summary}"></section>
+
     <div th:if="${isAdmin}" class="card table-scroll">
         <table>
             <thead>
@@ -32,7 +34,7 @@
             <tbody>
             <tr th:each="p, iter : ${operators}">
                 <td th:text="${iter.count}"></td>
-                <td><a th:href="@{/performance/{id}(id=${p.operatorId})}" th:text="${p.username}"></a></td>
+                <td><a th:href="@{/performance/{id}(id=${p.operatorId}, clock=${slaClock.name()})}" th:text="${p.username}"></a></td>
                 <td th:text="${p.completedCount}"></td>
                 <td th:text="${#numbers.formatDecimal(p.avgPriority, 1, 2)}"></td>
                 <td th:text="${p.avgComplexity != null} ? ${#numbers.formatDecimal(p.avgComplexity, 1, 2)} : '—'"></td>
@@ -55,7 +57,7 @@
             <p>Самооценка сложности: <strong th:text="${myPerformance.avgComplexity != null} ? ${#numbers.formatDecimal(myPerformance.avgComplexity, 1, 2)} :
              '—'"></strong></p>
             <p>С нарушением SLA: <strong th:text="${myPerformance.overdueCount} + ' из ' + ${myPerformance.measuredCount}"></strong></p>
-            <a th:href="@{/performance/{id}(id=${myPerformance.operatorId})}">Подробный разбор →</a>
+            <a th:href="@{/performance/{id}(id=${myPerformance.operatorId}, clock=${slaClock.name()})}">Подробный разбор →</a>
         </div>
     </div>
 

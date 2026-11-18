@@ -323,6 +323,12 @@ class SupportTaskControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Отмеченные смены оператора")))
                 .andExpect(content().string(containsString("Нет данных")));
+        mockMvc.perform(get("/performance/" + operatorId).param("clock", "CALENDAR").session(operator))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("clock=CALENDAR")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">Нет данных</span>"))));
+        mockMvc.perform(get("/performance/" + operatorId).session(operator))
+                .andExpect(content().string(containsString(">Нет данных</span>")));
     }
 
     @Test

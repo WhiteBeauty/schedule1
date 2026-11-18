@@ -1418,3 +1418,20 @@ button:disabled, .btn:disabled {
     .task-detail-layout { grid-template-columns: 1fr; }
     .task-detail-actions { position: static; grid-row: 1; }
 }
+
+.sla-panel { margin-block: 1rem; }
+.sla-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.sla-heading h2, .sla-heading p { margin-block: 0; }
+.sla-heading p, .sla-chart-caption { color: var(--muted); }
+.sla-modes { display: flex; flex-wrap: wrap; gap: .25rem; }
+.sla-modes a { padding: .45rem .7rem; border: 1px solid var(--border); border-radius: .5rem; text-decoration: none; }
+.sla-modes a[aria-current="page"] { color: #fff; background: #245669; border-color: #245669; }
+.sla-bar { display: flex; min-height: .8rem; overflow: hidden; border-radius: .5rem; }
+.sla-bar span { flex-basis: 0; }
+.sla-within { background: #24765a; }
+.sla-late { background: #a33d39; }
+.sla-unknown { background: #6d778a; }
+.sla-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .9rem; margin-bottom: 0; }
+.sla-breakdown dt { display: flex; align-items: center; gap: .35rem; }
+.sla-breakdown dt span { width: .7rem; height: .7rem; border-radius: .15rem; flex: none; }
+.sla-breakdown dd { margin: .2rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }

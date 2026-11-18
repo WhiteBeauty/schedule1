@@ -17,17 +17,15 @@ import java.util.Map;
 
 @Service
 public class CompletionSlaService {
-    private final SettingsService settings;
     private final OperatorShiftRepository shifts;
 
-    public CompletionSlaService(SettingsService settings, OperatorShiftRepository shifts) {
-        this.settings = settings;
+    public CompletionSlaService(OperatorShiftRepository shifts) {
         this.shifts = shifts;
     }
 
-    public CompletionSla calculate(Long operatorId, List<SupportTask> completed) {
-        SlaClock clock = settings.getSlaClock();
-        int toleranceHours = settings.getStageCompletionDeviationTargetHours();
+    public CompletionSla calculate(Long operatorId, List<SupportTask> completed, SettingsService.SlaSettings options) {
+        SlaClock clock = options.clock();
+        int toleranceHours = options.toleranceHours();
         List<OperatorShift> calendar = clock == SlaClock.OPERATOR_SHIFTS && !completed.isEmpty()
                 ? shifts.findAllByOperatorIdOrderByWorkDateDesc(operatorId) : List.of();
 

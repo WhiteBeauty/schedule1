@@ -11,7 +11,9 @@
 
 <div th:fragment="pageContent" class="app-content">
 
-    <a th:href="@{/performance}">← Назад к статистике</a>
+    <a th:href="@{/performance(clock=${slaClock.name()})}">← Назад к статистике</a>
+
+    <section th:replace="~{fragments/sla-summary :: summary}"></section>
 
     <section class="card">
         <h2>Из чего складывается коэффициент</h2>
@@ -41,7 +43,6 @@
     </div>
 
     <h2>Что сделано</h2>
-    <p th:text="|${performance.sla.clock.label}. Допустимая просрочка: ${performance.sla.toleranceHours} ч.|"></p>
     <div class="card table-scroll">
         <table>
             <thead>
@@ -78,7 +79,7 @@
                           th:classappend="${slaResult.minutes == null ? '' : (slaResult.breached ? 'badge-breach' : 'badge-ok')}"
                           th:text="${slaResult.label}"></span>
                 </td>
-                <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${task.completedAt != null ? #temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm') : '—'}"></td>
             </tr>
             <tr th:if="${#lists.isEmpty(tasks)}">
                 <td colspan="8">Пока нет завершённых задач.</td>

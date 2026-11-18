@@ -1,0 +1,31 @@
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="summary" class="card sla-panel">
+    <div class="sla-heading">
+        <div>
+            <h2>SLA завершения</h2>
+            <p th:text="|Допустимая просрочка — ${slaToleranceHours} ч|"></p>
+        </div>
+        <nav class="sla-modes" aria-label="Время для расчёта SLA">
+            <a th:each="mode : ${slaClocks}" th:href="@{${slaPath}(clock=${mode.name()})}"
+               th:attr="aria-current=${mode == slaClock ? 'page' : null}"
+               th:text="${mode.label}"></a>
+        </nav>
+    </div>
+    <p th:if="${slaSummary.total() == 0}">Пока нет завершённых заявок.</p>
+    <div th:if="${slaSummary.total() > 0}">
+        <p class="sla-chart-caption">Результаты по завершённым заявкам</p>
+        <div class="sla-bar" aria-hidden="true">
+            <span th:if="${slaSummary.withinTolerance > 0}" class="sla-within"
+                  th:style="|flex-grow: ${slaSummary.withinTolerance}|"></span>
+            <span th:if="${slaSummary.breached > 0}" class="sla-late"
+                  th:style="|flex-grow: ${slaSummary.breached}|"></span>
+            <span th:if="${slaSummary.unknown > 0}" class="sla-unknown"
+                  th:style="|flex-grow: ${slaSummary.unknown}|"></span>
+        </div>
+        <dl class="sla-breakdown">
+            <div><dt><span class="sla-within"></span>В пределах нормы</dt><dd th:text="${slaSummary.withinTolerance}"></dd></div>
+            <div><dt><span class="sla-late"></span>С нарушением</dt><dd th:text="${slaSummary.breached}"></dd></div>
+            <div><dt><span class="sla-unknown"></span>Нет данных</dt><dd th:text="${slaSummary.unknown}"></dd></div>
+            <div><dt>Средняя просрочка при нарушении</dt><dd th:text="${slaSummary.averageBreach}"></dd></div>
+        </dl>
+    </div>
+</section>

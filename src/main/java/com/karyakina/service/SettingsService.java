@@ -82,6 +82,13 @@ public class SettingsService {
                 .orElse(SlaClock.CALENDAR);
     }
 
+    public SlaSettings slaSettings(SlaClock requestedClock) {
+        return new SlaSettings(requestedClock != null ? requestedClock : getSlaClock(),
+                getStageCompletionDeviationTargetHours());
+    }
+
+    public record SlaSettings(SlaClock clock, int toleranceHours) {}
+
     @Transactional
     public void setCompletionSla(SlaClock clock, int toleranceHours) {
         if (toleranceHours < 0) {

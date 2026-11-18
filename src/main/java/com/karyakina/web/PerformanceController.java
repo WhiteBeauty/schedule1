@@ -1,14 +1,18 @@
 package com.karyakina.web;
 
 import com.karyakina.domain.User;
+import com.karyakina.domain.SlaClock;
+import com.karyakina.dto.CompletionSla;
 import com.karyakina.repository.UserRepository;
 import com.karyakina.service.OperatorPerformanceService;
+import com.karyakina.service.SettingsService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
@@ -24,29 +28,38 @@ public class PerformanceController {
 
     private final OperatorPerformanceService performanceService;
     private final UserRepository userRepository;
+    private final SettingsService settings;
 
-    public PerformanceController(OperatorPerformanceService performanceService, UserRepository userRepository) {
+    public PerformanceController(OperatorPerformanceService performanceService, UserRepository userRepository, SettingsService settings) {
         this.performanceService = performanceService;
         this.userRepository = userRepository;
+        this.settings = settings;
     }
 
     @GetMapping
-    public String performancePage(Model model, Authentication authentication) {
+    public String performancePage(@RequestParam(required = false) SlaClock clock,
+                                  Model model, Authentication authentication) {
+        var slaOptions = addSlaOptions(model, clock, "/performance");
         boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
         model.addAttribute("isAdmin", isAdmin);
 
         if (isAdmin) {
-            model.addAttribute("operators", performanceService.computeAll());
+            var operators = performanceService.computeAll(slaOptions);
+            model.addAttribute("operators", operators);
+            model.addAttribute("slaSummary", CompletionSla.Summary.of(operators.stream()
+                    .flatMap(operator -> operator.sla().results().values().stream())));
         } else {
             User me = currentUser(authentication);
-            model.addAttribute("myPerformance", performanceService.computeFor(me.getId()));
+            var performance = performanceService.computeFor(me.getId(), slaOptions);
+            model.addAttribute("myPerformance", performance);
+            model.addAttribute("slaSummary", performance.sla().summary());
         }
 
         return "performance";
     }
 
     @GetMapping("/{operatorId}")
-    public String performanceDetail(@PathVariable Long operatorId, Model model,
+    public String performanceDetail(@PathVariable Long operatorId, @RequestParam(required = false) SlaClock clock, Model model,
                                      Authentication authentication, RedirectAttributes redirectAttributes) {
         boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
         User me = currentUser(authentication);
@@ -57,13 +70,25 @@ public class PerformanceController {
         }
 
         try {
-            model.addAttribute("performance", performanceService.computeFor(operatorId));
-            model.addAttribute("tasks", performanceService.completedTasksFor(operatorId));
+            var slaOptions = addSlaOptions(model, clock, "/performance/" + operatorId);
+            var detail = performanceService.computeDetail(operatorId, slaOptions);
+            model.addAttribute("performance", detail.performance());
+            model.addAttribute("tasks", detail.tasks());
+            model.addAttribute("slaSummary", detail.performance().sla().summary());
             return "performance-detail";
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
             return "redirect:/performance";
         }
+    }
+
+    private SettingsService.SlaSettings addSlaOptions(Model model, SlaClock clock, String path) {
+        var options = settings.slaSettings(clock);
+        model.addAttribute("slaClock", options.clock());
+        model.addAttribute("slaClocks", SlaClock.values());
+        model.addAttribute("slaPath", path);
+        model.addAttribute("slaToleranceHours", options.toleranceHours());
+        return options;
     }
 
     private boolean hasRole(Authentication authentication, String role) {

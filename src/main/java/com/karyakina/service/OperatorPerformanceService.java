@@ -21,33 +21,48 @@ public class OperatorPerformanceService {
     private final SupportTaskRepository taskRepository;
     private final UserRepository userRepository;
     private final CompletionSlaService completionSla;
+    private final SettingsService settings;
     private final PerformanceScoreService scoreService;
 
     public OperatorPerformanceService(SupportTaskRepository taskRepository, UserRepository userRepository,
-                                       CompletionSlaService completionSla, PerformanceScoreService scoreService) {
+                                       CompletionSlaService completionSla, PerformanceScoreService scoreService,
+                                       SettingsService settings) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.completionSla = completionSla;
         this.scoreService = scoreService;
+        this.settings = settings;
     }
 
     /** Все операторы, отсортированы по коэффициенту — для сводной таблицы админа. */
     public List<OperatorPerformance> computeAll() {
+        return computeAll(settings.slaSettings(null));
+    }
+
+    public List<OperatorPerformance> computeAll(SettingsService.SlaSettings options) {
         return userRepository.findByRole(User.Role.OPERATOR).stream()
-                .map(this::computeFor)
+                .map(operator -> computeFor(operator, options, completedTasksFor(operator.getId())))
                 .sorted(Comparator.comparingDouble(OperatorPerformance::coefficient).reversed()
                         .thenComparing(OperatorPerformance::operatorId))
                 .toList();
     }
 
     public OperatorPerformance computeFor(Long operatorId) {
-        User operator = userRepository.findById(operatorId)
-                .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
-        return computeFor(operator);
+        return computeFor(operatorId, settings.slaSettings(null));
     }
 
-    public OperatorPerformance computeFor(User operator) {
-        List<SupportTask> completed = taskRepository.findAllByOperatorIdAndStatus(operator.getId(), TaskStatus.DONE);
+    public OperatorPerformance computeFor(Long operatorId, SettingsService.SlaSettings options) {
+        return computeDetail(operatorId, options).performance();
+    }
+
+    public Detail computeDetail(Long operatorId, SettingsService.SlaSettings options) {
+        User operator = userRepository.findById(operatorId)
+                .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
+        List<SupportTask> completed = completedTasksFor(operatorId);
+        return new Detail(computeFor(operator, options, completed), completed);
+    }
+
+    private OperatorPerformance computeFor(User operator, SettingsService.SlaSettings options, List<SupportTask> completed) {
 
         int completedCount = completed.size();
         int weightedScore = completed.stream().mapToInt(t -> t.getPriority() + 1).sum();
@@ -60,13 +75,15 @@ public class OperatorPerformanceService {
         Double avgComplexity = avgComplexityOpt.isPresent() ? avgComplexityOpt.getAsDouble() : null;
 
         return new OperatorPerformance(operator.getId(), operator.getUsername(), completedCount,
-                avgPriority, avgComplexity, completionSla.calculate(operator.getId(), completed), scoreService.compute(operator.getId(), completed));
+                avgPriority, avgComplexity, completionSla.calculate(operator.getId(), completed, options), scoreService.compute(operator.getId(), completed));
     }
 
     /** Разбор "сколько и как сделано" по клику на оператора — новые сверху. */
     public List<SupportTask> completedTasksFor(Long operatorId) {
         return taskRepository.findAllByOperatorIdAndStatus(operatorId, TaskStatus.DONE).stream()
-                .sorted(Comparator.comparing(SupportTask::getCompletedAt).reversed())
+                .sorted(Comparator.comparing(SupportTask::getCompletedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
     }
+
+    public record Detail(OperatorPerformance performance, List<SupportTask> tasks) {}
 }
