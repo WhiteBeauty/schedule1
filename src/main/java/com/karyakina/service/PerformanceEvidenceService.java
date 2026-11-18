@@ -15,44 +15,27 @@ import java.util.List;
 @Transactional
 public class PerformanceEvidenceService {
     private final OperatorShiftRepository shifts;
-    private final TaskOfferRepository offers;
     private final TaskWorkPeriodRepository periods;
     private final TaskQualityReviewRepository reviews;
     private final UserRepository users;
     private final SupportTaskRepository tasks;
-    private final NotificationService notifications;
     private final Clock clock;
 
-    public PerformanceEvidenceService(OperatorShiftRepository shifts, TaskOfferRepository offers,
+    public PerformanceEvidenceService(OperatorShiftRepository shifts,
                                       TaskWorkPeriodRepository periods, TaskQualityReviewRepository reviews,
                                       UserRepository users, SupportTaskRepository tasks,
-                                      NotificationService notifications, Clock clock) {
+                                      Clock clock) {
         this.shifts = shifts;
-        this.offers = offers;
         this.periods = periods;
         this.reviews = reviews;
         this.users = users;
         this.tasks = tasks;
-        this.notifications = notifications;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<OperatorShift> shiftsFor(Long operatorId) {
         return shifts.findAllByOperatorIdOrderByWorkDateDesc(operatorId);
-    }
-
-    @Transactional(readOnly = true)
-    public List<TaskOffer> operatorOffers(Long operatorId) {
-        return offers.findAllByOperatorIdOrderByOfferedAtDesc(operatorId);
-    }
-
-    @Transactional(readOnly = true)
-    public List<TaskOffer> pendingOffersFor(Long operatorId) {
-        LocalDateTime now = LocalDateTime.now(clock);
-        return offers.findAllByOperatorIdOrderByOfferedAtDesc(operatorId).stream()
-                .filter(offer -> isActionable(offer, now))
-                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -84,94 +67,6 @@ public class PerformanceEvidenceService {
         shifts.save(shift);
     }
 
-    public void offer(Long taskId, Long operatorId, LocalDateTime answerBy, int dailyLimit) {
-        SupportTask task = lockTask(taskId);
-        User operator = lockOperator(operatorId);
-        dailyLimit = operator.getDailyTaskLimit() != null ? operator.getDailyTaskLimit() : dailyLimit;
-        LocalDateTime now = LocalDateTime.now(clock);
-        if (task.getStatus() != TaskStatus.UNASSIGNED) {
-            throw new IllegalArgumentException("Предложить можно только свободную заявку");
-        }
-        OperatorShift shift = shifts.findByOperatorIdAndWorkDate(operatorId, now.toLocalDate())
-                .filter(record -> record.getStatus() == OperatorShift.Status.PRESENT)
-                .orElseThrow(() -> new IllegalArgumentException("На сегодня нужна подтверждённая смена оператора"));
-        if (now.toLocalTime().isBefore(shift.getStartsAt()) || !now.toLocalTime().isBefore(shift.getEndsAt())
-                || !answerBy.isAfter(now) || answerBy.isAfter(shift.getWorkDate().atTime(shift.getEndsAt()))) {
-            throw new IllegalArgumentException("Предложение и срок ответа должны быть в текущей смене");
-        }
-
-        var existing = offers.findAllByTaskId(taskId);
-        if (existing.stream().anyMatch(offer -> offer.getOperatorId().equals(operatorId))) {
-            throw new IllegalArgumentException("Этот оператор уже получал предложение по данной заявке");
-        }
-        if (existing.stream().anyMatch(offer -> isActionable(offer, now))) {
-            throw new IllegalArgumentException("По заявке уже ожидается ответ");
-        }
-        long inWork = tasks.findAllByOperatorIdAndStatus(operatorId, TaskStatus.ASSIGNED).stream()
-                .filter(assigned -> assigned.getStartTime() == null
-                        || !assigned.getStartTime().toLocalDate().isAfter(now.toLocalDate()))
-                .count();
-        long pending = offers.findAllByOperatorIdOrderByOfferedAtDesc(operatorId).stream()
-                .filter(offer -> isActionable(offer, now))
-                .count();
-        if (dailyLimit > 0 && inWork + pending >= dailyLimit) {
-            throw new IllegalArgumentException("У оператора нет свободных мест в дневном лимите");
-        }
-        offers.save(new TaskOffer(taskId, operatorId, now, answerBy));
-        notifications.notify(operator, NotificationType.TASK_ASSIGNED,
-                "Вам предложена заявка «" + task.getTitle() + "». Ответьте до " + answerBy.toLocalTime(),
-                "/schedule/" + taskId + "/edit");
-    }
-
-    public void declineOffer(Long taskId, Long operatorId) {
-        lockTask(taskId);
-        LocalDateTime now = LocalDateTime.now(clock);
-        TaskOffer offer = offers.findByTaskIdAndOperatorId(taskId, operatorId)
-                .filter(record -> isActionable(record, now))
-                .orElseThrow(() -> new IllegalArgumentException("Нет предложения, ожидающего ответа"));
-        offer.decline(now);
-    }
-
-    public void excuseOffer(Long taskId, Long offerId, String reason, String admin) {
-        tasks.findLockedById(taskId);
-        TaskOffer offer = offers.findById(offerId).filter(record -> taskId.equals(record.getTaskId()))
-                .orElseThrow(() -> new IllegalArgumentException("Предложение не найдено"));
-        offer.excuse(LocalDateTime.now(clock), requiredReason(reason), admin);
-    }
-
-    public long reservedOffersFor(Long operatorId, Long taskId, LocalDateTime now) {
-        return offers.findAllByOperatorIdOrderByOfferedAtDesc(operatorId).stream()
-                .filter(offer -> !offer.getTaskId().equals(taskId) && isActionable(offer, now))
-                .count();
-    }
-
-    public TaskOffer activeOffer(Long taskId, LocalDateTime now) {
-        return offers.findAllByTaskId(taskId).stream().filter(offer -> isActionable(offer, now))
-                .findFirst().orElse(null);
-    }
-
-    private boolean isActionable(TaskOffer offer, LocalDateTime now) {
-        return offer.isPendingAt(now) && shifts.findByOperatorIdAndWorkDate(offer.getOperatorId(),
-                        offer.getOfferedAt().toLocalDate())
-                .filter(shift -> shift.getStatus() == OperatorShift.Status.PRESENT)
-                .filter(shift -> !offer.getOfferedAt().toLocalTime().isBefore(shift.getStartsAt())
-                        && !offer.getAnswerBy().toLocalTime().isAfter(shift.getEndsAt()))
-                .isPresent();
-    }
-
-    public void onTaken(Long taskId, Long operatorId, LocalDateTime now) {
-        for (TaskOffer offer : offers.findAllByTaskId(taskId)) {
-            if (!isActionable(offer, now)) {
-                continue;
-            }
-            if (offer.getOperatorId().equals(operatorId)) {
-                offer.accept(now);
-            } else {
-                offer.excuse(now, "Заявку взял другой оператор до истечения срока ответа", "Система");
-            }
-        }
-    }
-
     public void onAssigned(SupportTask task, LocalDateTime now) {
         if (task.getOperator() != null && task.getEndTime() != null
                 && periods.findByTaskIdAndEndedAtIsNull(task.getId()).isEmpty()) {
@@ -192,11 +87,6 @@ public class PerformanceEvidenceService {
         periods.save(period);
     }
 
-    public void onDeclined(SupportTask task, LocalDateTime now) {
-        onReleased(task, now, false);
-        offers.findByTaskIdAndOperatorId(task.getId(), task.getOperator().getId()).ifPresent(offer -> offer.decline(now));
-    }
-
     public void onDeleted(SupportTask task, LocalDateTime now) {
         if (task.getStatus() == TaskStatus.ASSIGNED) {
             onReleased(task, now, false);
@@ -208,8 +98,6 @@ public class PerformanceEvidenceService {
                 onReleased(task, task.getCompletedAt(), true);
             }
         }
-        offers.findAllByTaskId(task.getId()).stream().filter(offer -> offer.isPendingAt(now))
-                .forEach(offer -> offer.excuse(now, "Заявка удалена до истечения срока ответа", "Система"));
     }
 
     public void requestReview(Long taskId, User requester, String reason) {

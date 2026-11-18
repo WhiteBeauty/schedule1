@@ -266,21 +266,63 @@ class SupportTaskControllerTest {
     }
 
     @Test
-    void performanceInputsAndOfferPagesRenderWithRoleChecks() throws Exception {
+    void performanceInputsAndSlaPagesRenderWithRoleChecks() throws Exception {
         mockMvc.perform(get("/admin/performance-inputs").session(webSession(adminToken, "ROLE_ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Отметка за день")));
         mockMvc.perform(get("/admin/performance-inputs").session(webSession(operatorToken, "ROLE_OPERATOR")))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/performance/offers").session(webSession(operatorToken, "ROLE_OPERATOR")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Предложенные заявки")));
         mockMvc.perform(get("/performance/" + operatorId).session(webSession(operatorToken, "ROLE_OPERATOR")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Качество закрытия")));
         mockMvc.perform(get("/schedule").param("dueSoon", "true").session(webSession(operatorToken, "ROLE_OPERATOR")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Подгорает")));
+    }
+
+    @Test
+    void adminAssignsFreeTaskWithoutResponseDeadlineAndCanChangeSlaClock() throws Exception {
+        String title = "Срочная для назначения";
+        String body = mockMvc.perform(post("/api/tasks/urgent")
+                        .header("Authorization", "Bearer " + token).contentType("application/json")
+                        .content("{\"title\":\"" + title + "\",\"durationMinutes\":15,\"department\":\"IT\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> tasks = objectMapper.readValue(body, List.class);
+        String taskId = tasks.stream().filter(task -> title.equals(task.get("title")))
+                .findFirst().orElseThrow().get("id").toString();
+
+        MockHttpSession admin = webSession(adminToken, "ROLE_ADMIN");
+        MockHttpSession operator = webSession(operatorToken, "ROLE_OPERATOR");
+        String inputs = "/admin/performance-inputs";
+        CsrfToken adminCsrf = csrfAt(inputs, admin);
+        mockMvc.perform(get(inputs).session(admin)).andExpect(content().string(containsString("Назначить заявку в работу")));
+        CsrfToken operatorCsrf = csrfAt("/schedule", operator);
+        mockMvc.perform(post(inputs + "/assign").session(operator)
+                        .param(operatorCsrf.getParameterName(), operatorCsrf.getToken())
+                        .param("taskId", taskId).param("operatorId", operatorId.toString()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(inputs + "/assign").session(admin)
+                        .param(adminCsrf.getParameterName(), adminCsrf.getToken())
+                        .param("taskId", taskId).param("operatorId", operatorId.toString()))
+                .andExpect(redirectedUrl(inputs + "?operatorId=" + operatorId));
+        mockMvc.perform(get("/api/tasks/mine").header("Authorization", "Bearer " + operatorToken))
+                .andExpect(jsonPath("$[0].id").value(Integer.valueOf(taskId)))
+                .andExpect(jsonPath("$[0].status").value("ASSIGNED"));
+        mockMvc.perform(get("/schedule").session(operator))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(title))));
+
+        String settings = "/admin/settings";
+        CsrfToken settingsCsrf = csrfAt(settings, admin);
+        mockMvc.perform(post(settings + "/sla").session(admin)
+                        .param(settingsCsrf.getParameterName(), settingsCsrf.getToken())
+                        .param("slaClock", "OPERATOR_SHIFTS").param("stageCompletionDeviationTargetHours", "0"))
+                .andExpect(redirectedUrl(settings));
+        mockMvc.perform(post("/api/tasks/" + taskId + "/complete")
+                        .header("Authorization", "Bearer " + operatorToken)).andExpect(status().isOk());
+        mockMvc.perform(get("/performance/" + operatorId).session(operator))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Отмеченные смены оператора")))
+                .andExpect(content().string(containsString("Нет данных")));
     }
 
     @Test

@@ -70,15 +70,6 @@
     </div>
     <aside class="task-detail-actions">
 
-    <section class="card form-card" th:if="${ownOffer != null}">
-        <h2>Предложение заявки</h2>
-        <p th:text="|Ответить до ${#temporals.format(ownOffer.answerBy, 'dd.MM.yyyy HH:mm')}|"></p>
-        <form th:action="@{/schedule/{id}/offer/decline(id=${task.id})}" method="post">
-            <button type="submit">Отклонить предложение</button>
-        </form>
-    </section>
-    <p class="message" th:if="${reservedForOffer}">По заявке ожидается ответ оператора.</p>
-
     <section class="card form-card" th:if="${qualityReview != null || canRequestQualityReview == true}">
         <h2>Проверка качества закрытия</h2>
         <form th:if="${qualityReview == null && canRequestQualityReview == true}"

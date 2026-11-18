@@ -20,17 +20,14 @@
             <tbody>
                 <tr><td>Сроки</td><td th:text="${#numbers.formatDecimal(performance.score.deadlines,1,3)}"></td><td
                         th:text="${performance.score.deadlineCount}"></td></tr>
-                <tr><td>Приём заявок</td><td th:text="${#numbers.formatDecimal(performance.score.acceptance,1,3)}"></td>
-                    <td th:text="${performance.score.acceptanceCount}"></td></tr>
                 <tr><td>Качество закрытия</td><td th:text="${#numbers.formatDecimal(performance.score.quality,1,3)}"></td>
                     <td th:text="${performance.score.qualityCount}"></td></tr>
             </tbody>
         </table>
-        <p th:if="${performance.score.deadlineCount &lt; 5 || performance.score.acceptanceCount &lt; 5 || performance.score.qualityCount &lt; 5}">
+        <p th:if="${performance.score.deadlineCount &lt; 5 || performance.score.qualityCount &lt; 5}">
             Предварительная оценка: недостающие наблюдения до пяти по каждому показателю имеют нейтральное значение 0,5.
         </p>
-        <p>При наличии личных предложений вес сроков 60%, приёма 25%, качества 15%.
-            Максимум 8 баллов, дополнительный предел равен 2 + 6 × доля приёма. Если личных предложений не было, вес сроков 80%, качества 20%.</p>
+        <p>Вес сроков 80%, качества закрытия 20%. Максимум 8 баллов.</p>
     </section>
     <div class="summary-cards-narrow" style="margin-top:16px;">
         <div class="card">
@@ -39,11 +36,12 @@
             <p>Завершено задач: <strong th:text="${performance.completedCount}"></strong></p>
             <p>Средний приоритет: <strong th:text="${#numbers.formatDecimal(performance.avgPriority, 1, 2)}"></strong></p>
             <p>Самооценка сложности: <strong th:text="${performance.avgComplexity != null} ? ${#numbers.formatDecimal(performance.avgComplexity, 1, 2)} : '—'"></strong></p>
-            <p>Завершено позже плана: <strong th:text="${performance.overdueCount} + ' из ' + ${performance.completedCount}"></strong></p>
+            <p>С нарушением SLA: <strong th:text="${performance.overdueCount} + ' из ' + ${performance.measuredCount}"></strong></p>
         </div>
     </div>
 
     <h2>Что сделано</h2>
+    <p th:text="|${performance.sla.clock.label}. Допустимая просрочка: ${performance.sla.toleranceHours} ч.|"></p>
     <div class="card table-scroll">
         <table>
             <thead>
@@ -54,7 +52,7 @@
                 <th>Приоритет</th>
                 <th>Сложность (самооценка)</th>
                 <th>Теоретическое завершение</th>
-                <th>Отклонение от плана</th>
+                <th>Отклонение по SLA</th>
                 <th>Завершено</th>
             </tr>
             </thead>
@@ -74,13 +72,11 @@
                     </span>
                 </td>
                 <td th:text="${task.complexity} ?: '—'"></td>
-                <td th:text="${task.endTime != null ? #temporals.format(task.endTime, 'dd.MM.yyyy HH:mm') : '—'}"></td>
-                <td>
-                    <span th:if="${task.completionDeltaMinutes != null and task.completionDeltaMinutes > 0}"
-                          class="badge badge-breach" th:text="'+' + ${task.completionDeltaMinutes} + ' мин'"></span>
-                    <span th:if="${task.completionDeltaMinutes != null and task.completionDeltaMinutes <= 0}"
-                          class="badge badge-ok" th:text="${task.completionDeltaMinutes} + ' мин'"></span>
-                    <span th:if="${task.completionDeltaMinutes == null}">—</span>
+                <td th:text="${task.completionDeadline != null ? #temporals.format(task.completionDeadline, 'dd.MM.yyyy HH:mm') : '—'}"></td>
+                <td th:with="slaResult=${performance.sla.results.get(task.id)}">
+                    <span th:if="${slaResult != null}" class="badge"
+                          th:classappend="${slaResult.minutes == null ? '' : (slaResult.breached ? 'badge-breach' : 'badge-ok')}"
+                          th:text="${slaResult.label}"></span>
                 </td>
                 <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></td>
             </tr>

@@ -2,9 +2,8 @@ package com.karyakina.service;
 
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.OperatorShift;
-import com.karyakina.domain.TaskOffer;
+import com.karyakina.domain.SlaClock;
 import com.karyakina.dto.PerformanceScore;
-import com.karyakina.repository.TaskOfferRepository;
 import com.karyakina.repository.TaskQualityReviewRepository;
 import com.karyakina.domain.TaskQualityReview;
 import java.time.LocalTime;
@@ -49,7 +48,7 @@ class OperatorPerformanceServiceTest {
     private PerformanceEvidenceService evidence;
 
     @Autowired
-    private TaskOfferRepository offers;
+    private SettingsService settings;
 
     @Autowired
     private TaskQualityReviewRepository reviews;
@@ -175,51 +174,72 @@ class OperatorPerformanceServiceTest {
     }
 
     @Test
-    void finalFormulaCoversNewcomersAndIgnoredOffers() {
-        assertEquals(4.00, PerformanceScore.calculate(0, 0, 0, 0, 0, 0).coefficient());
-        assertEquals(4.80, PerformanceScore.calculate(1, 1, 1, 1, 1, 1).coefficient());
-        assertEquals(8.00, PerformanceScore.calculate(5, 5, 5, 5, 5, 5).coefficient());
-        assertEquals(3.20, PerformanceScore.calculate(10, 10, 10, 2, 10, 10).coefficient());
-        assertEquals(2.00, PerformanceScore.calculate(10, 10, 10, 0, 10, 10).coefficient());
+    void formulaUsesOnlyDeadlinesAndQuality() {
+        assertEquals(4.00, PerformanceScore.calculate(0, 0, 0, 0).coefficient());
+        assertEquals(4.80, PerformanceScore.calculate(1, 1, 1, 1).coefficient());
+        assertEquals(8.00, PerformanceScore.calculate(5, 5, 5, 5).coefficient());
+        assertEquals(6.40, PerformanceScore.calculate(10, 10, 10, 0).coefficient());
         assertEquals(0.1767767, PerformanceScore.deadlineScore(40), 0.000001);
     }
 
     @Test
-    void missingResponsesCountAndExcusedOffersDoNot() {
-        User operator = newOperator("offers");
-        evidence.setShift(operator.getId(), baseTime.toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
-        for (long id = -1; id >= -6; id--) {
-            TaskOffer offer = new TaskOffer(id, operator.getId(), baseTime, baseTime.plusHours(1));
-            if (id == -6) {
-                offer.excuse(baseTime.plusHours(2), "Уважительная причина", "admin");
-            }
-            offers.save(offer);
-        }
-        var score = performanceService.computeFor(operator.getId()).score();
-        assertEquals(5, score.acceptanceCount());
-        assertEquals(0.0, score.acceptance());
-        assertEquals(2.0, score.coefficient());
+    void adminAssignmentImmediatelyStartsWorkAndCannotBeClaimedAgain() {
+        User operator = newOperator("target");
+        User stranger = newOperator("stranger");
+        User admin = userRepository.save(new User("adm_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
+        LocalDateTime now = LocalDateTime.now();
+        SupportTask task = taskRepository.save(new SupportTask("Прямое назначение", TaskType.URGENT, now, 10));
+        Long taskId = task.getId();
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> schedule.assignTask(taskId, operator.getId(), stranger));
+
+        schedule.assignTask(taskId, operator.getId(), admin);
+        SupportTask assigned = schedule.getTask(taskId);
+        assertEquals(TaskStatus.ASSIGNED, assigned.getStatus());
+        assertEquals(operator.getId(), assigned.getAddressedTo().getId());
+        assertEquals(operator.getId(), assigned.getOperator().getId());
+        assertTrue(assigned.getClaimedAt() != null);
+        assertTrue(schedule.getUnassignedTasks().stream().noneMatch(open -> taskId.equals(open.getId())));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> schedule.claimTask(taskId, stranger.getId()));
     }
 
     @Test
-    void personalOfferIsReservedAndAcceptedByItsOperator() {
-        User operator = newOperator("target");
-        User stranger = newOperator("stranger");
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime deadline = now.toLocalDate().atTime(23, 59, 59);
-        evidence.setShift(operator.getId(), now.toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.MIN, LocalTime.of(23, 59, 59));
-        SupportTask task = taskRepository.save(new SupportTask("Предложение", TaskType.URGENT,
-                now, 10));
-        evidence.offer(task.getId(), operator.getId(), deadline, 0);
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> schedule.claimTask(task.getId(), stranger.getId()));
-        schedule.claimTask(task.getId(), operator.getId());
-        var score = performanceService.computeFor(operator.getId()).score();
-        assertEquals(1, score.acceptanceCount());
-        assertEquals(0.6, score.acceptance(), 0.001);
-        assertEquals(operator.getId(), schedule.getTask(task.getId()).getOperator().getId());
+    void completionSlaSwitchesFromCalendarToConfirmedHoursAndRequiresAttendanceMarks() {
+        User operator = newOperator("sla");
+        LocalDateTime due = baseTime.toLocalDate().atTime(15, 0);
+        SupportTask task = new SupportTask("Расчёт SLA", TaskType.PLANNED, due.minusHours(1), 60);
+        task.setOperator(operator);
+        task.setStatus(TaskStatus.DONE);
+        task.setCompletedAt(due.plusDays(2).withHour(11));
+        task.setCompletionDueAt(due);
+        task.setStartTime(due.minusDays(1));
+        taskRepository.save(task);
+
+        settings.setCompletionSla(SlaClock.CALENDAR, 4);
+        var calendar = performanceService.computeFor(operator.getId());
+        assertEquals(44 * 60L, calendar.sla().results().get(task.getId()).minutes());
+        assertEquals(1, calendar.overdueCount());
+
+        settings.setCompletionSla(SlaClock.OPERATOR_SHIFTS, 4);
+        evidence.setShift(operator.getId(), due.toLocalDate(), OperatorShift.Status.PRESENT,
+                LocalTime.of(8, 0), LocalTime.of(16, 0));
+        evidence.setShift(operator.getId(), due.plusDays(2).toLocalDate(), OperatorShift.Status.PRESENT,
+                LocalTime.of(8, 0), LocalTime.of(12, 0));
+        var incomplete = performanceService.computeFor(operator.getId());
+        assertEquals(0, incomplete.measuredCount());
+        assertNull(incomplete.sla().results().get(task.getId()).minutes());
+
+        evidence.setShift(operator.getId(), due.plusDays(1).toLocalDate(), OperatorShift.Status.SICK, null, null);
+        var shifts = performanceService.computeFor(operator.getId());
+        assertEquals(240L, shifts.sla().results().get(task.getId()).minutes());
+        assertEquals(0, shifts.overdueCount());
+
+        settings.setCompletionSla(SlaClock.OPERATOR_SHIFTS, 0);
+        assertEquals(1, performanceService.computeFor(operator.getId()).overdueCount());
+        settings.setCompletionSla(SlaClock.CALENDAR, 4);
+        assertEquals(shifts.coefficient(), performanceService.computeFor(operator.getId()).coefficient());
     }
 
     @Test

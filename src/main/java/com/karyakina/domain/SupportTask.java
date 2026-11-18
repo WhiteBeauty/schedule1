@@ -138,6 +138,7 @@ public class SupportTask {
     private User operator;
 
     private LocalDateTime completedAt;
+    private LocalDateTime completionDueAt;
 
     /** Завершить может либо оператор, который ведёт задачу, либо создатель заявки. */
     @ManyToOne(fetch = FetchType.LAZY)
@@ -323,6 +324,15 @@ public class SupportTask {
         this.completedAt = completedAt;
     }
 
+    @Transient
+    public LocalDateTime getCompletionDeadline() {
+        return completionDueAt != null ? completionDueAt : getEndTime();
+    }
+
+    public void setCompletionDueAt(LocalDateTime completionDueAt) {
+        this.completionDueAt = completionDueAt;
+    }
+
     public User getCompletedBy() {
         return completedBy;
     }
@@ -391,10 +401,10 @@ public class SupportTask {
      */
     @Transient
     public Long getCompletionDeltaMinutes() {
-        if (completedAt == null || startTime == null) {
+        if (completedAt == null || getCompletionDeadline() == null) {
             return null;
         }
-        return Duration.between(getEndTime(), completedAt).toMinutes();
+        return Duration.between(getCompletionDeadline(), completedAt).toMinutes();
     }
 
     @Override

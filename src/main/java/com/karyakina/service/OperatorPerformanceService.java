@@ -20,14 +20,14 @@ public class OperatorPerformanceService {
 
     private final SupportTaskRepository taskRepository;
     private final UserRepository userRepository;
-    private final SettingsService settingsService;
+    private final CompletionSlaService completionSla;
     private final PerformanceScoreService scoreService;
 
     public OperatorPerformanceService(SupportTaskRepository taskRepository, UserRepository userRepository,
-                                       SettingsService settingsService, PerformanceScoreService scoreService) {
+                                       CompletionSlaService completionSla, PerformanceScoreService scoreService) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
-        this.settingsService = settingsService;
+        this.completionSla = completionSla;
         this.scoreService = scoreService;
     }
 
@@ -53,13 +53,6 @@ public class OperatorPerformanceService {
         int weightedScore = completed.stream().mapToInt(t -> t.getPriority() + 1).sum();
         double avgPriority = completedCount == 0 ? 0 : weightedScore / (double) completedCount;
 
-        int completionTargetMinutes = settingsService.getStageCompletionDeviationTargetHours() * 60;
-        int overdue = (int) completed.stream()
-                .map(SupportTask::getCompletionDeltaMinutes)
-                .filter(delta -> delta != null && delta > completionTargetMinutes)
-                .count();
-        double overdueRate = completedCount == 0 ? 0 : overdue / (double) completedCount;
-
         OptionalDouble avgComplexityOpt = completed.stream()
                 .filter(t -> t.getComplexity() != null)
                 .mapToInt(SupportTask::getComplexity)
@@ -67,7 +60,7 @@ public class OperatorPerformanceService {
         Double avgComplexity = avgComplexityOpt.isPresent() ? avgComplexityOpt.getAsDouble() : null;
 
         return new OperatorPerformance(operator.getId(), operator.getUsername(), completedCount,
-                avgPriority, avgComplexity, overdue, overdueRate, scoreService.compute(operator.getId(), completed));
+                avgPriority, avgComplexity, completionSla.calculate(operator.getId(), completed), scoreService.compute(operator.getId(), completed));
     }
 
     /** Разбор "сколько и как сделано" по клику на оператора — новые сверху. */

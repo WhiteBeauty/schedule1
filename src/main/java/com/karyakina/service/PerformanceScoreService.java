@@ -2,14 +2,12 @@ package com.karyakina.service;
 
 import com.karyakina.domain.OperatorShift;
 import com.karyakina.domain.SupportTask;
-import com.karyakina.domain.TaskOffer;
 import com.karyakina.domain.TaskQualityReview;
 import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskWorkPeriod;
 import com.karyakina.dto.PerformanceScore;
 import com.karyakina.repository.OperatorShiftRepository;
 import com.karyakina.repository.SupportTaskRepository;
-import com.karyakina.repository.TaskOfferRepository;
 import com.karyakina.repository.TaskQualityReviewRepository;
 import com.karyakina.repository.TaskWorkPeriodRepository;
 import org.springframework.stereotype.Service;
@@ -27,17 +25,15 @@ import java.util.stream.Collectors;
 @Service
 public class PerformanceScoreService {
     private final OperatorShiftRepository shifts;
-    private final TaskOfferRepository offers;
     private final TaskWorkPeriodRepository periods;
     private final TaskQualityReviewRepository reviews;
     private final SupportTaskRepository tasks;
     private final Clock clock;
 
-    public PerformanceScoreService(OperatorShiftRepository shifts, TaskOfferRepository offers,
+    public PerformanceScoreService(OperatorShiftRepository shifts,
                                    TaskWorkPeriodRepository periods, TaskQualityReviewRepository reviews,
                                    SupportTaskRepository tasks, Clock clock) {
         this.shifts = shifts;
-        this.offers = offers;
         this.periods = periods;
         this.reviews = reviews;
         this.tasks = tasks;
@@ -49,10 +45,6 @@ public class PerformanceScoreService {
         var workDays = shifts.findAllByOperatorIdOrderByWorkDateDesc(operatorId).stream()
                 .filter(shift -> shift.getStatus() == OperatorShift.Status.PRESENT)
                 .filter(shift -> shift.getWorkDate().atTime(shift.getStartsAt()).isBefore(now))
-                .toList();
-        var shiftByDate = workDays.stream().collect(Collectors.toMap(OperatorShift::getWorkDate, shift -> shift));
-        var eligibleOffers = offers.findAllByOperatorIdOrderByOfferedAtDesc(operatorId).stream()
-                .filter(offer -> eligible(offer, shiftByDate, now))
                 .toList();
         var work = new ArrayList<>(periods.findAllByOperatorId(operatorId));
         var tracked = work.stream().map(TaskWorkPeriod::getTaskId).collect(Collectors.toSet());
@@ -68,21 +60,13 @@ public class PerformanceScoreService {
             }
         }
 
-        var offerDays = eligibleOffers.stream().map(offer -> offer.getOfferedAt().toLocalDate())
-                .collect(Collectors.toSet());
         var recentWorkDays = workDays.stream()
-                .filter(shift -> offerDays.contains(shift.getWorkDate()) || work.stream().anyMatch(period ->
+                .filter(shift -> work.stream().anyMatch(period ->
                         overlaps(shift, period.getStartedAt(), period.getEndedAt() == null ? now : period.getEndedAt())))
                 .limit(20)
                 .toList();
         LocalDateTime cutoff = recentWorkDays.size() == 20
                 ? recentWorkDays.getLast().getWorkDate().atStartOfDay() : LocalDateTime.MIN;
-
-        var recentOffers = eligibleOffers.stream().filter(offer -> !offer.getOfferedAt().isBefore(cutoff))
-                .filter(offer -> offer.getAcceptedAt() != null || offer.getDeclinedAt() != null
-                        || !offer.getAnswerBy().isAfter(now)).toList();
-        long accepted = recentOffers.stream().filter(offer -> offer.getAcceptedAt() != null
-                && !offer.getAcceptedAt().isAfter(offer.getAnswerBy()) && offer.getDeclinedAt() == null).count();
 
         // Несколько периодов у одного исполнителя дают одну оценку срока на заявку.
         Map<Long, Double> lateHours = new HashMap<>();
@@ -138,20 +122,13 @@ public class PerformanceScoreService {
 
         return PerformanceScore.calculate(lateHours.size(),
                 lateHours.values().stream().mapToDouble(PerformanceScore::deadlineScore).sum(),
-                recentOffers.size(), accepted, qualityCount, correct);
-    }
-
-    private static boolean eligible(TaskOffer offer, Map<LocalDate, OperatorShift> shifts, LocalDateTime now) {
-        OperatorShift shift = shifts.get(offer.getOfferedAt().toLocalDate());
-        return shift != null && !offer.getOfferedAt().toLocalTime().isBefore(shift.getStartsAt())
-                && !offer.getAnswerBy().isAfter(shift.getWorkDate().atTime(shift.getEndsAt()))
-                && offer.getExcusedAt() == null && !offer.getOfferedAt().isAfter(now);
+                qualityCount, correct);
     }
 
     private static TaskWorkPeriod legacyPeriod(SupportTask task, boolean completed) {
         return new TaskWorkPeriod(task.getId(), task.getOperator().getId(),
                 task.getClaimedAt() != null ? task.getClaimedAt() : task.getStartTime(),
-                task.getEndTime(), completed ? task.getCompletedAt() : null, completed);
+                completed ? task.getCompletionDeadline() : task.getEndTime(), completed ? task.getCompletedAt() : null, completed);
     }
 
     private static boolean overlaps(OperatorShift shift, LocalDateTime from, LocalDateTime to) {

@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Controller
@@ -39,14 +38,11 @@ public class PerformanceEvidenceController {
         model.addAttribute("selected", selected);
         model.addAttribute("shiftStatuses", OperatorShift.Status.values());
         model.addAttribute("shifts", selected != null ? evidence.shiftsFor(selected.getId()) : java.util.List.of());
-        var offers = selected != null ? evidence.operatorOffers(selected.getId()) : java.util.List.<com.karyakina.domain.TaskOffer>of();
-        model.addAttribute("offers", offers);
         var pendingReviews = evidence.pendingReviews();
         model.addAttribute("pendingReviews", pendingReviews);
         model.addAttribute("availableReviewTaskIds", schedule.findExistingTaskIds(
                 pendingReviews.stream().map(com.karyakina.domain.TaskQualityReview::getTaskId).toList()));
-        var taskIds = java.util.stream.Stream.concat(offers.stream().map(com.karyakina.domain.TaskOffer::getTaskId),
-                        pendingReviews.stream().map(com.karyakina.domain.TaskQualityReview::getTaskId)).distinct().toList();
+        var taskIds = pendingReviews.stream().map(com.karyakina.domain.TaskQualityReview::getTaskId).toList();
         model.addAttribute("taskNumbers", schedule.taskNumbers(taskIds));
         model.addAttribute("freeTasks", schedule.getUnassignedTasks());
         return "admin-performance-inputs";
@@ -64,41 +60,12 @@ public class PerformanceEvidenceController {
         return "redirect:/admin/performance-inputs";
     }
 
-    @PostMapping("/admin/performance-inputs/offer")
-    public String offer(@RequestParam Long taskId, @RequestParam Long operatorId,
-                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime answerBy,
-                        RedirectAttributes flash) {
-        perform(() -> {
-            User operator = users.findById(operatorId).orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
-            evidence.offer(taskId, operatorId, answerBy, schedule.effectiveDailyLimit(operator));
-        }, "Предложение отправлено", flash);
+    @PostMapping("/admin/performance-inputs/assign")
+    public String assign(@RequestParam Long taskId, @RequestParam Long operatorId,
+                         Authentication auth, RedirectAttributes flash) {
+        perform(() -> schedule.assignTask(taskId, operatorId, currentUser(auth)), "Заявка назначена", flash);
         flash.addAttribute("operatorId", operatorId);
         return "redirect:/admin/performance-inputs";
-    }
-
-    @PostMapping("/admin/performance-inputs/excuse")
-    public String excuse(@RequestParam Long taskId, @RequestParam Long offerId, @RequestParam Long operatorId,
-                         @RequestParam String reason, Authentication auth, RedirectAttributes flash) {
-        perform(() -> evidence.excuseOffer(taskId, offerId, reason, auth.getName()),
-                "Предложение исключено из оценки", flash);
-        flash.addAttribute("operatorId", operatorId);
-        return "redirect:/admin/performance-inputs";
-    }
-
-    @GetMapping("/performance/offers")
-    public String offers(Authentication auth, Model model) {
-        User viewer = currentUser(auth);
-        var offers = evidence.pendingOffersFor(viewer.getId());
-        model.addAttribute("offers", offers);
-        model.addAttribute("taskNumbers", schedule.taskNumbers(offers.stream()
-                .map(com.karyakina.domain.TaskOffer::getTaskId).toList()));
-        return "performance-offers";
-    }
-
-    @PostMapping("/schedule/{id}/offer/decline")
-    public String declineOffer(@PathVariable Long id, Authentication auth, RedirectAttributes flash) {
-        perform(() -> evidence.declineOffer(id, currentUser(auth).getId()), "Ответ записан", flash);
-        return "redirect:/performance/offers";
     }
 
     @PostMapping("/schedule/{id}/quality/request")

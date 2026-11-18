@@ -36,35 +36,15 @@
         </table>
     </section>
     <section class="card form-card" th:if="${selected != null}">
-        <h2>Предложить заявку</h2>
-        <form th:if="${!#lists.isEmpty(freeTasks)}" th:action="@{/admin/performance-inputs/offer}" method="post">
+        <h2>Назначить заявку в работу</h2>
+        <form th:if="${!#lists.isEmpty(freeTasks)}" th:action="@{/admin/performance-inputs/assign}" method="post">
             <input type="hidden" name="operatorId" th:value="${selected.id}">
             <label>Свободная заявка <select name="taskId">
                 <option th:each="task : ${freeTasks}" th:value="${task.id}" th:text="|${task.number ?: '—'} · ${task.title}|"></option>
             </select></label>
-            <label>Ответить до <input type="datetime-local" name="answerBy" required></label>
-            <button type="submit">Предложить</button>
+            <button type="submit">Назначить</button>
         </form>
         <p th:if="${#lists.isEmpty(freeTasks)}">Свободных заявок нет.</p>
-        <table th:if="${!#lists.isEmpty(offers)}">
-            <thead><tr><th>Заявка</th><th>Предложена</th><th>Ответ до</th><th>Ответ</th><th>Исключение из оценки</th></tr></thead>
-            <tbody><tr th:each="offer : ${offers}">
-                <td th:text="${taskNumbers.get(offer.taskId)} ?: '—'"></td>
-                <td th:text="${#temporals.format(offer.offeredAt, 'dd.MM.yyyy HH:mm')}"></td>
-                <td th:text="${#temporals.format(offer.answerBy, 'dd.MM.yyyy HH:mm')}"></td>
-                <td th:text="${offer.declinedAt != null ? 'Отказ' : (offer.acceptedAt != null ? 'Принята' : 'Без ответа')}"></td>
-                <td>
-                    <span th:if="${offer.excusedAt != null}" th:text="|${offer.excuse} (${offer.excusedBy})|"></span>
-                    <form th:if="${offer.excusedAt == null}" th:action="@{/admin/performance-inputs/excuse}" method="post">
-                        <input type="hidden" name="taskId" th:value="${offer.taskId}">
-                        <input type="hidden" name="offerId" th:value="${offer.id}">
-                        <input type="hidden" name="operatorId" th:value="${selected.id}">
-                        <label>Причина <input name="reason" required></label>
-                        <button type="submit">Исключить</button>
-                    </form>
-                </td>
-            </tr></tbody>
-        </table>
     </section>
     <section class="card">
         <h2>Запросы на проверку качества</h2>

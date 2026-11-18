@@ -5,7 +5,6 @@ import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskHistory;
 import com.karyakina.domain.TaskHistoryAction;
 import com.karyakina.domain.TaskStatus;
-import com.karyakina.domain.TaskOffer;
 import com.karyakina.domain.TaskQualityReview;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
@@ -336,7 +335,7 @@ public class ScheduleService {
         }
 
         User decliningOperator = task.getOperator();
-        performanceEvidence.onDeclined(task, LocalDateTime.now(clock));
+        performanceEvidence.onReleased(task, LocalDateTime.now(clock), false);
         String comment = reason.trim();
         task.setOperator(null);
         task.setAddressedTo(null);
@@ -420,8 +419,18 @@ public class ScheduleService {
      */
     @Transactional
     public void claimTask(Long taskId, Long operatorId) {
-        User operator = requireOperator(operatorId);
+        takeTask(taskId, operatorId, null);
+    }
 
+    @Transactional
+    public void assignTask(Long taskId, Long operatorId, User admin) {
+        if (admin.getRole() != User.Role.ADMIN) {
+            throw new IllegalArgumentException("Назначить заявку может только администратор");
+        }
+        takeTask(taskId, operatorId, admin);
+    }
+
+    private void takeTask(Long taskId, Long operatorId, User admin) {
         SupportTask task = lockTask(taskId);
         if (task.getStatus() != TaskStatus.UNASSIGNED) {
             throw new IllegalArgumentException("Заявка уже взята или недоступна для взятия");
@@ -432,17 +441,12 @@ public class ScheduleService {
         // на тот день, куда задача в итоге встанет — иначе подсчёт "на сегодня" и
         // фактическое размещение расходятся, и лимит можно было бы обойти.
         LocalDateTime now = LocalDateTime.now(clock);
-        var activeOffer = performanceEvidence.activeOffer(taskId, now);
-        if (activeOffer != null && !activeOffer.getOperatorId().equals(operatorId)) {
-            throw new IllegalArgumentException("Заявка предложена другому оператору до " + activeOffer.getAnswerBy().toLocalTime());
-        }
         LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
 
-        operator = userRepository.findLockedById(operatorId).filter(candidate -> candidate.getRole() == User.Role.OPERATOR)
+        User operator = userRepository.findLockedById(operatorId).filter(candidate -> candidate.getRole() == User.Role.OPERATOR)
                 .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
         int limit = effectiveDailyLimit(operator);
-        long reserved = performanceEvidence.reservedOffersFor(operatorId, taskId, now);
-        if (limit > 0 && countActiveTasksOnDay(operator, placedStart.toLocalDate()) + reserved >= limit) {
+        if (limit > 0 && countActiveTasksOnDay(operator, placedStart.toLocalDate()) >= limit) {
             throw new IllegalArgumentException("Дневной лимит заявок исчерпан (" + limit + " в день)");
         }
 
@@ -452,17 +456,22 @@ public class ScheduleService {
         if (updated == 0) {
             throw new IllegalArgumentException("Заявку уже взяли — обновите список");
         }
-        performanceEvidence.onTaken(taskId, operatorId, now);
-
-        taskHistoryService.record(task, TaskHistoryAction.CLAIMED, null, operator);
+        SupportTask assigned = getTask(taskId);
+        if (admin != null) {
+            assigned.setAddressedTo(operator);
+            notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
+                    "Вам назначена заявка «" + task.getTitle() + "»", myTasksLink(task));
+        }
+        taskHistoryService.record(assigned, TaskHistoryAction.CLAIMED,
+                admin == null ? null : "Назначено оператору " + operator.getUsername(), admin == null ? operator : admin);
         if (task.getCreatedBy() != null) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_CLAIMED,
-                    "Оператор " + operator.getUsername() + " взял в работу вашу заявку «" + task.getTitle() + "»",
+                    "Ваша заявка «" + task.getTitle() + "» в работе у оператора " + operator.getUsername(),
                     myTasksLink(task));
         }
 
         resolveOverlaps();
-        performanceEvidence.onAssigned(getTask(taskId), now);
+        performanceEvidence.onAssigned(assigned, now);
     }
 
     /** Сколько активных (не DONE) задач уже стоит сегодня у оператора — для дневного лимита. */
@@ -492,10 +501,6 @@ public class ScheduleService {
         task.setType(TaskType.URGENT);
         task.setRequestedAt(LocalDateTime.now(clock));
         taskHistoryService.record(task, TaskHistoryAction.UPDATED, "Заявка переведена в срочные", actor);
-    }
-
-    public TaskOffer activeOffer(Long taskId) {
-        return performanceEvidence.activeOffer(taskId, LocalDateTime.now(clock));
     }
 
     public TaskQualityReview qualityReview(Long taskId) {
@@ -555,6 +560,7 @@ public class ScheduleService {
 
         task.setStatus(TaskStatus.DONE);
         task.setCompletedAt(LocalDateTime.now(clock));
+        task.setCompletionDueAt(theoreticalEnd);
         performanceEvidence.onReleased(task, task.getCompletedAt(), true);
         task.setCompletedBy(currentUser);
         taskHistoryService.record(task, TaskHistoryAction.COMPLETED, null, currentUser);

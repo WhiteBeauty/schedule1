@@ -41,29 +41,23 @@
     </div>
 
     <div class="card form-card">
-        <strong>Пороги по стадиям заявки</strong>
-        <p>
-            Вместо старого норматива «15 минут на реакцию» (день 48) — реалистичные
-            пороги по трём стадиям: сколько по-хорошему должно пройти от подачи
-            заявки до её одобрения, от одобрения до появления исполнителя, и
-            насколько факт.завершение может разойтись с теоретическим планом.
-            Используются в статистике и в коэффициенте оператора на
-            <a th:href="@{/performance}">странице статистики</a> — заявки
-            дольше нормы туда честно засчитываются, а не прячутся.
-        </p>
-        <form th:action="@{/admin/settings/stages}" method="post">
+        <strong>SLA завершения</strong>
+        <p>Отклонение считается от планового окончания заявки до её фактического завершения.
+            Режим смен учитывает только часы подтверждённых смен. Для дней без отметок результат не выводится.
+            Настройка применяется в статистике SLA.</p>
+        <form th:action="@{/admin/settings/sla}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
             <label>
-                Создание → одобрение, часов
-                <input type="number" name="stageApprovalTargetHours" th:value="${stageApprovalTargetHours}" min="1" required>
+                Время для расчёта
+                <select name="slaClock" required>
+                    <option th:each="clock : ${slaClocks}" th:value="${clock.name()}"
+                            th:text="${clock.label}" th:selected="${clock == slaClock}"></option>
+                </select>
             </label>
             <label>
-                Одобрение → взятие, часов
-                <input type="number" name="stageClaimTargetHours" th:value="${stageClaimTargetHours}" min="1" required>
-            </label>
-            <label>
-                Допустимое отклонение факт.завершения от плана, часов
-                <input type="number" name="stageCompletionDeviationTargetHours" th:value="${stageCompletionDeviationTargetHours}" min="1" required>
+                Допустимая просрочка, часов
+                <input type="number" name="stageCompletionDeviationTargetHours"
+                       th:value="${stageCompletionDeviationTargetHours}" min="0" required>
             </label>
             <button type="submit">Сохранить</button>
         </form>

@@ -13,9 +13,8 @@
 
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
-    <p>Коэффициент от 0 до 8 учитывает сроки, приём предложенных заявок и качество закрытия. При малой выборке оценка предварительная.</p>
-    <p th:if="${isAdmin}"><a th:href="@{/admin/performance-inputs}">Смены, предложения и проверки качества</a></p>
-    <p th:unless="${isAdmin}"><a th:href="@{/performance/offers}">Предложенные заявки</a></p>
+    <p>Коэффициент от 0 до 8 учитывает сроки и качество закрытия. При малой выборке оценка предварительная.</p>
+    <p th:if="${isAdmin}"><a th:href="@{/admin/performance-inputs}">Смены, назначения и проверки качества</a></p>
 
     <div th:if="${isAdmin}" class="card table-scroll">
         <table>
@@ -26,7 +25,7 @@
                 <th>Завершено</th>
                 <th>Средний приоритет</th>
                 <th>Самооценка сложности</th>
-                <th>Позже плана</th>
+                <th>С нарушением SLA</th>
                 <th>Коэффициент</th>
             </tr>
             </thead>
@@ -37,7 +36,7 @@
                 <td th:text="${p.completedCount}"></td>
                 <td th:text="${#numbers.formatDecimal(p.avgPriority, 1, 2)}"></td>
                 <td th:text="${p.avgComplexity != null} ? ${#numbers.formatDecimal(p.avgComplexity, 1, 2)} : '—'"></td>
-                <td th:text="${p.overdueCount} + ' из ' + ${p.completedCount}"></td>
+                <td th:text="${p.overdueCount} + ' из ' + ${p.measuredCount}"></td>
                 <td><strong th:text="${#numbers.formatDecimal(p.coefficient, 1, 2)}"></strong></td>
             </tr>
             <tr th:if="${#lists.isEmpty(operators)}">
@@ -55,7 +54,7 @@
             <p>Средний приоритет: <strong th:text="${#numbers.formatDecimal(myPerformance.avgPriority, 1, 2)}"></strong></p>
             <p>Самооценка сложности: <strong th:text="${myPerformance.avgComplexity != null} ? ${#numbers.formatDecimal(myPerformance.avgComplexity, 1, 2)} :
              '—'"></strong></p>
-            <p>Завершено позже плана: <strong th:text="${myPerformance.overdueCount} + ' из ' + ${myPerformance.completedCount}"></strong></p>
+            <p>С нарушением SLA: <strong th:text="${myPerformance.overdueCount} + ' из ' + ${myPerformance.measuredCount}"></strong></p>
             <a th:href="@{/performance/{id}(id=${myPerformance.operatorId})}">Подробный разбор →</a>
         </div>
     </div>

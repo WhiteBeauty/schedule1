@@ -1,6 +1,7 @@
 package com.karyakina.web;
 
 import com.karyakina.service.SettingsService;
+import com.karyakina.domain.SlaClock;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,8 +24,8 @@ public class AdminSettingsController {
     public String settingsPage(Model model) {
         model.addAttribute("operatorDailyTaskLimit", settingsService.getOperatorDailyTaskLimit());
         model.addAttribute("operatorLimitLookbackDays", settingsService.getOperatorLimitLookbackDays());
-        model.addAttribute("stageApprovalTargetHours", settingsService.getStageApprovalTargetHours());
-        model.addAttribute("stageClaimTargetHours", settingsService.getStageClaimTargetHours());
+        model.addAttribute("slaClock", settingsService.getSlaClock());
+        model.addAttribute("slaClocks", SlaClock.values());
         model.addAttribute("stageCompletionDeviationTargetHours", settingsService.getStageCompletionDeviationTargetHours());
         return "admin-settings";
     }
@@ -42,15 +43,13 @@ public class AdminSettingsController {
         return "redirect:/admin/settings";
     }
 
-    /** Пороги по стадиям жизненного цикла заявки (день 48) — отдельная форма, независимая от дневного лимита. */
-    @PostMapping("/stages")
-    public String updateStageTargets(@RequestParam int stageApprovalTargetHours,
-                                      @RequestParam int stageClaimTargetHours,
+    @PostMapping("/sla")
+    public String updateSla(@RequestParam SlaClock slaClock,
                                       @RequestParam int stageCompletionDeviationTargetHours,
                                       RedirectAttributes redirectAttributes) {
         try {
-            settingsService.setStageTargets(stageApprovalTargetHours, stageClaimTargetHours, stageCompletionDeviationTargetHours);
-            redirectAttributes.addFlashAttribute("settingsMessage", "Пороги сохранены");
+            settingsService.setCompletionSla(slaClock, stageCompletionDeviationTargetHours);
+            redirectAttributes.addFlashAttribute("settingsMessage", "Настройки SLA сохранены");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
         }

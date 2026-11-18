@@ -157,12 +157,8 @@ public class PageController {
             model.addAttribute("returnUrl", returnUrl(from, date));
             model.addAttribute("canPromote", scheduleService.canPromote(task, viewer));
             model.addAttribute("canComplete", canComplete(task, authentication));
-            var offer = task.getStatus() == TaskStatus.UNASSIGNED ? scheduleService.activeOffer(id) : null;
-            boolean ownOffer = offer != null && viewer.getId().equals(offer.getOperatorId());
             model.addAttribute("canClaim", viewer.getRole() == User.Role.OPERATOR
-                    && task.getStatus() == TaskStatus.UNASSIGNED && (offer == null || ownOffer));
-            model.addAttribute("ownOffer", ownOffer ? offer : null);
-            model.addAttribute("reservedForOffer", offer != null && !ownOffer);
+                    && task.getStatus() == TaskStatus.UNASSIGNED);
             if (task.getStatus() == TaskStatus.DONE && task.getOperator() != null) {
                 model.addAttribute("qualityReview", scheduleService.qualityReview(id));
                 model.addAttribute("canRequestQualityReview", isCreator || isAdmin);

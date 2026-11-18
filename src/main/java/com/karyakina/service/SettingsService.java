@@ -1,6 +1,7 @@
 package com.karyakina.service;
 
 import com.karyakina.domain.AppSetting;
+import com.karyakina.domain.SlaClock;
 import com.karyakina.repository.AppSettingRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,19 +20,10 @@ public class SettingsService {
     public static final String OPERATOR_LIMIT_LOOKBACK_DAYS_KEY = "operator.limit.lookback.days";
     public static final int DEFAULT_OPERATOR_LIMIT_LOOKBACK_DAYS = 14;
 
-    /**
-     * Пороги по стадиям жизненного цикла заявки (день 48, замена старого SLA
-     * 15/20 минут) — настраиваемые, а не захардкоженные, чтобы админ сам
-     * подбирал реалистичные нормативы под свою команду, не трогая код.
-     */
-    public static final String STAGE_APPROVAL_TARGET_HOURS_KEY = "stage.approval.target.hours";
-    public static final int DEFAULT_STAGE_APPROVAL_TARGET_HOURS = 4;
-
-    public static final String STAGE_CLAIM_TARGET_HOURS_KEY = "stage.claim.target.hours";
-    public static final int DEFAULT_STAGE_CLAIM_TARGET_HOURS = 48;
-
     public static final String STAGE_COMPLETION_DEVIATION_TARGET_HOURS_KEY = "stage.completion.deviation.target.hours";
     public static final int DEFAULT_STAGE_COMPLETION_DEVIATION_TARGET_HOURS = 4;
+
+    private static final String SLA_CLOCK_KEY = "sla.clock";
 
     private final AppSettingRepository repository;
 
@@ -47,8 +39,12 @@ public class SettingsService {
 
     @Transactional
     public void setInt(String key, int value) {
-        AppSetting setting = repository.findById(key).orElse(new AppSetting(key, null));
-        setting.setValue(String.valueOf(value));
+        setValue(key, String.valueOf(value));
+    }
+
+    private void setValue(String key, String value) {
+        AppSetting setting = repository.findById(key).orElse(new AppSetting(key, value));
+        setting.setValue(value);
         repository.save(setting);
     }
 
@@ -76,26 +72,23 @@ public class SettingsService {
         setInt(OPERATOR_LIMIT_LOOKBACK_DAYS_KEY, days);
     }
 
-    public int getStageApprovalTargetHours() {
-        return getInt(STAGE_APPROVAL_TARGET_HOURS_KEY, DEFAULT_STAGE_APPROVAL_TARGET_HOURS);
-    }
-
-    public int getStageClaimTargetHours() {
-        return getInt(STAGE_CLAIM_TARGET_HOURS_KEY, DEFAULT_STAGE_CLAIM_TARGET_HOURS);
-    }
-
     public int getStageCompletionDeviationTargetHours() {
-        return getInt(STAGE_COMPLETION_DEVIATION_TARGET_HOURS_KEY, DEFAULT_STAGE_COMPLETION_DEVIATION_TARGET_HOURS);
+        return Math.max(0, getInt(STAGE_COMPLETION_DEVIATION_TARGET_HOURS_KEY, DEFAULT_STAGE_COMPLETION_DEVIATION_TARGET_HOURS));
+    }
+
+    public SlaClock getSlaClock() {
+        return repository.findById(SLA_CLOCK_KEY).map(AppSetting::getValue)
+                .filter(SlaClock.OPERATOR_SHIFTS.name()::equals).map(value -> SlaClock.OPERATOR_SHIFTS)
+                .orElse(SlaClock.CALENDAR);
     }
 
     @Transactional
-    public void setStageTargets(int approvalHours, int claimHours, int completionDeviationHours) {
-        if (approvalHours < 1 || claimHours < 1 || completionDeviationHours < 1) {
-            throw new IllegalArgumentException("Пороги по стадиям должны быть не меньше 1 часа");
+    public void setCompletionSla(SlaClock clock, int toleranceHours) {
+        if (toleranceHours < 0) {
+            throw new IllegalArgumentException("Допустимая просрочка не может быть отрицательной");
         }
-        setInt(STAGE_APPROVAL_TARGET_HOURS_KEY, approvalHours);
-        setInt(STAGE_CLAIM_TARGET_HOURS_KEY, claimHours);
-        setInt(STAGE_COMPLETION_DEVIATION_TARGET_HOURS_KEY, completionDeviationHours);
+        setValue(SLA_CLOCK_KEY, clock.name());
+        setInt(STAGE_COMPLETION_DEVIATION_TARGET_HOURS_KEY, toleranceHours);
     }
 
     private int parseOrDefault(String value, int defaultValue) {
