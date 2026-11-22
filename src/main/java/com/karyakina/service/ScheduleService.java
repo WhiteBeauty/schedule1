@@ -195,7 +195,9 @@ public class ScheduleService {
         }
 
         if (addressedToId != null) {
-            task.setAddressedTo(requireOperator(addressedToId));
+            User addressed = requireOperator(addressedToId);
+            requirePriorityAccess(addressed, task.getPriority());
+            task.setAddressedTo(addressed);
         } else if (addressingRequired) {
             throw new IllegalArgumentException("Плановую задачу нужно адресовать конкретному оператору");
         }
@@ -237,6 +239,7 @@ public class ScheduleService {
 
         User operator = task.getAddressedTo();
         if (operator != null) {
+            requirePriorityAccess(operator, task.getPriority());
             task.setOperator(operator);
             task.setStatus(TaskStatus.ASSIGNED);
             LocalDateTime baseline = task.getType() == TaskType.URGENT ? now : task.getStartTime();
@@ -420,6 +423,9 @@ public class ScheduleService {
         task.setDurationMinutes(durationMinutes);
         task.setDurationMonths(durationMonths);
         task.setDepartment(department);
+        if (priority != task.getPriority() && task.getOperator() != null) {
+            requirePriorityAccess(task.getOperator(), priority);
+        }
         task.setPriority(priority);
         task.setDescription(description);
 
@@ -479,6 +485,7 @@ public class ScheduleService {
 
         User operator = userRepository.findLockedById(operatorId).filter(candidate -> candidate.getRole() == User.Role.OPERATOR)
                 .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
+        requirePriorityAccess(operator, task.getPriority());
         int limit = effectiveDailyLimit(operator);
         if (limit > 0 && countActiveTasksOnDay(operator, placedStart.toLocalDate()) >= limit) {
             throw new IllegalArgumentException("Дневной лимит заявок исчерпан (" + limit + " в день)");
@@ -733,7 +740,7 @@ public class ScheduleService {
         task.setApprovedAt(now);
         task.setClaimedAt(now);
 
-        task.setOperator(pickLeastLoadedOperator());
+        task.setOperator(pickLeastLoadedOperator(task.getPriority()));
         task.setStatus(TaskStatus.ASSIGNED);
         task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(task.getStartTime(), task.getDurationMinutes()));
         task.assignNumber(repository.nextPublicNumber());
@@ -768,6 +775,7 @@ public class ScheduleService {
         User operator = null;
         if (addressedToId != null) {
             operator = requireOperator(addressedToId);
+            requirePriorityAccess(operator, task.getPriority());
             task.setAddressedTo(operator);
             task.setOperator(operator);
             task.setStatus(TaskStatus.ASSIGNED);
@@ -801,6 +809,13 @@ public class ScheduleService {
         return "/my-tasks?highlight=" + task.getId();
     }
 
+    private void requirePriorityAccess(User operator, int priority) {
+        if (priority > operator.getMaxPriority()) {
+            throw new IllegalArgumentException("Допуск оператора — до приоритета " + operator.getMaxPriority()
+                    + ". Приоритет заявки — " + priority);
+        }
+    }
+
     User requireOperator(Long operatorId) {
         User user = userRepository.findById(operatorId)
                 .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
@@ -816,7 +831,7 @@ public class ScheduleService {
      * меньше всего задач в расписании (администраторы и обычные пользователи
      * заявки не ведут — см. User.Role).
      */
-    private User pickLeastLoadedOperator() {
+    private User pickLeastLoadedOperator(int priority) {
         List<User> operators = userRepository.findByRole(User.Role.OPERATOR);
         if (operators.isEmpty()) {
             throw new IllegalStateException("Нет зарегистрированных операторов — некому назначить задачу");
@@ -826,10 +841,10 @@ public class ScheduleService {
                 .filter(task -> task.getOperator() != null)
                 .collect(Collectors.groupingBy(task -> task.getOperator().getId(), Collectors.counting()));
 
-        return operators.stream()
+        return operators.stream().filter(operator -> priority <= operator.getMaxPriority())
                 .min(Comparator.comparingLong((User user) -> loadByOperatorId.getOrDefault(user.getId(), 0L))
                         .thenComparing(User::getId))
-                .orElseThrow();
+                .orElseThrow(() -> new IllegalArgumentException("Нет оператора с допуском к этому приоритету"));
     }
 
     void validateTitle(String title) {

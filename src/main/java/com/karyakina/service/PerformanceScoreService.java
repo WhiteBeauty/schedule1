@@ -6,6 +6,9 @@ import com.karyakina.domain.TaskQualityReview;
 import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskWorkPeriod;
 import com.karyakina.dto.PerformanceScore;
+import com.karyakina.dto.PerformanceTaskScore;
+import java.util.Comparator;
+import java.util.HashSet;
 import com.karyakina.repository.OperatorShiftRepository;
 import com.karyakina.repository.SupportTaskRepository;
 import com.karyakina.repository.TaskQualityReviewRepository;
@@ -102,8 +105,8 @@ public class PerformanceScoreService {
         var completedIds = closingTimes.keySet();
         Map<Long, TaskQualityReview> decisions = reviews.findAllById(completedIds).stream()
                 .collect(Collectors.toMap(TaskQualityReview::getTaskId, review -> review));
-        int qualityCount = 0;
-        int correct = 0;
+        Map<Long, Double> qualityResults = new HashMap<>();
+        Map<Long, String> qualityStatuses = new HashMap<>();
         for (var closing : closingTimes.entrySet()) {
             TaskQualityReview review = decisions.get(closing.getKey());
             LocalDateTime maturity = review == null || Boolean.FALSE.equals(review.getOperatorFault())
@@ -111,18 +114,54 @@ public class PerformanceScoreService {
             if (review != null && review.getReviewedAt() != null && maturity != null) {
                 maturity = later(maturity, review.getReviewedAt());
             }
-            if (maturity == null || maturity.isAfter(now) || maturity.isBefore(cutoff)) {
+            if (maturity == null || maturity.isAfter(now)) {
+                qualityStatuses.put(closing.getKey(), review != null && review.getOperatorFault() == null
+                        ? "Ожидает решения по переделке" : "Ожидает пяти рабочих дней после закрытия");
                 continue;
             }
-            qualityCount++;
-            if (review == null || !Boolean.TRUE.equals(review.getOperatorFault())) {
-                correct++;
+            if (maturity.isBefore(cutoff)) {
+                qualityStatuses.put(closing.getKey(), "За пределами окна оценки");
+                continue;
             }
+            boolean passed = review == null || !Boolean.TRUE.equals(review.getOperatorFault());
+            qualityResults.put(closing.getKey(), passed ? 1.0 : 0.0);
+            qualityStatuses.put(closing.getKey(), passed ? "Качество зачтено" : "Подтверждена переделка по вине исполнителя");
         }
 
-        return PerformanceScore.calculate(lateHours.size(),
-                lateHours.values().stream().mapToDouble(PerformanceScore::deadlineScore).sum(),
-                qualityCount, correct);
+        var ids = new HashSet<>(lateHours.keySet());
+        ids.addAll(closingTimes.keySet());
+        var visibleTasks = tasks.findAllById(ids).stream().collect(Collectors.toMap(SupportTask::getId, task -> task));
+        List<PerformanceTaskScore> details = ids.stream().map(id -> {
+            SupportTask task = visibleTasks.get(id);
+            Double hours = lateHours.get(id);
+            TaskWorkPeriod firstPeriod = workByTask.getOrDefault(id, List.of()).stream()
+                    .min(Comparator.comparing(TaskWorkPeriod::getStartedAt)).orElse(null);
+            boolean captured = firstPeriod != null && firstPeriod.getPriorityAtAssignment() != null
+                    && firstPeriod.getMaxPriorityAtAssignment() != null;
+            Integer priority = captured ? firstPeriod.getPriorityAtAssignment() : task != null ? task.getPriority() : null;
+            int maximum = captured ? firstPeriod.getMaxPriorityAtAssignment() : 7;
+            double weight = priority != null ? PerformanceScore.priorityWeight(priority, maximum) : 1;
+            return new PerformanceTaskScore(id, task != null ? task.getNumber() : null,
+                    task != null ? task.getTitle() : "Заявка недоступна", task != null,
+                    task != null && (task.getStatus() == TaskStatus.UNASSIGNED
+                            || (task.getOperator() != null && operatorId.equals(task.getOperator().getId()))
+                            || (task.getAddressedTo() != null && operatorId.equals(task.getAddressedTo().getId()))
+                            || (task.getCreatedBy() != null && operatorId.equals(task.getCreatedBy().getId()))),
+                    priority, maximum, weight, captured, hours,
+                    hours != null ? PerformanceScore.deadlineScore(hours) : null, qualityResults.get(id),
+                    qualityStatuses.getOrDefault(id, "Этот исполнитель не закрывал заявку"));
+        }).sorted(Comparator.comparing(PerformanceTaskScore::number, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(PerformanceTaskScore::taskId)).toList();
+        var deadlineDetails = details.stream().filter(detail -> detail.deadlineScore() != null).toList();
+        var qualityDetails = details.stream().filter(detail -> detail.qualityScore() != null).toList();
+        var score = PerformanceScore.calculateWeighted(deadlineDetails.size(),
+                deadlineDetails.stream().mapToDouble(detail -> detail.weight() * detail.deadlineScore()).sum(),
+                deadlineDetails.stream().mapToDouble(PerformanceTaskScore::weight).sum(),
+                qualityDetails.size(),
+                qualityDetails.stream().mapToDouble(detail -> detail.weight() * detail.qualityScore()).sum(),
+                qualityDetails.stream().mapToDouble(PerformanceTaskScore::weight).sum());
+        return new PerformanceScore(score.deadlines(), score.quality(), score.deadlineCount(), score.qualityCount(),
+                score.coefficient(), details);
     }
 
     private static TaskWorkPeriod legacyPeriod(SupportTask task, boolean completed) {

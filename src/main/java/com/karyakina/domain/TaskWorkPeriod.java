@@ -14,6 +14,8 @@ public class TaskWorkPeriod {
     private LocalDateTime dueAt;
     private LocalDateTime endedAt;
     private boolean completed;
+    private Integer priorityAtAssignment;
+    private Integer maxPriorityAtAssignment;
 
     protected TaskWorkPeriod() {}
 
@@ -26,6 +28,17 @@ public class TaskWorkPeriod {
         this.endedAt = endedAt;
         this.completed = completed;
     }
+
+    public TaskWorkPeriod(Long taskId, Long operatorId, LocalDateTime startedAt,
+                          LocalDateTime dueAt, LocalDateTime endedAt, boolean completed,
+                          int priorityAtAssignment, int maxPriorityAtAssignment) {
+        this(taskId, operatorId, startedAt, dueAt, endedAt, completed);
+        this.priorityAtAssignment = priorityAtAssignment;
+        this.maxPriorityAtAssignment = maxPriorityAtAssignment;
+    }
+
+    public Integer getPriorityAtAssignment() { return priorityAtAssignment; }
+    public Integer getMaxPriorityAtAssignment() { return maxPriorityAtAssignment; }
 
     public void finish(LocalDateTime now, boolean completed) {
         this.endedAt = now;

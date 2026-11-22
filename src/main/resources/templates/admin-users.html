@@ -37,6 +37,7 @@
                 <th>Новый пароль</th>
                 <th>Роль</th>
                 <th>Дневной лимит</th>
+                <th>Допуск по приоритету</th>
                 <th>Сообщение</th>
                 <th>Действия</th>
             </tr>
@@ -74,6 +75,17 @@
                             <button type="submit" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:0;font-size:11px;">сброс</button>
                         </form>
                     </span>
+                </td>
+                <td>
+                    <form th:if="${u.role.name() == 'OPERATOR'}"
+                          th:action="@{/admin/users/{id}/priority-limit(id=${u.id})}" method="post">
+                        <select name="maxPriority" th:attr="aria-label=|Максимальный приоритет пользователя ${u.username}|">
+                            <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}"
+                                    th:selected="${p == u.maxPriority}" th:text="|До ${p}|"></option>
+                        </select>
+                        <button type="submit">Сохранить допуск</button>
+                    </form>
+                    <span th:if="${u.role.name() != 'OPERATOR'}">—</span>
                 </td>
                 <td>
                     <details class="message-composer">

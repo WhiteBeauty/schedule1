@@ -72,6 +72,7 @@ public class PerformanceController {
         try {
             var slaOptions = addSlaOptions(model, clock, "/performance/" + operatorId);
             var detail = performanceService.computeDetail(operatorId, slaOptions);
+            model.addAttribute("isAdmin", isAdmin);
             model.addAttribute("performance", detail.performance());
             model.addAttribute("tasks", detail.tasks());
             model.addAttribute("slaSummary", detail.performance().sla().summary());

@@ -372,6 +372,32 @@ class SupportTaskControllerTest {
     }
 
     @Test
+    void adminSetsPriorityCapAndOperatorCannotClaimAboveIt() throws Exception {
+        MockHttpSession admin = webSession(adminToken, "ROLE_ADMIN");
+        CsrfToken csrf = csrfAt("/admin/users", admin);
+        mockMvc.perform(post("/admin/users/" + operatorId + "/priority-limit").session(admin)
+                        .param(csrf.getParameterName(), csrf.getToken()).param("maxPriority", "5"))
+                .andExpect(redirectedUrl("/admin/users"));
+        String title = "Приоритет выше допуска";
+        String body = mockMvc.perform(post("/api/tasks/urgent")
+                        .header("Authorization", "Bearer " + token).contentType("application/json")
+                        .content("{\"title\":\"" + title + "\",\"priority\":6,\"durationMinutes\":15,\"department\":\"IT\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> tasks = objectMapper.readValue(body, List.class);
+        String taskId = tasks.stream().filter(task -> title.equals(task.get("title")))
+                .findFirst().orElseThrow().get("id").toString();
+        mockMvc.perform(post("/api/tasks/" + taskId + "/claim").header("Authorization", "Bearer " + operatorToken))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/schedule/" + taskId + "/edit").session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ваш допуск")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">Взять в работу</button>"))));
+        mockMvc.perform(get("/performance/" + operatorId).session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Какие заявки вошли в коэффициент")));
+    }
+
+    @Test
     void qualityReviewRequestAndAdminDecisionGoThroughWebForms() throws Exception {
         Object id = addAdminPlannedTask("Проверка качества", weekday(2), operatorId).get("id");
         mockMvc.perform(post("/api/tasks/" + id + "/complete")

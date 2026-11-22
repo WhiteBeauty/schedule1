@@ -81,7 +81,7 @@ public class PerformanceEvidenceService {
         if (task.getOperator() != null && task.getEndTime() != null
                 && periods.findByTaskIdAndEndedAtIsNull(task.getId()).isEmpty()) {
             periods.save(new TaskWorkPeriod(task.getId(), task.getOperator().getId(),
-                    now, task.getEndTime(), null, false));
+                    now, task.getEndTime(), null, false, task.getPriority(), task.getOperator().getMaxPriority()));
         }
     }
 

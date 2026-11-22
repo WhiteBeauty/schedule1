@@ -75,6 +75,17 @@ public class AdminUserController {
     }
 
     /** Ручная правка индивидуального лимита оператора (день 55) — держится, пока админ сам не поменяет. */
+    @PostMapping("/{id}/priority-limit")
+    public String setPriorityLimit(@PathVariable Long id, @RequestParam int maxPriority, RedirectAttributes flash) {
+        try {
+            userAdminService.setPriorityLimit(id, maxPriority);
+            flash.addFlashAttribute("settingsMessage", "Допуск по приоритету сохранён");
+        } catch (IllegalArgumentException exception) {
+            flash.addFlashAttribute("settingsError", exception.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
     @PostMapping("/{id}/limit")
     public String setLimit(@PathVariable Long id, @RequestParam int dailyTaskLimit, RedirectAttributes redirectAttributes) {
         try {

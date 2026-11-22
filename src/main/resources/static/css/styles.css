@@ -1458,3 +1458,6 @@ button:disabled, .btn:disabled {
 
 .shift-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.25rem; align-items: start; }
 .shift-forms .card { margin-top: 0; min-width: 0; }
+
+.score-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.score-legacy { display: block; color: var(--muted); font-size: .75rem; }

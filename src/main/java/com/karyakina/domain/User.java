@@ -47,6 +47,7 @@ public class User {
      * админ сам её не поменяет (её прямая просьба).
      */
     private Integer dailyTaskLimit;
+    private Integer maxPriority;
 
     @ColumnDefault("false")
     private boolean limitManuallySet;
@@ -93,6 +94,17 @@ public class User {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public int getMaxPriority() {
+        return maxPriority != null ? maxPriority : 7;
+    }
+
+    public void setMaxPriority(int maxPriority) {
+        if (maxPriority < 0 || maxPriority > 7) {
+            throw new IllegalArgumentException("Допуск по приоритету должен быть от 0 до 7");
+        }
+        this.maxPriority = maxPriority;
     }
 
     public Integer getDailyTaskLimit() {

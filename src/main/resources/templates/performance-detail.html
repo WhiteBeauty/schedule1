@@ -29,7 +29,10 @@
         <p th:if="${performance.score.deadlineCount &lt; 5 || performance.score.qualityCount &lt; 5}">
             Предварительная оценка: недостающие заявки до пяти по каждому показателю имеют нейтральное значение 0,5.
         </p>
-        <p>Вес сроков 80%, качества закрытия 20%. Максимум 8 баллов.</p>
+        <p>Итог = 8 × (0,80 × сроки + 0,20 × качество). Максимум 8 баллов.</p>
+        <p>Вес заявки = 1 + 7 × приоритет / допуск исполнителя при взятии. При допуске 0 вес равен 1.
+            Сначала считается средняя оценка с этими весами, затем при выборке меньше пяти
+            она дополняется нейтральными значениями 0,5.</p>
     </section>
     <div class="summary-cards-narrow" style="margin-top:16px;">
         <div class="card">
@@ -40,6 +43,35 @@
             <p>Самооценка сложности: <strong th:text="${performance.avgComplexity != null} ? ${#numbers.formatDecimal(performance.avgComplexity, 1, 2)} : '—'"></strong></p>
             <p>С нарушением SLA: <strong th:text="${performance.overdueCount} + ' из ' + ${performance.measuredCount}"></strong></p>
         </div>
+    </div>
+
+    <h2>Какие заявки вошли в коэффициент</h2>
+    <p>Для новых назначений приоритет и допуск сохранены на момент взятия.
+        У старых записей использован текущий приоритет заявки и исходный допуск 7.
+        Для недоступной старой заявки без снимка применяется вес 1.</p>
+    <p>Просрочка считается в часах подтверждённых смен. Открытая просроченная заявка также влияет на оценку сроков.
+        Оценка срока одной заявки равна 2 в степени −h/16, где h — рабочие часы просрочки.</p>
+    <div class="card table-scroll">
+        <table>
+            <thead><tr><th>№</th><th>Заявка</th><th>Приоритет / допуск</th><th>Вес</th><th>Просрочка, рабочих часов</th>
+                <th>Оценка срока</th><th>Оценка качества</th><th>Учёт качества</th></tr></thead>
+            <tbody>
+                <tr th:each="item : ${performance.score.details}" class="task-row" tabindex="0">
+                    <td class="task-number" th:text="${item.number} ?: '—'"></td>
+                    <td><span th:text="${item.title}"></span>
+                        <a th:if="${item.available and (isAdmin == true or item.ownAccess)}" class="task-open-link"
+                           th:href="@{/schedule/{id}/edit(id=${item.taskId}, from='performance')}">Открыть</a></td>
+                    <td><span class="score-number" th:text="${item.priority != null ? item.priority + ' / ' + item.maximumPriority : '—'}"></span>
+                        <small th:unless="${item.capturedPriority}" class="score-legacy">Старые данные</small></td>
+                    <td class="score-number" th:text="${#numbers.formatDecimal(item.weight, 1, 2)}"></td>
+                    <td class="score-number" th:text="${item.workingHoursLate != null ? #numbers.formatDecimal(item.workingHoursLate, 1, 2) : '—'}"></td>
+                    <td class="score-number" th:text="${item.deadlineScore != null ? #numbers.formatDecimal(item.deadlineScore, 1, 3) : '—'}"></td>
+                    <td class="score-number" th:text="${item.qualityScore != null ? #numbers.formatDecimal(item.qualityScore, 1, 0) : '—'}"></td>
+                    <td th:text="${item.qualityStatus}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(performance.score.details)}"><td colspan="8">Пока нет заявок для расчёта.</td></tr>
+            </tbody>
+        </table>
     </div>
 
     <h2>Что сделано</h2>

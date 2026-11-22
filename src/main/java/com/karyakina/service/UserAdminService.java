@@ -41,7 +41,16 @@ public class UserAdminService {
     }
 
     public List<User> getAllUsers() {
-        return repository.findAll();
+        return repository.findAll().stream().sorted(java.util.Comparator.comparing(User::getUsername)
+                .thenComparing(User::getId)).toList();
+    }
+
+    @Transactional
+    public void setPriorityLimit(Long operatorId, int maximum) {
+        User user = repository.findLockedById(operatorId)
+                .filter(candidate -> candidate.getRole() == User.Role.OPERATOR)
+                .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
+        user.setMaxPriority(maximum);
     }
 
     @Transactional

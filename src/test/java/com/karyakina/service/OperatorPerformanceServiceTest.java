@@ -120,6 +120,75 @@ class OperatorPerformanceServiceTest {
     @Autowired
     private org.springframework.transaction.PlatformTransactionManager transactions;
 
+    @Autowired
+    private UserAdminService userAdmin;
+
+    @Autowired
+    private com.karyakina.repository.TaskWorkPeriodRepository workPeriods;
+
+    @Test
+    void relativePriorityWeightsRespectEachOperatorsAllowedRange() {
+        assertEquals(8.0, PerformanceScore.priorityWeight(5, 5));
+        assertEquals(8.0, PerformanceScore.priorityWeight(7, 7));
+        assertEquals(1.0, PerformanceScore.priorityWeight(0, 0));
+        assertEquals(8.0, PerformanceScore.calculateWeighted(5, 40, 40, 5, 40, 40).coefficient());
+        assertEquals(4.8, PerformanceScore.calculateWeighted(1, 8, 8, 1, 8, 8).coefficient());
+        assertEquals(5.87, PerformanceScore.calculateWeighted(5, 8, 12, 5, 12, 12).coefficient());
+    }
+
+    @Test
+    void priorityLimitAppliesToClaimAndAssignmentAndSnapshotsSurviveLimitChanges() {
+        User operator = newOperator("priority_cap");
+        userAdmin.setPriorityLimit(operator.getId(), 5);
+        SupportTask forbidden = new SupportTask("Выше допуска", TaskType.URGENT, LocalDateTime.now(), 60);
+        forbidden.setPriority(6);
+        taskRepository.save(forbidden);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> schedule.claimTask(forbidden.getId(), operator.getId()));
+        assertEquals(TaskStatus.UNASSIGNED, forbidden.getStatus());
+        User admin = userRepository.save(new User("cap_admin_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> schedule.assignTask(forbidden.getId(), operator.getId(), admin));
+
+        SupportTask allowed = new SupportTask("В пределах допуска", TaskType.URGENT, LocalDateTime.now(), 60);
+        allowed.setPriority(5);
+        allowed.setDepartment("IT");
+        schedule.addUrgentTask(allowed, operator.getId());
+        var period = workPeriods.findByTaskIdAndEndedAtIsNull(allowed.getId()).orElseThrow();
+        assertEquals(5, period.getPriorityAtAssignment());
+        assertEquals(5, period.getMaxPriorityAtAssignment());
+        userAdmin.setPriorityLimit(operator.getId(), 7);
+        allowed.setPriority(0);
+        allowed.setCompletedAt(LocalDateTime.now());
+        allowed.setStatus(TaskStatus.DONE);
+        evidence.onReleased(allowed, allowed.getCompletedAt(), true);
+        var details = performanceService.computeFor(operator.getId()).score().details();
+        var detail = details.stream().filter(item -> allowed.getId().equals(item.taskId())).findFirst().orElseThrow();
+        assertEquals(5, detail.priority());
+        assertEquals(5, detail.maximumPriority());
+        assertEquals(8, detail.weight());
+        assertTrue(detail.capturedPriority());
+    }
+
+    @Test
+    void historicalScoreDoesNotOfferAccessToAnotherOperatorsCurrentTask() {
+        User former = newOperator("former");
+        User current = newOperator("current");
+        SupportTask task = new SupportTask("Передана другому исполнителю", TaskType.PLANNED, baseTime, 60);
+        task.setOperator(current);
+        task.setStatus(TaskStatus.ASSIGNED);
+        taskRepository.save(task);
+        workPeriods.save(new com.karyakina.domain.TaskWorkPeriod(task.getId(), former.getId(),
+                baseTime, baseTime.plusHours(1), baseTime.plusHours(3), false, 3, 7));
+        evidence.setShift(former.getId(), baseTime.toLocalDate(), OperatorShift.Status.PRESENT,
+                LocalTime.of(8, 0), LocalTime.of(16, 0));
+        var details = performanceService.computeFor(former.getId()).score().details();
+        var detail = details.stream().filter(item -> task.getId().equals(item.taskId())).findFirst().orElseThrow();
+        assertTrue(detail.available());
+        org.junit.jupiter.api.Assertions.assertFalse(detail.ownAccess());
+    }
+
     private final LocalDateTime baseTime = LocalDateTime.now()
             .minusDays(14).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
             .toLocalDate().atTime(9, 0);
@@ -338,6 +407,9 @@ class OperatorPerformanceServiceTest {
         var score = performanceService.computeFor(operator.getId()).score();
         assertEquals(1, score.deadlineCount());
         assertEquals((2 + Math.pow(2, -0.5)) / 5, score.deadlines(), 0.001);
+        var detail = score.details().stream().filter(item -> task.getId().equals(item.taskId())).findFirst().orElseThrow();
+        assertEquals(8.0, detail.workingHoursLate(), 0.001);
+        assertEquals(Math.pow(2, -0.5), detail.deadlineScore(), 0.001);
     }
 
     private int indexOfUsername(List<OperatorPerformance> all, String username) {

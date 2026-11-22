@@ -157,9 +157,12 @@ public class PageController {
             model.addAttribute("returnUrl", returnUrl(from, date));
             model.addAttribute("canPromote", scheduleService.canPromote(task, viewer));
             model.addAttribute("canComplete", canComplete(task, authentication));
+            model.addAttribute("priorityAccessDenied", viewer.getRole() == User.Role.OPERATOR
+                    && task.getStatus() == TaskStatus.UNASSIGNED && task.getPriority() > viewer.getMaxPriority());
+            model.addAttribute("maxPriority", viewer.getMaxPriority());
             model.addAttribute("absenceWarning", scheduleService.absenceWarning(viewer.getId()));
             model.addAttribute("canClaim", viewer.getRole() == User.Role.OPERATOR
-                    && task.getStatus() == TaskStatus.UNASSIGNED);
+                    && task.getStatus() == TaskStatus.UNASSIGNED && task.getPriority() <= viewer.getMaxPriority());
             if (task.getStatus() == TaskStatus.DONE && task.getOperator() != null) {
                 model.addAttribute("qualityReview", scheduleService.qualityReview(id));
                 model.addAttribute("canRequestQualityReview", isCreator || isAdmin);
