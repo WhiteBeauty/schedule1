@@ -150,6 +150,6 @@ class ScheduleServiceAddressingTest {
     }
 
     private LocalDateTime saturday() {
-        return nineAm.minusDays(2);
+        return nineAm.plusDays(5);
     }
 }

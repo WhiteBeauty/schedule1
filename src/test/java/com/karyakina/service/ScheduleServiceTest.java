@@ -44,6 +44,52 @@ class ScheduleServiceTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private com.karyakina.repository.SupportTaskRepository tasks;
+
+    @Autowired
+    private TaskHistoryService history;
+
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactions;
+
+    @Test
+    void unfinishedHoursCarryFirstIntoNextDayWithoutResettingDeadlineAndRetryIsIdempotent() {
+        User operator = userRepository.save(new User("carry_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+        LocalDateTime yesterday = LocalDateTime.of(2026, 11, 21, 15, 0);
+        SupportTask unfinished = new SupportTask("Остаток", TaskType.PLANNED, yesterday, 180);
+        unfinished.setOperator(operator);
+        unfinished.setStatus(com.karyakina.domain.TaskStatus.ASSIGNED);
+        tasks.save(unfinished);
+        SupportTask following = new SupportTask("Следующая", TaskType.URGENT, yesterday.plusDays(1).withHour(8), 60);
+        following.setOperator(operator);
+        following.setStatus(com.karyakina.domain.TaskStatus.ASSIGNED);
+        tasks.save(following);
+        SupportTask overdueDays = new SupportTask("Пять дней", TaskType.PLANNED, yesterday.minusDays(6), 5 * 1440);
+        overdueDays.setOperator(operator);
+        overdueDays.setStatus(com.karyakina.domain.TaskStatus.ASSIGNED);
+        tasks.save(overdueDays);
+        LocalDateTime originalDeadline = unfinished.getEndTime();
+        Clock nextMorning = Clock.fixed(yesterday.plusDays(1).withHour(8)
+                .atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
+        var carry = new TaskCarryoverService(tasks, userRepository, history, transactions, nextMorning);
+        carry.carryOver();
+
+        assertEquals(120, unfinished.getDurationMinutes());
+        assertEquals(yesterday.plusDays(1).withHour(8), unfinished.getStartTime());
+        assertEquals(yesterday.plusDays(1).withHour(10), following.getStartTime());
+        assertEquals(originalDeadline, unfinished.getCompletionDeadline());
+        assertEquals(yesterday.minusDays(6), overdueDays.getStartTime());
+        assertEquals(5 * 1440, overdueDays.getDurationMinutes());
+        carry.carryOver();
+        assertEquals(120, unfinished.getDurationMinutes());
+        assertEquals(yesterday.plusDays(1).withHour(10), following.getStartTime());
+        scheduleService.completeTask(overdueDays.getId(), operator.getId());
+        assertEquals(yesterday.plusDays(1).withHour(8), unfinished.getStartTime());
+        assertEquals(originalDeadline, unfinished.getCompletionDeadline());
+    }
+
     /** Фиксированные часы — иначе тесты на SLA были бы недетерминированными в зависимости от реального времени запуска. */
     @TestConfiguration
     static class FixedClockConfig {

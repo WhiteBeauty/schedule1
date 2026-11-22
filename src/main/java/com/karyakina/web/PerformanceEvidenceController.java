@@ -20,12 +20,14 @@ public class PerformanceEvidenceController {
     private final PerformanceEvidenceService evidence;
     private final ScheduleService schedule;
     private final UserRepository users;
+    private final java.time.Clock clock;
 
     public PerformanceEvidenceController(PerformanceEvidenceService evidence, ScheduleService schedule,
-                                         UserRepository users) {
+                                         UserRepository users, java.time.Clock clock) {
         this.evidence = evidence;
         this.schedule = schedule;
         this.users = users;
+        this.clock = clock;
     }
 
     @GetMapping("/admin/performance-inputs")
@@ -36,8 +38,7 @@ public class PerformanceEvidenceController {
                 : operators.stream().filter(user -> operatorId.equals(user.getId())).findFirst().orElse(null);
         model.addAttribute("operators", operators);
         model.addAttribute("selected", selected);
-        model.addAttribute("shiftStatuses", OperatorShift.Status.values());
-        model.addAttribute("shifts", selected != null ? evidence.shiftsFor(selected.getId()) : java.util.List.of());
+
         var pendingReviews = evidence.pendingReviews();
         model.addAttribute("pendingReviews", pendingReviews);
         model.addAttribute("availableReviewTaskIds", schedule.findExistingTaskIds(
@@ -48,7 +49,21 @@ public class PerformanceEvidenceController {
         return "admin-performance-inputs";
     }
 
-    @PostMapping("/admin/performance-inputs/shift")
+    @GetMapping("/admin/shifts")
+    public String shifts(@RequestParam(required = false) Long operatorId, Model model) {
+        var operators = users.findByRole(User.Role.OPERATOR).stream()
+                .sorted(java.util.Comparator.comparing(User::getUsername).thenComparing(User::getId)).toList();
+        User selected = operatorId == null ? operators.stream().findFirst().orElse(null)
+                : operators.stream().filter(user -> operatorId.equals(user.getId())).findFirst().orElse(null);
+        model.addAttribute("operators", operators);
+        model.addAttribute("selected", selected);
+        model.addAttribute("shiftStatuses", OperatorShift.Status.values());
+        model.addAttribute("shifts", selected != null ? evidence.shiftsFor(selected.getId()) : java.util.List.of());
+        model.addAttribute("today", LocalDate.now(clock));
+        return "admin-shifts";
+    }
+
+    @PostMapping({"/admin/shifts", "/admin/performance-inputs/shift"})
     public String shift(@RequestParam Long operatorId,
                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate workDate,
                         @RequestParam OperatorShift.Status status,
@@ -57,7 +72,7 @@ public class PerformanceEvidenceController {
                         RedirectAttributes flash) {
         perform(() -> evidence.setShift(operatorId, workDate, status, start, end), "Отметка сохранена", flash);
         flash.addAttribute("operatorId", operatorId);
-        return "redirect:/admin/performance-inputs";
+        return "redirect:/admin/shifts";
     }
 
     @PostMapping("/admin/performance-inputs/assign")

@@ -329,6 +329,11 @@ public class SupportTask {
         return completionDueAt != null ? completionDueAt : getEndTime();
     }
 
+    @Transient
+    public boolean isCarriedOver() {
+        return completionDueAt != null && status == TaskStatus.ASSIGNED;
+    }
+
     public void setCompletionDueAt(LocalDateTime completionDueAt) {
         this.completionDueAt = completionDueAt;
     }
@@ -373,7 +378,10 @@ public class SupportTask {
     @Transient
     public LocalDateTime getEndTime() {
         if (startTime == null) return null;
-        return durationMonths == null ? startTime.plusMinutes(durationMinutes) : startTime.plusMonths(durationMonths);
+        if (durationMonths != null) return startTime.plusMonths(durationMonths);
+        return durationMinutes < 1440
+                ? com.karyakina.service.WorkCalendar.addWorkingMinutes(startTime, durationMinutes)
+                : startTime.plusMinutes(durationMinutes);
     }
 
     /** Стадия 1: создание → одобрение, в минутах. Null, пока submittedAt или approvedAt не заданы. */

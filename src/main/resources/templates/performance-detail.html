@@ -18,7 +18,7 @@
     <section class="card">
         <h2>Из чего складывается коэффициент</h2>
         <table>
-            <thead><tr><th>Показатель</th><th>Доля</th><th>Наблюдений</th></tr></thead>
+            <thead><tr><th>Показатель</th><th>Доля</th><th>Учтено заявок</th></tr></thead>
             <tbody>
                 <tr><td>Сроки</td><td th:text="${#numbers.formatDecimal(performance.score.deadlines,1,3)}"></td><td
                         th:text="${performance.score.deadlineCount}"></td></tr>
@@ -27,7 +27,7 @@
             </tbody>
         </table>
         <p th:if="${performance.score.deadlineCount &lt; 5 || performance.score.qualityCount &lt; 5}">
-            Предварительная оценка: недостающие наблюдения до пяти по каждому показателю имеют нейтральное значение 0,5.
+            Предварительная оценка: недостающие заявки до пяти по каждому показателю имеют нейтральное значение 0,5.
         </p>
         <p>Вес сроков 80%, качества закрытия 20%. Максимум 8 баллов.</p>
     </section>

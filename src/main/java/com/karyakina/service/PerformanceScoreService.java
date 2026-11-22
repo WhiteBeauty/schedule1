@@ -128,7 +128,7 @@ public class PerformanceScoreService {
     private static TaskWorkPeriod legacyPeriod(SupportTask task, boolean completed) {
         return new TaskWorkPeriod(task.getId(), task.getOperator().getId(),
                 task.getClaimedAt() != null ? task.getClaimedAt() : task.getStartTime(),
-                completed ? task.getCompletionDeadline() : task.getEndTime(), completed ? task.getCompletedAt() : null, completed);
+                task.getCompletionDeadline(), completed ? task.getCompletedAt() : null, completed);
     }
 
     private static boolean overlaps(OperatorShift shift, LocalDateTime from, LocalDateTime to) {

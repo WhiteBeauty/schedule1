@@ -24,6 +24,10 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
     @Query("select t from SupportTask t where t.id = :id")
     Optional<SupportTask> findLockedById(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from SupportTask t where t.operator.id = :operatorId and t.status = com.karyakina.domain.TaskStatus.ASSIGNED order by t.startTime, t.id")
+    List<SupportTask> findAssignedForUpdate(@Param("operatorId") Long operatorId);
+
     List<SupportTask> findAllByOrderByStartTimeAsc();
 
     List<SupportTask> findAllByStartTimeBetween(LocalDateTime from, LocalDateTime to);

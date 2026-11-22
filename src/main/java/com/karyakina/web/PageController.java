@@ -289,6 +289,9 @@ public class PageController {
         if ("month".equals(from)) {
             return "/schedule/calendar/month" + dateQuery;
         }
+        if ("mytasks-due-soon".equals(from)) {
+            return "/my-tasks?tab=due-soon";
+        }
         if ("mytasks-completed".equals(from)) {
             return "/my-tasks?tab=completed";
         }

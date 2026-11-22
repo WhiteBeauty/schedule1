@@ -70,9 +70,10 @@ class WorkCalendarTest {
     }
 
     @Test
-    void anyDaySaturdayOverflowMovesToSundayNotMonday() {
+    void anyDaySaturdayWorkCanContinueOnSunday() {
         LocalDateTime saturdayLate = monday9am.plusDays(5).withHour(15).withMinute(45);
         LocalDateTime result = WorkCalendar.fitIntoWorkingWindowAnyDay(saturdayLate, 30);
-        assertEquals(monday9am.plusDays(6).withHour(8).withMinute(0), result);
+        assertEquals(saturdayLate, result);
+        assertEquals(monday9am.plusDays(6).withHour(8).withMinute(15), WorkCalendar.addWorkingMinutes(result, 30));
     }
 }

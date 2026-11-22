@@ -23,11 +23,14 @@
             <div class="day-header" th:text="${dayLabels.get(day)}"></div>
 
             <a class="task-card" th:each="task : ${tasksByDay.get(day)}"
-               th:classappend="(${task.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${task.status.name() == 'DONE'} ? ' task-done' : '')"
+               th:classappend="(${task.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${task.status.name() == 'DONE'} ? ' task-done' : '')
+               + (${task.status.name() == 'ASSIGNED' and task.completionDeadline.isBefore(calendarNow)} ? ' task-overdue' : '')"
                th:href="@{/schedule/{id}/edit(id=${task.id}, from='week', date=${weekStart})}">
                 <div class="time"
-                     th:text="${#temporals.format(task.startTime, 'HH:mm')} + '–' + ${#temporals.format(task.endTime, 'HH:mm')}"></div>
-                <div th:text="${task.title}"></div>
+                     th:text="${task.durationMonths != null or task.durationMinutes >= 1440 ? task.durationLabel :
+                         #temporals.format(task.startTime, 'HH:mm') + '–' + #temporals.format(task.endTime, 'HH:mm')}"></div>
+                <div th:text="|№${task.number} · ${task.title}|"></div>
+                <span class="badge badge-breach" th:if="${task.status.name() == 'ASSIGNED' and task.completionDeadline.isBefore(calendarNow)}">Просрочена</span>
                 <div style="opacity:.7;" th:text="${task.operatorUsername}"></div>
             </a>
 

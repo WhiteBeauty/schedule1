@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/main :: page('admin-shifts', ~{::top}, ~{::right}, ~{::content})}">
+<body>
+<div th:fragment="top" class="topbar-left"><span class="topbar-title">Смены операторов</span></div>
+<div th:fragment="right"></div>
+<div th:fragment="content" class="app-content">
+    <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
+    <div class="message error" th:if="${importError}" th:text="${importError}"></div>
+    <form th:action="@{/admin/shifts}" method="get" class="card filter-form">
+        <label>Оператор
+            <select name="operatorId" required>
+                <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"
+                        th:selected="${selected != null and op.id == selected.id}"></option>
+            </select>
+        </label>
+        <button type="submit">Открыть</button>
+    </form>
+    <p th:if="${#lists.isEmpty(operators)}">Пока нет операторов.</p>
+    <section class="card form-card" th:if="${selected != null}">
+        <h2>Отметка за день</h2>
+        <form th:action="@{/admin/shifts}" method="post">
+            <input type="hidden" name="operatorId" th:value="${selected.id}">
+            <label>Дата <input type="date" name="workDate" th:value="${today}" required></label>
+            <label>Статус <select name="status">
+                <option th:each="status : ${shiftStatuses}" th:value="${status}" th:text="${status.label}"></option>
+            </select></label>
+            <label>Начало смены <input type="time" name="start" value="08:00"></label>
+            <label>Конец смены <input type="time" name="end" value="16:00"></label>
+            <button type="submit">Сохранить отметку</button>
+        </form>
+        <table th:if="${!#lists.isEmpty(shifts)}">
+            <thead><tr><th>Дата</th><th>Статус</th><th>Начало</th><th>Конец</th></tr></thead>
+            <tbody><tr th:each="shift : ${shifts}">
+                <td th:text="${shift.workDate}"></td><td th:text="${shift.status.label}"></td>
+                <td th:text="${shift.startsAt} ?: '—'"></td><td th:text="${shift.endsAt} ?: '—'"></td>
+            </tr></tbody>
+        </table>
+    </section>
+
+</div>
+</body>
+</html>

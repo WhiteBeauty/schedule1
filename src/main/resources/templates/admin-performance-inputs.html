@@ -16,26 +16,6 @@
         <button type="submit">Открыть</button>
     </form>
     <section class="card form-card" th:if="${selected != null}">
-        <h2>Отметка за день</h2>
-        <form th:action="@{/admin/performance-inputs/shift}" method="post">
-            <input type="hidden" name="operatorId" th:value="${selected.id}">
-            <label>Дата <input type="date" name="workDate" required></label>
-            <label>Статус <select name="status">
-                <option th:each="status : ${shiftStatuses}" th:value="${status}" th:text="${status.label}"></option>
-            </select></label>
-            <label>Начало смены <input type="time" name="start" value="08:00"></label>
-            <label>Конец смены <input type="time" name="end" value="16:00"></label>
-            <button type="submit">Сохранить отметку</button>
-        </form>
-        <table th:if="${!#lists.isEmpty(shifts)}">
-            <thead><tr><th>Дата</th><th>Статус</th><th>Начало</th><th>Конец</th></tr></thead>
-            <tbody><tr th:each="shift : ${shifts}">
-                <td th:text="${shift.workDate}"></td><td th:text="${shift.status.label}"></td>
-                <td th:text="${shift.startsAt} ?: '—'"></td><td th:text="${shift.endsAt} ?: '—'"></td>
-            </tr></tbody>
-        </table>
-    </section>
-    <section class="card form-card" th:if="${selected != null}">
         <h2>Назначить заявку в работу</h2>
         <form th:if="${!#lists.isEmpty(freeTasks)}" th:action="@{/admin/performance-inputs/assign}" method="post">
             <input type="hidden" name="operatorId" th:value="${selected.id}">

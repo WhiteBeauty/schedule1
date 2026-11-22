@@ -62,20 +62,30 @@ public final class WorkCalendar {
         return candidate;
     }
 
-    /**
-     * Та же логика, что {@link #fitIntoWorkingWindow}, но не пропускает выходные —
-     * час 08:00-16:00 считается рабочим окном независимо от дня недели. Нужно для
-     * "Взять" по выходным (день 35, по просьбе Елизаветы) — создание новых заявок
-     * на выходные по-прежнему запрещено (день 24), это только про уже существующую
-     * неадресованную заявку, которую оператор решил взять не в будний день.
-     */
+    /** Начало в окне 08:00–16:00 любого дня. Остаток короткой работы продолжается в следующую смену. */
     public static LocalDateTime fitIntoWorkingWindowAnyDay(LocalDateTime start, int durationMinutes) {
-        LocalDateTime candidate = nextWorkingHourAnyDay(start);
-        if (durationMinutes <= WORK_DAY_MINUTES
-                && candidate.plusMinutes(durationMinutes).isAfter(candidate.toLocalDate().atTime(WORK_END))) {
-            return candidate.toLocalDate().plusDays(1).atTime(WORK_START);
+        return nextWorkingHourAnyDay(start);
+    }
+
+    public static LocalDateTime addWorkingMinutes(LocalDateTime start, int minutes) {
+        LocalDateTime beginning = nextWorkingHourAnyDay(start);
+        long available = Duration.between(beginning, beginning.toLocalDate().atTime(WORK_END)).toMinutes();
+        if (minutes <= available) {
+            return beginning.plusMinutes(minutes);
         }
-        return candidate;
+        long remaining = minutes - available;
+        return beginning.toLocalDate().plusDays(1 + (remaining - 1) / WORK_DAY_MINUTES)
+                .atTime(WORK_START).plusMinutes((remaining - 1) % WORK_DAY_MINUTES + 1);
+    }
+
+    public static long workingMinutesBetween(LocalDateTime start, LocalDateTime end) {
+        return Math.max(0, workingMinuteIndex(end) - workingMinuteIndex(start));
+    }
+
+    private static long workingMinuteIndex(LocalDateTime moment) {
+        long inDay = Duration.between(WORK_START, moment.toLocalTime()).toMinutes();
+        return moment.toLocalDate().toEpochDay() * WORK_DAY_MINUTES
+                + Math.max(0, Math.min(WORK_DAY_MINUTES, inDay));
     }
 
     private static LocalDateTime nextWorkingHourAnyDay(LocalDateTime time) {

@@ -80,7 +80,17 @@ public class MyTasksController {
             tab = target.getStatus() == TaskStatus.DONE ? "completed" : "active";
         }
 
-        model.addAttribute("activeTasks", filtered.stream().filter(t -> t.getStatus() != TaskStatus.DONE).toList());
+        var active = filtered.stream().filter(t -> t.getStatus() != TaskStatus.DONE).toList();
+        var dueSoon = active.stream()
+                .filter(t -> t.getStatus() == TaskStatus.ASSIGNED || t.getStatus() == TaskStatus.UNASSIGNED)
+                .filter(scheduleService::isDueSoon)
+                .sorted(java.util.Comparator.comparing(SupportTask::getCompletionDeadline)
+                        .thenComparing(java.util.Comparator.comparingInt(SupportTask::getPriority).reversed())
+                        .thenComparing(SupportTask::getId)).toList();
+        model.addAttribute("scheduleNow", java.time.LocalDateTime.now());
+        model.addAttribute("activeCount", active.size());
+        model.addAttribute("dueSoonCount", dueSoon.size());
+        model.addAttribute("activeTasks", "due-soon".equals(tab) ? dueSoon : active);
         model.addAttribute("completedTasks", filtered.stream().filter(t -> t.getStatus() == TaskStatus.DONE).toList());
         model.addAttribute("isOperator", isOperator);
         model.addAttribute("isUser", isUser);

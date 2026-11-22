@@ -49,6 +49,9 @@
                 <a class="sidebar-link" th:classappend="${activeNav == 'admin-users'} ? ' active' : ''" th:href="@{/admin/users}">
                     <span th:replace="~{fragments/icons :: users}"></span>Пользователи</a></li>
             <li sec:authorize="hasRole('ADMIN')">
+                <a class="sidebar-link" th:classappend="${activeNav == 'admin-shifts'} ? ' active' : ''" th:href="@{/admin/shifts}">
+                    <span th:replace="~{fragments/icons :: calendar}"></span>Смены операторов</a></li>
+            <li sec:authorize="hasRole('ADMIN')">
                 <a class="sidebar-link" th:classappend="${activeNav == 'admin-messages'} ? ' active' : ''" th:href="@{/admin/messages}">
                     <span th:replace="~{fragments/icons :: mail}"></span>Отправленные сообщения</a></li>
             <li sec:authorize="hasRole('ADMIN')">

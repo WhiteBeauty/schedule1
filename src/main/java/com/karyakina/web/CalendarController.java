@@ -48,18 +48,20 @@ public class CalendarController {
     private final SupportTaskRepository taskRepository;
     private final UserRepository userRepository;
     private final ScheduleExportService scheduleExportService;
+    private final java.time.Clock clock;
 
     public CalendarController(SupportTaskRepository taskRepository, UserRepository userRepository,
-                               ScheduleExportService scheduleExportService) {
+                               ScheduleExportService scheduleExportService, java.time.Clock clock) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.scheduleExportService = scheduleExportService;
+        this.clock = clock;
     }
 
     @GetMapping("/week")
     public String week(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                         Model model, Authentication authentication) {
-        LocalDate anchor = date != null ? date : LocalDate.now();
+        LocalDate anchor = date != null ? date : LocalDate.now(clock);
         LocalDate weekStart = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
 
         List<LocalDate> days = new ArrayList<>();
@@ -74,6 +76,7 @@ public class CalendarController {
 
         model.addAttribute("days", days);
         model.addAttribute("dayLabels", dayLabels);
+        model.addAttribute("calendarNow", java.time.LocalDateTime.now(clock));
         model.addAttribute("tasksByDay", groupByDay(days, authentication));
         model.addAttribute("weekLabel", formatRange(weekStart, weekStart.plusDays(6)));
         model.addAttribute("prevDate", weekStart.minusDays(7));
@@ -86,7 +89,7 @@ public class CalendarController {
     @GetMapping("/month")
     public String month(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                          Model model, Authentication authentication) {
-        LocalDate anchor = date != null ? date : LocalDate.now();
+        LocalDate anchor = date != null ? date : LocalDate.now(clock);
         LocalDate firstOfMonth = anchor.withDayOfMonth(1);
         List<LocalDate> flatDays = monthGridDays(firstOfMonth);
 
@@ -96,6 +99,7 @@ public class CalendarController {
         }
 
         model.addAttribute("weeks", weeks);
+        model.addAttribute("calendarNow", java.time.LocalDateTime.now(clock));
         model.addAttribute("tasksByDay", groupByDay(flatDays, authentication));
         model.addAttribute("currentMonth", firstOfMonth.getMonthValue());
         model.addAttribute("monthLabel", MONTH_NAMES[firstOfMonth.getMonthValue() - 1] + " " + firstOfMonth.getYear());
@@ -114,7 +118,7 @@ public class CalendarController {
     @GetMapping("/month/export")
     public ResponseEntity<byte[]> exportMonth(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                                Authentication authentication) {
-        LocalDate anchor = date != null ? date : LocalDate.now();
+        LocalDate anchor = date != null ? date : LocalDate.now(clock);
         LocalDate firstOfMonth = anchor.withDayOfMonth(1);
         List<LocalDate> flatDays = monthGridDays(firstOfMonth);
 
@@ -162,9 +166,11 @@ public class CalendarController {
         boolean isAdmin = me.getRole() == User.Role.ADMIN;
         boolean isOperator = me.getRole() == User.Role.OPERATOR;
 
-        return taskRepository.findAllByStartTimeBetween(from.atStartOfDay(), toExclusive.atStartOfDay())
+        return taskRepository.findAllByOrderByStartTimeAsc()
                 .stream()
-                .filter(t -> t.getStatus() == TaskStatus.ASSIGNED || t.getStatus() == TaskStatus.DONE)
+                .filter(t -> t.getStartTime() != null && t.getStartTime().isBefore(toExclusive.atStartOfDay()))
+                .filter(t -> t.getStatus() == TaskStatus.ASSIGNED
+                        || (t.getStatus() == TaskStatus.DONE && !t.getStartTime().toLocalDate().isBefore(from)))
                 .filter(t -> isAdmin
                         || (isOperator ? (t.getOperator() != null && t.getOperator().getId().equals(me.getId()))
                                        : (t.getCreatedBy() != null && t.getCreatedBy().getId().equals(me.getId()))))
@@ -180,7 +186,16 @@ public class CalendarController {
             result.put(day, new ArrayList<>());
         }
         for (SupportTask task : tasks) {
-            result.computeIfAbsent(task.getStartTime().toLocalDate(), d -> new ArrayList<>()).add(task);
+            for (LocalDate day : days) {
+                LocalDate lastDay = task.getStatus() == TaskStatus.DONE ? task.getStartTime().toLocalDate()
+                        : task.getEndTime().minusNanos(1).toLocalDate();
+                if (task.getStatus() == TaskStatus.ASSIGNED && lastDay.isBefore(LocalDate.now(clock))) {
+                    lastDay = LocalDate.now(clock);
+                }
+                if (!day.isBefore(task.getStartTime().toLocalDate()) && !day.isAfter(lastDay)) {
+                    result.get(day).add(task);
+                }
+            }
         }
         for (List<SupportTask> dayTasks : result.values()) {
             dayTasks.sort(Comparator.comparing(SupportTask::getStartTime));

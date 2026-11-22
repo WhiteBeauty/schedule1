@@ -43,18 +43,22 @@
     <details class="task-list-section" open>
         <summary>
             <span th:text="${isOperator} ? 'Моё расписание' : 'Мои задачи'">Мои задачи</span>
-            <span class="task-list-count" th:text="${#lists.size(activeTasks) + #lists.size(completedTasks)}">0</span>
+            <span class="task-list-count" th:text="${activeCount + #lists.size(completedTasks)}">0</span>
             <span class="task-list-toggle" aria-hidden="true"></span>
         </summary>
 
-    <div class="segmented">
-        <button type="button" id="tabActiveBtn" th:classappend="${activeTab != 'completed'} ? 'active'" onclick="showTab('active')">
-            Активные (<span th:text="${#lists.size(activeTasks)}"></span>)
-        </button>
-        <button type="button" id="tabCompletedBtn" th:classappend="${activeTab == 'completed'} ? 'active'" onclick="showTab('completed')">
-            Завершённые (<span th:text="${#lists.size(completedTasks)}"></span>)
-        </button>
-    </div>
+    <nav class="task-tabs" aria-label="Заявки личного расписания">
+        <a th:href="@{/my-tasks(tab='active', q=${filterQ}, type=${filterType}, priority=${filterPriority})}"
+           th:attr="aria-current=${activeTab != 'completed' and activeTab != 'due-soon' ? 'page' : null}"
+           th:text="|Активные (${activeCount})|"></a>
+        <a th:href="@{/my-tasks(tab='due-soon', q=${filterQ}, type=${filterType}, priority=${filterPriority})}"
+           th:attr="aria-current=${activeTab == 'due-soon' ? 'page' : null}"
+           th:text="|Подгорает (${dueSoonCount})|"></a>
+        <a th:href="@{/my-tasks(tab='completed', q=${filterQ}, type=${filterType}, priority=${filterPriority})}"
+           th:attr="aria-current=${activeTab == 'completed' ? 'page' : null}"
+           th:text="|Завершённые (${#lists.size(completedTasks)})|"></a>
+    </nav>
+    <p th:if="${activeTab == 'due-soon'}">Просроченные заявки и заявки со сроком в ближайшие 24 часа.</p>
 
     <div id="tabActive" th:style="${activeTab == 'completed'} ? 'display:none;' : ''">
         <div class="card table-scroll">
@@ -86,6 +90,8 @@
                     </td>
                     <td>
                         <span th:text="${task.title}"></span>
+                        <span th:if="${task.status.name() == 'ASSIGNED' and task.completionDeadline != null and task.completionDeadline.isBefore(scheduleNow)}"
+                              class="badge badge-breach">Просрочена</span>
                         <div th:if="${task.description}" style="font-size:12px;color:var(--muted);margin-top:2px;" th:text="${task.description}"></div>
                         <div th:if="${task.status.name() == 'REJECTED'}" style="font-size:12px;color:var(--danger);margin-top:2px;">
                             Причина: <span th:text="${task.rejectionComment}"></span>
@@ -116,7 +122,8 @@
                     <td th:if="${isOperator}" th:text="${task.createdByUsername} ?: '—'"></td>
                     <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                     <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
-                    <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks')}">Открыть</a></td>
+                    <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from=${activeTab == 'due-soon' ?
+                     'mytasks-due-soon' : 'mytasks'})}">Открыть</a></td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(activeTasks)}">
                     <td th:colspan="${isOperator ? 11 : 10}">Пока пусто.</td>
@@ -172,21 +179,6 @@
     </details>
 
     <script>
-        function showTab(tab) {
-            document.getElementById('tabActive').style.display = tab === 'active' ? '' : 'none';
-            document.getElementById('tabCompleted').style.display = tab === 'completed' ? '' : 'none';
-            document.getElementById('tabActiveBtn').classList.toggle('active', tab === 'active');
-            document.getElementById('tabCompletedBtn').classList.toggle('active', tab === 'completed');
-            document.getElementById('filterTab').value = tab;
-            var url = new URL(window.location.href);
-            url.searchParams.set('tab', tab);
-            // При переходе с уведомления highlight принудительно выбирает вкладку.
-            // После ручного переключения выбор пользователя должен иметь приоритет.
-            url.searchParams.delete('highlight');
-            window.history.replaceState(null, '', url);
-            var resetLink = document.getElementById('filterReset');
-            resetLink.href = '/my-tasks?tab=' + encodeURIComponent(tab);
-        }
         function toggleRecurringFields(checked) {
             document.getElementById('recurringFields').style.display = checked ? '' : 'none';
         }
@@ -395,7 +387,7 @@
                 </thead>
                 <tbody>
                 <tr th:each="def, iter : ${recurringDefinitions}">
-                    <td class="task-number" th:text="${task.number} ?: '—'"></td>
+                    <td class="task-number" th:text="${iter.count}"></td>
                     <td th:text="${def.title}"></td>
                     <td th:text="${def.durationMonths != null ? def.durationMonths + ' мес.' : def.durationMinutes + ' мин'}"></td>
                     <td th:text="'раз в ' + ${def.intervalAmount} + ' ' + ${def.unitLabel}"></td>

@@ -269,12 +269,27 @@ class SupportTaskControllerTest {
     void performanceInputsAndSlaPagesRenderWithRoleChecks() throws Exception {
         mockMvc.perform(get("/admin/performance-inputs").session(webSession(adminToken, "ROLE_ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Отметка за день")));
+                .andExpect(content().string(containsString("Назначить заявку в работу")));
         mockMvc.perform(get("/admin/performance-inputs").session(webSession(operatorToken, "ROLE_OPERATOR")))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/shifts").session(webSession(adminToken, "ROLE_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(java.time.LocalDate.now().toString())))
+                .andExpect(content().string(containsString("Отметка за день")));
+        mockMvc.perform(get("/admin/shifts").session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/my-tasks").param("tab", "due-soon").param("q", "Тест")
+                        .session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Подгорает")))
+                .andExpect(content().string(containsString("value=\"due-soon\"")));
         mockMvc.perform(get("/performance/" + operatorId).session(webSession(operatorToken, "ROLE_OPERATOR")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Качество закрытия")));
+        mockMvc.perform(get("/schedule/calendar/week").session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/schedule/calendar/month").session(webSession(operatorToken, "ROLE_OPERATOR")))
+                .andExpect(status().isOk());
         mockMvc.perform(get("/schedule").param("dueSoon", "true").session(webSession(operatorToken, "ROLE_OPERATOR")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Подгорает")));

@@ -480,7 +480,7 @@ public class ScheduleService {
     }
 
     public boolean isDueSoon(SupportTask task) {
-        return task.getEndTime() != null && !task.getEndTime().isAfter(LocalDateTime.now(clock).plusDays(1));
+        return task.getCompletionDeadline() != null && !task.getCompletionDeadline().isAfter(LocalDateTime.now(clock).plusDays(1));
     }
 
     public boolean canPromote(SupportTask task, User user) {
@@ -560,7 +560,7 @@ public class ScheduleService {
 
         task.setStatus(TaskStatus.DONE);
         task.setCompletedAt(LocalDateTime.now(clock));
-        task.setCompletionDueAt(theoreticalEnd);
+        task.setCompletionDueAt(task.getCompletionDeadline());
         performanceEvidence.onReleased(task, task.getCompletedAt(), true);
         task.setCompletedBy(currentUser);
         taskHistoryService.record(task, TaskHistoryAction.COMPLETED, null, currentUser);
@@ -596,7 +596,7 @@ public class ScheduleService {
 
         List<SupportTask> following = repository.findAllByOrderByStartTimeAsc().stream()
                 .filter(t -> t.getOperator() != null && t.getOperator().getId().equals(completedTask.getOperator().getId()))
-                .filter(t -> t.getStatus() == TaskStatus.ASSIGNED)
+                .filter(t -> t.getStatus() == TaskStatus.ASSIGNED && !t.isCarriedOver())
                 .filter(t -> t.getStartTime().isAfter(completedTask.getStartTime()))
                 .sorted(Comparator.comparing(SupportTask::getStartTime))
                 .toList();
@@ -857,7 +857,8 @@ public class ScheduleService {
                 SupportTask next = tasks.get(i + 1);
 
                 if (next.getStartTime().isBefore(current.getEndTime())) {
-                    if (current.getType() == TaskType.PLANNED && next.getType() == TaskType.URGENT) {
+                    if ((next.isCarriedOver() && !current.isCarriedOver())
+                            || (!current.isCarriedOver() && current.getType() == TaskType.PLANNED && next.getType() == TaskType.URGENT)) {
                         current.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(next.getEndTime(), current.getDurationMinutes()));
                     } else {
                         next.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(current.getEndTime(), next.getDurationMinutes()));
