@@ -347,6 +347,31 @@ class SupportTaskControllerTest {
     }
 
     @Test
+    void absenceRangeFormSavesWithCsrfAndIsRestrictedToAdmin() throws Exception {
+        MockHttpSession admin = webSession(adminToken, "ROLE_ADMIN");
+        MockHttpSession operator = webSession(operatorToken, "ROLE_OPERATOR");
+        CsrfToken csrf = csrfAt("/admin/shifts", admin);
+        String today = java.time.LocalDate.now().toString();
+        String end = java.time.LocalDate.now().plusDays(2).toString();
+        mockMvc.perform(post("/admin/shifts/absence").session(admin)
+                        .param(csrf.getParameterName(), csrf.getToken()).param("operatorId", operatorId.toString())
+                        .param("from", today).param("to", end).param("status", "SICK"))
+                .andExpect(redirectedUrl("/admin/shifts?operatorId=" + operatorId))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
+                        .attribute("importMessage", "Период отсутствия сохранён"));
+        mockMvc.perform(get("/admin/shifts").param("operatorId", operatorId.toString()).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Больничный")))
+                .andExpect(content().string(containsString(end)));
+        mockMvc.perform(post("/admin/shifts/absence").session(operator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/shifts/absence").session(admin)
+                        .param(csrf.getParameterName(), csrf.getToken()).param("operatorId", operatorId.toString())
+                        .param("from", end).param("to", today).param("status", "SICK"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash().attributeExists("importError"));
+    }
+
+    @Test
     void qualityReviewRequestAndAdminDecisionGoThroughWebForms() throws Exception {
         Object id = addAdminPlannedTask("Проверка качества", weekday(2), operatorId).get("id");
         mockMvc.perform(post("/api/tasks/" + id + "/complete")

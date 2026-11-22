@@ -5,6 +5,7 @@
 <div th:fragment="right"></div>
 <div th:fragment="content" class="app-content">
     <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
+    <p class="message" th:if="${absenceWarning}" th:text="${absenceWarning}"></p>
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
     <form th:action="@{/admin/shifts}" method="get" class="card filter-form">
         <label>Оператор
@@ -16,6 +17,25 @@
         <button type="submit">Открыть</button>
     </form>
     <p th:if="${#lists.isEmpty(operators)}">Пока нет операторов.</p>
+    <div class="shift-forms">
+    <section class="card form-card" th:if="${selected != null}">
+        <h2>Отпуск или больничный</h2>
+        <p>Период включает обе даты. Отметки внутри периода заменятся выбранным видом отсутствия. При наступлении периода незавершённые заявки вернутся в общий список.</p>
+        <form th:action="@{/admin/shifts/absence}" method="post">
+            <input type="hidden" name="operatorId" th:value="${selected.id}">
+            <label>Вид отсутствия
+                <select name="status" required>
+                    <option value="VACATION">Отпуск</option>
+                    <option value="SICK">Больничный</option>
+                </select>
+            </label>
+            <div class="absence-dates">
+                <label>С <input type="date" name="from" th:value="${today}" required></label>
+                <label>По включительно <input type="date" name="to" th:value="${today}" required></label>
+            </div>
+            <button type="submit">Сохранить период</button>
+        </form>
+    </section>
     <section class="card form-card" th:if="${selected != null}">
         <h2>Отметка за день</h2>
         <form th:action="@{/admin/shifts}" method="post">
@@ -28,6 +48,10 @@
             <label>Конец смены <input type="time" name="end" value="16:00"></label>
             <button type="submit">Сохранить отметку</button>
         </form>
+    </section>
+    </div>
+    <section class="card table-scroll" th:if="${!#lists.isEmpty(shifts)}">
+        <h3 th:if="${!#lists.isEmpty(shifts)}">Сохранённые отметки</h3>
         <table th:if="${!#lists.isEmpty(shifts)}">
             <thead><tr><th>Дата</th><th>Статус</th><th>Начало</th><th>Конец</th></tr></thead>
             <tbody><tr th:each="shift : ${shifts}">
@@ -36,6 +60,7 @@
             </tr></tbody>
         </table>
     </section>
+
 
 </div>
 </body>

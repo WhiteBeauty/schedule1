@@ -21,13 +21,15 @@ public class PerformanceEvidenceController {
     private final ScheduleService schedule;
     private final UserRepository users;
     private final java.time.Clock clock;
+    private final com.karyakina.service.OperatorAbsenceService absences;
 
     public PerformanceEvidenceController(PerformanceEvidenceService evidence, ScheduleService schedule,
-                                         UserRepository users, java.time.Clock clock) {
+                                         UserRepository users, java.time.Clock clock, com.karyakina.service.OperatorAbsenceService absences) {
         this.evidence = evidence;
         this.schedule = schedule;
         this.users = users;
         this.clock = clock;
+        this.absences = absences;
     }
 
     @GetMapping("/admin/performance-inputs")
@@ -45,6 +47,7 @@ public class PerformanceEvidenceController {
                 pendingReviews.stream().map(com.karyakina.domain.TaskQualityReview::getTaskId).toList()));
         var taskIds = pendingReviews.stream().map(com.karyakina.domain.TaskQualityReview::getTaskId).toList();
         model.addAttribute("taskNumbers", schedule.taskNumbers(taskIds));
+        model.addAttribute("absenceWarning", selected != null ? schedule.absenceWarning(selected.getId()) : null);
         model.addAttribute("freeTasks", schedule.getUnassignedTasks());
         return "admin-performance-inputs";
     }
@@ -59,6 +62,7 @@ public class PerformanceEvidenceController {
         model.addAttribute("selected", selected);
         model.addAttribute("shiftStatuses", OperatorShift.Status.values());
         model.addAttribute("shifts", selected != null ? evidence.shiftsFor(selected.getId()) : java.util.List.of());
+        model.addAttribute("absenceWarning", selected != null ? schedule.absenceWarning(selected.getId()) : null);
         model.addAttribute("today", LocalDate.now(clock));
         return "admin-shifts";
     }
@@ -70,7 +74,23 @@ public class PerformanceEvidenceController {
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime start,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime end,
                         RedirectAttributes flash) {
-        perform(() -> evidence.setShift(operatorId, workDate, status, start, end), "Отметка сохранена", flash);
+        perform(() -> {
+            if (status == OperatorShift.Status.VACATION || status == OperatorShift.Status.SICK) {
+                absences.setPeriod(operatorId, workDate, workDate, status);
+            } else {
+                evidence.setShift(operatorId, workDate, status, start, end);
+            }
+        }, "Отметка сохранена", flash);
+        flash.addAttribute("operatorId", operatorId);
+        return "redirect:/admin/shifts";
+    }
+
+    @PostMapping("/admin/shifts/absence")
+    public String absence(@RequestParam Long operatorId,
+                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                          @RequestParam OperatorShift.Status status, RedirectAttributes flash) {
+        perform(() -> absences.setPeriod(operatorId, from, to, status), "Период отсутствия сохранён", flash);
         flash.addAttribute("operatorId", operatorId);
         return "redirect:/admin/shifts";
     }

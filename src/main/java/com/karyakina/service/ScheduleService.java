@@ -76,7 +76,7 @@ public class ScheduleService {
     public List<SupportTask> getUnassignedTasks() {
         return repository.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.UNASSIGNED).stream()
                 .sorted(Comparator.comparingInt(SupportTask::getPriority).reversed()
-                        .thenComparing(SupportTask::getEndTime, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(SupportTask::getCompletionDeadline, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(SupportTask::getId))
                 .toList();
     }
@@ -255,6 +255,7 @@ public class ScheduleService {
         taskHistoryService.record(task, TaskHistoryAction.APPROVED, null, null);
         resolveOverlaps();
         performanceEvidence.onAssigned(task, now);
+        if (task.getOperator() != null) notifyAbsenceWarning(task.getOperator(), task);
     }
 
     /** Отклонить заявку, ожидающую рассмотрения — терминально, с комментарием для создателя. */
@@ -355,6 +356,39 @@ public class ScheduleService {
         }
 
         resolveOverlaps();
+    }
+
+    @Transactional
+    public void releaseForAbsence(Long operatorId, LocalDateTime assignedBefore, String reason) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        for (SupportTask task : repository.findAssignedForUpdate(operatorId)) {
+            if (task.getClaimedAt() != null && !task.getClaimedAt().isBefore(assignedBefore)) {
+                continue;
+            }
+            User operator = task.getOperator();
+            performanceEvidence.onReleased(task, now, false);
+            task.setCompletionDueAt(task.getCompletionDeadline());
+            if (task.getDurationMonths() == null && task.getDurationMinutes() < 1440) {
+                long elapsed = WorkCalendar.workingMinutesBetween(task.getStartTime(), now);
+                long remaining = task.getDurationMinutes() - elapsed;
+                if (remaining > 0) task.setDurationMinutes((int) remaining);
+            }
+            task.setOperator(null);
+            task.setAddressedTo(null);
+            task.setClaimedAt(null);
+            task.setComplexity(null);
+            task.setStatus(TaskStatus.UNASSIGNED);
+            taskHistoryService.record(task, TaskHistoryAction.UPDATED, reason, null);
+            String message = "Заявка «" + task.getTitle() + "» возвращена в общий список. " + reason;
+            notificationService.notify(operator, NotificationType.ADMIN_MESSAGE, message, "/schedule/" + task.getId() + "/edit");
+            if (task.getCreatedBy() != null && !task.getCreatedBy().getId().equals(operatorId)) {
+                notificationService.notify(task.getCreatedBy(), NotificationType.ADMIN_MESSAGE, message, "/schedule/" + task.getId() + "/edit");
+            }
+        }
+    }
+
+    public String absenceWarning(Long operatorId) {
+        return performanceEvidence.absenceWarning(operatorId);
     }
 
     private SupportTask lockTask(Long taskId) {
@@ -472,6 +506,7 @@ public class ScheduleService {
 
         resolveOverlaps();
         performanceEvidence.onAssigned(assigned, now);
+        notifyAbsenceWarning(operator, assigned);
     }
 
     /** Сколько активных (не DONE) задач уже стоит сегодня у оператора — для дневного лимита. */
@@ -513,6 +548,13 @@ public class ScheduleService {
      * общий из настроек (так начинает каждый новый оператор, пока за ним
      * нет истории).
      */
+    private void notifyAbsenceWarning(User operator, SupportTask task) {
+        String warning = absenceWarning(operator.getId());
+        if (warning != null) {
+            notificationService.notify(operator, NotificationType.ADMIN_MESSAGE, warning, myTasksLink(task));
+        }
+    }
+
     public int effectiveDailyLimit(User operator) {
         return operator.getDailyTaskLimit() != null ? operator.getDailyTaskLimit() : settingsService.getOperatorDailyTaskLimit();
     }
@@ -699,6 +741,7 @@ public class ScheduleService {
         taskHistoryService.record(task, TaskHistoryAction.CREATED, "Автоматическое размещение", task.getCreatedBy());
         resolveOverlaps();
         performanceEvidence.onAssigned(task, now);
+        if (task.getOperator() != null) notifyAbsenceWarning(task.getOperator(), task);
     }
 
     private void addTaskAddressed(SupportTask task, Long addressedToId, boolean addressingRequired, LocalDateTime now) {
@@ -750,6 +793,7 @@ public class ScheduleService {
 
         resolveOverlaps();
         performanceEvidence.onAssigned(task, now);
+        if (task.getOperator() != null) notifyAbsenceWarning(task.getOperator(), task);
     }
 
     /** Ссылка в уведомлении на конкретную задачу в "Моём расписании" — чтобы её можно было подсветить (день 46). */

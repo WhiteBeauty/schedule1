@@ -157,6 +157,7 @@ public class PageController {
             model.addAttribute("returnUrl", returnUrl(from, date));
             model.addAttribute("canPromote", scheduleService.canPromote(task, viewer));
             model.addAttribute("canComplete", canComplete(task, authentication));
+            model.addAttribute("absenceWarning", scheduleService.absenceWarning(viewer.getId()));
             model.addAttribute("canClaim", viewer.getRole() == User.Role.OPERATOR
                     && task.getStatus() == TaskStatus.UNASSIGNED);
             if (task.getStatus() == TaskStatus.DONE && task.getOperator() != null) {

@@ -1453,3 +1453,8 @@ button:disabled, .btn:disabled {
 }
 
 .task-card.task-overdue, .task-chip.task-overdue { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
+
+.absence-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 1rem; }
+
+.shift-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.25rem; align-items: start; }
+.shift-forms .card { margin-top: 0; min-width: 0; }

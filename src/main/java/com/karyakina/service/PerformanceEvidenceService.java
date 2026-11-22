@@ -67,6 +67,16 @@ public class PerformanceEvidenceService {
         shifts.save(shift);
     }
 
+    @Transactional(readOnly = true)
+    public String absenceWarning(Long operatorId) {
+        return shifts.findByOperatorIdAndWorkDate(operatorId, LocalDate.now(clock))
+                .filter(shift -> shift.getStatus() == OperatorShift.Status.VACATION
+                        || shift.getStatus() == OperatorShift.Status.SICK)
+                .map(shift -> "У оператора отмечен " + shift.getStatus().getLabel().toLowerCase()
+                        + ". Заявка будет взята в работу во время отсутствия.")
+                .orElse(null);
+    }
+
     public void onAssigned(SupportTask task, LocalDateTime now) {
         if (task.getOperator() != null && task.getEndTime() != null
                 && periods.findByTaskIdAndEndedAtIsNull(task.getId()).isEmpty()) {

@@ -56,6 +56,70 @@ class OperatorPerformanceServiceTest {
     @Autowired
     private ScheduleService schedule;
 
+    @Autowired
+    private OperatorAbsenceService absences;
+
+    @Autowired
+    private com.karyakina.repository.OperatorShiftRepository shiftRepository;
+
+    @Test
+    void absencePeriodReplacesMarksReleasesOldWorkAndKeepsNewWorkTakenWithWarning() {
+        User operator = newOperator("absence");
+        var today = java.time.LocalDate.now();
+        evidence.setShift(operator.getId(), today, OperatorShift.Status.PRESENT,
+                LocalTime.of(8, 0), LocalTime.of(16, 0));
+        SupportTask task = new SupportTask("Возврат на время отпуска", TaskType.PLANNED, today.atTime(9, 0), 60);
+        task.setOperator(operator);
+        task.setAddressedTo(operator);
+        task.setClaimedAt(today.minusDays(1).atTime(9, 0));
+        task.setStatus(TaskStatus.ASSIGNED);
+        taskRepository.save(task);
+        Long taskId = task.getId();
+
+        absences.setPeriod(operator.getId(), today, today.plusDays(2), OperatorShift.Status.VACATION);
+        for (int day = 0; day <= 2; day++) {
+            var shift = shiftRepository.findByOperatorIdAndWorkDate(operator.getId(), today.plusDays(day)).orElseThrow();
+            assertEquals(OperatorShift.Status.VACATION, shift.getStatus());
+            assertNull(shift.getStartsAt());
+            assertNull(shift.getEndsAt());
+        }
+        assertEquals(TaskStatus.UNASSIGNED, schedule.getTask(taskId).getStatus());
+        assertNull(schedule.getTask(taskId).getOperator());
+        assertTrue(schedule.absenceWarning(operator.getId()).contains("отпуск"));
+        schedule.claimTask(taskId, operator.getId());
+        assertEquals(TaskStatus.ASSIGNED, schedule.getTask(taskId).getStatus());
+        absences.releaseAtAbsenceStart();
+        absences.setPeriod(operator.getId(), today, today.plusDays(2), OperatorShift.Status.VACATION);
+        assertEquals(TaskStatus.ASSIGNED, schedule.getTask(taskId).getStatus());
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> absences.setPeriod(operator.getId(), today.plusDays(4), today, OperatorShift.Status.SICK));
+        assertEquals(OperatorShift.Status.VACATION,
+                shiftRepository.findByOperatorIdAndWorkDate(operator.getId(), today).orElseThrow().getStatus());
+    }
+
+    @Test
+    void futureAbsenceReleasesEarlierAssignmentsAtItsStart() {
+        User operator = newOperator("future_absence");
+        var tomorrow = java.time.LocalDate.now().plusDays(1);
+        SupportTask task = new SupportTask("Назначена до больничного", TaskType.PLANNED, tomorrow.atTime(8, 0), 60);
+        task.setOperator(operator);
+        task.setClaimedAt(tomorrow.minusDays(1).atTime(9, 0));
+        task.setStatus(TaskStatus.ASSIGNED);
+        taskRepository.save(task);
+        absences.setPeriod(operator.getId(), tomorrow, tomorrow.plusDays(2), OperatorShift.Status.SICK);
+        assertEquals(TaskStatus.ASSIGNED, task.getStatus());
+        var clock = java.time.Clock.fixed(tomorrow.atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant(),
+                java.time.ZoneId.systemDefault());
+        var processor = new OperatorAbsenceService(shiftRepository, userRepository, schedule, clock,
+                transactions);
+        processor.releaseAtAbsenceStart();
+        assertEquals(TaskStatus.UNASSIGNED, task.getStatus());
+    }
+
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactions;
+
     private final LocalDateTime baseTime = LocalDateTime.now()
             .minusDays(14).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
             .toLocalDate().atTime(9, 0);

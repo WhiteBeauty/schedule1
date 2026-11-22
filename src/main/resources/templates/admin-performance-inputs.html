@@ -5,6 +5,7 @@
 <div th:fragment="right"></div>
 <div th:fragment="content" class="app-content">
     <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
+    <p class="message" th:if="${absenceWarning}" th:text="${absenceWarning}"></p>
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
     <form th:action="@{/admin/performance-inputs}" method="get" class="card filter-form">
         <label>Оператор
