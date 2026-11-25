@@ -370,12 +370,27 @@
             </div>
         </div>
 
-        <h2>Повторяющиеся работы к распределению</h2>
-        <div class="card table-scroll">
+        <h2>Мой импорт к распределению</h2>
+        <p th:if="${isAdmin}"><a class="btn btn-muted" th:href="@{/admin/recurring-links}">Проверить старые повторы</a></p>
             <form th:action="@{/my-tasks/distribute}" method="post" style="margin-bottom: 16px;">
                 <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                <button type="submit">Распределить по расписанию</button>
+                <button type="submit">Распределить мои работы</button>
             </form>
+        <div class="card table-scroll" th:if="${!#lists.isEmpty(importedDrafts)}">
+            <p>Эти строки видны только вам. После распределения они попадут в общий список для ручного взятия.</p>
+            <table>
+                <thead><tr><th>№</th><th>Название</th><th>Начало</th><th>Длительность</th></tr></thead>
+                <tbody><tr th:each="draft, iter : ${importedDrafts}">
+                    <td th:text="${iter.count}"></td><td th:text="${draft.title}"></td>
+                    <td class="score-number" th:text="${#temporals.format(draft.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td th:text="|${draft.durationMinutes} мин|"></td>
+                </tr></tbody>
+            </table>
+        </div>
+        <p th:if="${#lists.isEmpty(importedDrafts)}">Нет обычных работ, ожидающих распределения.</p>
+        <h2>Повторяющиеся работы к распределению</h2>
+        <div class="card table-scroll">
+
             <table>
                 <thead>
                 <tr>

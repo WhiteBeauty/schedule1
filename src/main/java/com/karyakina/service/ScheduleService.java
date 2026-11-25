@@ -471,6 +471,8 @@ public class ScheduleService {
     }
 
     private void takeTask(Long taskId, Long operatorId, User admin) {
+        User operator = userRepository.findLockedById(operatorId).filter(candidate -> candidate.getRole() == User.Role.OPERATOR)
+                .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
         SupportTask task = lockTask(taskId);
         if (task.getStatus() != TaskStatus.UNASSIGNED) {
             throw new IllegalArgumentException("Заявка уже взята или недоступна для взятия");
@@ -483,8 +485,6 @@ public class ScheduleService {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
 
-        User operator = userRepository.findLockedById(operatorId).filter(candidate -> candidate.getRole() == User.Role.OPERATOR)
-                .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
         requirePriorityAccess(operator, task.getPriority());
         int limit = effectiveDailyLimit(operator);
         if (limit > 0 && countActiveTasksOnDay(operator, placedStart.toLocalDate()) >= limit) {
@@ -514,6 +514,26 @@ public class ScheduleService {
         resolveOverlaps();
         performanceEvidence.onAssigned(assigned, now);
         notifyAbsenceWarning(operator, assigned);
+    }
+
+    public record ClaimAvailability(boolean allowed, String reason) {}
+
+    public ClaimAvailability claimAvailability(SupportTask task, User viewer) {
+        if (task.getStatus() != TaskStatus.UNASSIGNED) return new ClaimAvailability(false, null);
+        if (viewer.getRole() != User.Role.OPERATOR) {
+            return new ClaimAvailability(false, "Взять заявку в работу может пользователь с ролью «Оператор»");
+        }
+        if (task.getPriority() > viewer.getMaxPriority()) {
+            return new ClaimAvailability(false, "Ваш допуск — до приоритета " + viewer.getMaxPriority()
+                    + ". Приоритет этой заявки выше.");
+        }
+        LocalDate day = WorkCalendar.fitIntoWorkingWindowAnyDay(LocalDateTime.now(clock), task.getDurationMinutes()).toLocalDate();
+        int limit = effectiveDailyLimit(viewer);
+        if (limit > 0 && countActiveTasksOnDay(viewer, day) >= limit) {
+            return new ClaimAvailability(false, "Дневной лимит заявок исчерпан (" + limit + " в день) на "
+                    + day.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")));
+        }
+        return new ClaimAvailability(true, null);
     }
 
     /** Сколько активных (не DONE) задач уже стоит сегодня у оператора — для дневного лимита. */
@@ -726,6 +746,25 @@ public class ScheduleService {
             throw new IllegalArgumentException(
                     "Редактировать или удалить можно только свою заявку, пока её не взял оператор");
         }
+    }
+
+    /** Импорт не выбирает исполнителя: после распределения работа доступна для ручного взятия. */
+    @Transactional
+    public void addImportedTaskToPool(SupportTask task) {
+        validateTitle(task.getTitle());
+        validateDuration(task.getDurationMinutes());
+        validatePriority(task.getPriority());
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (task.getStartTime() == null) task.setStartTime(now);
+        task.setSubmittedAt(now);
+        task.setApprovedAt(now);
+        task.setOperator(null);
+        task.setAddressedTo(null);
+        task.setClaimedAt(null);
+        task.setStatus(TaskStatus.UNASSIGNED);
+        task.assignNumber(repository.nextPublicNumber());
+        repository.save(task);
+        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Распределена из импорта в общий список", task.getCreatedBy());
     }
 
     private void addTaskAutoAssigned(SupportTask task) {

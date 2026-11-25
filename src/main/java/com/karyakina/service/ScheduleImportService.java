@@ -20,15 +20,18 @@ public class ScheduleImportService {
 
     private final ScheduleService scheduleService;
     private final RecurringTaskDefinitionRepository recurringRepository;
+    private final com.karyakina.repository.ImportedTaskDraftRepository drafts;
 
-    public ScheduleImportService(ScheduleService scheduleService, RecurringTaskDefinitionRepository recurringRepository) {
+    public ScheduleImportService(ScheduleService scheduleService, RecurringTaskDefinitionRepository recurringRepository,
+                                 com.karyakina.repository.ImportedTaskDraftRepository drafts) {
         this.scheduleService = scheduleService;
         this.recurringRepository = recurringRepository;
+        this.drafts = drafts;
     }
 
     @org.springframework.transaction.annotation.Transactional
     public ImportSummary importFile(MultipartFile file, com.karyakina.domain.User owner) {
-        String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
+        String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(java.util.Locale.ROOT);
 
         List<ImportRow> rows;
         try (InputStream inputStream = file.getInputStream()) {
@@ -43,14 +46,25 @@ public class ScheduleImportService {
             throw new IllegalArgumentException("Не удалось прочитать файл", e);
         }
 
+        for (ImportRow row : rows) {
+            scheduleService.validateTitle(row.title());
+            scheduleService.validateDuration(row.durationMinutes());
+            if (row.type() == ImportRowType.RECURRING && (row.intervalMonths() == null || row.intervalMonths() < 1)) {
+                throw new IllegalArgumentException("Строка «" + row.title()
+                        + "»: периодичность (interval_months) должна быть указана и быть не меньше 1");
+            }
+            if (row.type() == ImportRowType.FIXED && row.startTime() == null) {
+                throw new IllegalArgumentException("Строка «" + row.title() + "»: укажите дату плановой работы");
+            }
+        }
+
         int fixedCount = 0;
         int recurringCount = 0;
 
         for (ImportRow row : rows) {
             if (row.type() == ImportRowType.FIXED) {
-                var task = new SupportTask(row.title(), TaskType.PLANNED, row.startTime(), row.durationMinutes());
-                task.setCreatedBy(owner);
-                scheduleService.addPlannedTask(task);
+                drafts.save(new com.karyakina.domain.ImportedTaskDraft(owner.getId(),
+                        row.title(), row.durationMinutes(), row.startTime()));
                 fixedCount++;
             } else {
                 // Без этой проверки пустая/нулевая interval_months роняла бы весь
@@ -70,5 +84,22 @@ public class ScheduleImportService {
         }
 
         return new ImportSummary(fixedCount, recurringCount);
+    }
+
+    public List<com.karyakina.domain.ImportedTaskDraft> pending(Long ownerId) {
+        return drafts.findAllByOwnerIdAndPublishedTaskIdIsNullOrderByIdAsc(ownerId);
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public int distributeFixed(com.karyakina.domain.User owner) {
+        int placed = 0;
+        for (var draft : drafts.pendingForUpdate(owner.getId())) {
+            var task = new SupportTask(draft.getTitle(), TaskType.PLANNED, draft.getStartTime(), draft.getDurationMinutes());
+            task.setCreatedBy(owner);
+            scheduleService.addImportedTaskToPool(task);
+            draft.publishedAs(task.getId());
+            placed++;
+        }
+        return placed;
     }
 }

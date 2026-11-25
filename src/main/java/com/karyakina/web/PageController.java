@@ -161,8 +161,9 @@ public class PageController {
                     && task.getStatus() == TaskStatus.UNASSIGNED && task.getPriority() > viewer.getMaxPriority());
             model.addAttribute("maxPriority", viewer.getMaxPriority());
             model.addAttribute("absenceWarning", scheduleService.absenceWarning(viewer.getId()));
-            model.addAttribute("canClaim", viewer.getRole() == User.Role.OPERATOR
-                    && task.getStatus() == TaskStatus.UNASSIGNED && task.getPriority() <= viewer.getMaxPriority());
+            var availability = scheduleService.claimAvailability(task, viewer);
+            model.addAttribute("canClaim", availability.allowed());
+            model.addAttribute("claimUnavailableReason", availability.reason());
             if (task.getStatus() == TaskStatus.DONE && task.getOperator() != null) {
                 model.addAttribute("qualityReview", scheduleService.qualityReview(id));
                 model.addAttribute("canRequestQualityReview", isCreator || isAdmin);

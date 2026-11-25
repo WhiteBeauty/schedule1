@@ -98,7 +98,7 @@
             <button type="submit">Сделать срочной</button>
         </form>
         <p class="message" th:if="${canClaim and absenceWarning != null}" th:text="${absenceWarning}"></p>
-        <p class="message" th:if="${priorityAccessDenied == true}" th:text="|Ваш допуск — до приоритета ${maxPriority}. Приоритет этой заявки выше.|"></p>
+        <p class="message" th:if="${claimUnavailableReason != null}" th:text="${claimUnavailableReason}"></p>
         <form th:if="${canClaim}" class="task-action" th:action="@{/schedule/{id}/claim(id=${task.id})}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <button type="submit">Взять в работу</button>

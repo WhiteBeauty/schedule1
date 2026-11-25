@@ -99,6 +99,7 @@ public class MyTasksController {
         model.addAttribute("meId", me.getId());
         model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
         model.addAttribute("recurringDefinitions", recurringPlacementService.pendingDefinitions(me.getId(), java.time.LocalDateTime.now()));
+        model.addAttribute("importedDrafts", scheduleImportService.pending(me.getId()));
         model.addAttribute("plannedRequest", new TaskRequest());
         model.addAttribute("urgentRequest", new TaskRequest());
         model.addAttribute("filterQ", highlighting ? null : q);
@@ -207,8 +208,10 @@ public class MyTasksController {
 
     @PostMapping("/distribute")
     public String distributeRecurringTasks(Authentication authentication, RedirectAttributes redirectAttributes) {
-        var result = recurringPlacementService.distributeDueRecurringTasks(java.time.LocalDateTime.now(), currentUser(authentication).getId());
-        redirectAttributes.addFlashAttribute("importMessage", "Распределено задач: " + result.placed());
+        User owner = currentUser(authentication);
+        int fixed = scheduleImportService.distributeFixed(owner);
+        var result = recurringPlacementService.distributeDueRecurringTasks(java.time.LocalDateTime.now(), owner.getId());
+        redirectAttributes.addFlashAttribute("importMessage", "В общий список и расписание добавлено задач: " + (fixed + result.placed()));
         if (!result.failures().isEmpty()) {
             redirectAttributes.addFlashAttribute("importError", result.failures().stream()
                     .map(failure -> "«" + failure.title() + "»: " + failure.reason())

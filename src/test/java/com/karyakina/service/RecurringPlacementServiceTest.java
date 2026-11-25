@@ -117,7 +117,9 @@ class RecurringPlacementServiceTest {
         assertEquals(first.getStartTime().plusMinutes(30), next);
         assertEquals(0, recurringPlacementService.placeDueRecurringTasks(next.minusMinutes(1), null));
         assertEquals(0, recurringPlacementService.placeDueRecurringTasks(next, null));
-        scheduleService.completeTask(first.getId(), first.getOperator().getId());
+        User claimant = userRepository.findByRole(User.Role.OPERATOR).getFirst();
+        scheduleService.claimTask(first.getId(), claimant.getId());
+        scheduleService.completeTask(first.getId(), claimant.getId());
         assertEquals(1, recurringPlacementService.placeDueRecurringTasks(next, null));
         assertEquals(0, recurringPlacementService.placeDueRecurringTasks(next, null));
     }

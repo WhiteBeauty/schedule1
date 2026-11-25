@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('mytasks', ~{::topbarLeft}, ~{::topbarRight}, ~{::pageContent})}">
+<head></head><body>
+<div th:fragment="topbarLeft" class="topbar-left"><span class="topbar-title">Старые повторяющиеся работы</span></div>
+<div th:fragment="topbarRight" class="topbar-right"></div>
+<div th:fragment="pageContent" class="app-content">
+    <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
+    <div class="message error" th:if="${importError}" th:text="${importError}"></div>
+    <p><a class="btn btn-muted" th:href="@{/my-tasks}">← К моим задачам</a></p>
+    <div class="card">
+        <p>Здесь показаны возможные совпадения по названию и автору. Проверьте карточку перед подтверждением.
+            Совпадение не связывает заявки автоматически. После подтверждения следующий повтор будет ждать завершения выбранной заявки.</p>
+        <p th:if="${#lists.isEmpty(candidates)}">Нет старых заявок, требующих сопоставления.</p>
+    </div>
+    <div class="card" th:each="row : ${candidates}">
+        <h2 th:text="|${row.title} — шаблон №${row.id}|"></h2>
+        <div class="table-scroll"><table>
+            <thead><tr><th>Заявка</th><th>Начало</th><th>Исполнитель</th><th>Проверка</th><th>Действие</th></tr></thead>
+            <tbody><tr th:each="task : ${row.tasks}">
+                <td th:text="|${task.title} №${task.number ?: '—'}|"></td>
+                <td class="score-number" th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${task.operatorUsername ?: 'В общем списке'}"></td>
+                <td><a th:href="@{/schedule/{id}/edit(id=${task.id})}">Открыть карточку</a></td>
+                <td><form th:action="@{/admin/recurring-links}" method="post">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="definitionId" th:value="${row.id}">
+                    <input type="hidden" name="taskId" th:value="${task.id}">
+                    <button type="submit">Подтвердить связь</button>
+                </form></td>
+            </tr></tbody>
+        </table></div>
+    </div>
+</div></body></html>

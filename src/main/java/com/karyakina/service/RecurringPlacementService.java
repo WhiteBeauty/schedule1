@@ -221,7 +221,7 @@ public class RecurringPlacementService {
         if (definition.getAddressedTo() != null) {
             scheduleService.addRecurringInstance(task, definition.getAddressedTo().getId());
         } else {
-            scheduleService.addPlannedTask(task);
+            scheduleService.addImportedTaskToPool(task);
         }
 
         // Период отсчитывается от календарного повтора, а не от сдвинутого начала работы.

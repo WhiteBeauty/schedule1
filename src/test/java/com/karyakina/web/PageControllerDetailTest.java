@@ -35,6 +35,7 @@ class PageControllerDetailTest {
         when(users.findByUsername("viewer")).thenReturn(Optional.of(viewer));
         when(schedules.getTask(1L)).thenReturn(task);
         task.setStatus(TaskStatus.ASSIGNED);
+        when(schedules.claimAvailability(task, viewer)).thenReturn(new ScheduleService.ClaimAvailability(false, null));
     }
 
     private String open() {
@@ -85,6 +86,7 @@ class PageControllerDetailTest {
     void publicQueueTaskRemainsReadable() {
         task.setStatus(TaskStatus.UNASSIGNED);
         when(viewer.getRole()).thenReturn(User.Role.OPERATOR);
+        when(schedules.claimAvailability(task, viewer)).thenReturn(new ScheduleService.ClaimAvailability(true, null));
         assertEquals("edit-task", open());
         assertEquals(true, model.get("canClaim"));
         assertEquals(false, model.get("canCancel"));

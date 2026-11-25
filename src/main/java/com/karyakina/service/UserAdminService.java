@@ -26,11 +26,12 @@ public class UserAdminService {
     private final PasswordEncoder passwordEncoder;
     private final SettingsService settingsService;
     private final Clock clock;
+    private final com.karyakina.repository.ImportedTaskDraftRepository importedDrafts;
 
     public UserAdminService(UserRepository repository, SupportTaskRepository taskRepository,
                              RecurringTaskDefinitionRepository recurringRepository,
                              NotificationRepository notificationRepository, PasswordEncoder passwordEncoder,
-                             SettingsService settingsService, Clock clock) {
+                             SettingsService settingsService, Clock clock, com.karyakina.repository.ImportedTaskDraftRepository importedDrafts) {
         this.repository = repository;
         this.taskRepository = taskRepository;
         this.recurringRepository = recurringRepository;
@@ -38,6 +39,7 @@ public class UserAdminService {
         this.passwordEncoder = passwordEncoder;
         this.settingsService = settingsService;
         this.clock = clock;
+        this.importedDrafts = importedDrafts;
     }
 
     public List<User> getAllUsers() {
@@ -111,11 +113,11 @@ public class UserAdminService {
         if (user.getRole() == User.Role.ADMIN && repository.findByRole(User.Role.ADMIN).size() <= 1) {
             throw new IllegalArgumentException("Нельзя удалить последнего администратора");
         }
-        if (taskRepository.existsByAnyUserRole(userId)
+        if (importedDrafts.existsByOwnerId(userId) || taskRepository.existsByAnyUserRole(userId)
                 || recurringRepository.existsByAddressedToIdOrCreatedById(userId, userId)
                 || notificationRepository.existsByRecipientId(userId)) {
             throw new IllegalArgumentException(
-                    "Нельзя удалить — за пользователем числятся заявки или уведомления. Смените роль вместо удаления.");
+                    "Нельзя удалить — за пользователем числятся заявки, импорт или уведомления. Смените роль вместо удаления.");
         }
 
         repository.deleteById(userId);

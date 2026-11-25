@@ -115,6 +115,24 @@ class RecurringLifecycleTest {
         assertEquals(1, tasks.findAll().stream().filter(task -> title.equals(task.getTitle())).count());
     }
 
+    @Test void concurrentFixedImportDistributionPublishesOneTask() throws Exception {
+        User owner = users.save(new User("fixed72_" + UUID.randomUUID(), "test-unused", User.Role.ADMIN));
+        String title = "fixed72_" + UUID.randomUUID();
+        var file = new org.springframework.mock.web.MockMultipartFile("file","tasks.csv","text/csv",
+                ("type,title,duration_minutes,date,interval_months\nFIXED," + title + ",15,2035-06-04T09:00,\n")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        imports.importFile(file,owner);
+        var workers = Executors.newFixedThreadPool(2);
+        var go = new CountDownLatch(1);
+        try {
+            Callable<Integer> run = () -> { go.await(); return imports.distributeFixed(owner); };
+            var a = workers.submit(run); var b = workers.submit(run); go.countDown();
+            assertEquals(1, a.get(20,TimeUnit.SECONDS) + b.get(20,TimeUnit.SECONDS));
+            assertEquals(1,tasks.findAll().stream().filter(task -> title.equals(task.getTitle())).count());
+            assertTrue(imports.pending(owner.getId()).isEmpty());
+        } finally { workers.shutdownNow(); }
+    }
+
     @Test void failureIsVisibleAndDoesNotBlockAnotherOwnedDefinition() {
         var f = create(RecurrenceUnit.DAY, 1);
         finishFirst(f);
