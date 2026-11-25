@@ -23,15 +23,17 @@ public class OperatorPerformanceService {
     private final CompletionSlaService completionSla;
     private final SettingsService settings;
     private final PerformanceScoreService scoreService;
+    private final PerformanceAdjustmentService adjustments;
 
     public OperatorPerformanceService(SupportTaskRepository taskRepository, UserRepository userRepository,
                                        CompletionSlaService completionSla, PerformanceScoreService scoreService,
-                                       SettingsService settings) {
+                                       SettingsService settings, PerformanceAdjustmentService adjustments) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.completionSla = completionSla;
         this.scoreService = scoreService;
         this.settings = settings;
+        this.adjustments = adjustments;
     }
 
     /** Все операторы, отсортированы по коэффициенту — для сводной таблицы админа. */
@@ -74,8 +76,9 @@ public class OperatorPerformanceService {
                 .average();
         Double avgComplexity = avgComplexityOpt.isPresent() ? avgComplexityOpt.getAsDouble() : null;
 
+        var score = scoreService.compute(operator.getId(), completed);
         return new OperatorPerformance(operator.getId(), operator.getUsername(), completedCount,
-                avgPriority, avgComplexity, completionSla.calculate(operator.getId(), completed, options), scoreService.compute(operator.getId(), completed));
+                avgPriority, avgComplexity, completionSla.calculate(operator.getId(), completed, options), score, adjustments.summarize(operator.getId(), score));
     }
 
     /** Разбор "сколько и как сделано" по клику на оператора — новые сверху. */

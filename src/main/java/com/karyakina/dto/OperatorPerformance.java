@@ -4,7 +4,7 @@ package com.karyakina.dto;
 public record OperatorPerformance(Long operatorId, String username, int completedCount,
                                    double avgPriority, Double avgComplexity,
                                    CompletionSla sla,
-                                   PerformanceScore score) {
+                                   PerformanceScore score, AdjustmentSummary adjustments) {
     public int measuredCount() {
         return (int) sla.results().values().stream().filter(result -> result.minutes() != null).count();
     }
@@ -19,6 +19,6 @@ public record OperatorPerformance(Long operatorId, String username, int complete
     }
 
     public double coefficient() {
-        return score.coefficient();
+        return adjustments.finalCoefficient();
     }
 }

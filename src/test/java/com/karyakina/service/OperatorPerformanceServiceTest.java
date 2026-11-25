@@ -189,6 +189,75 @@ class OperatorPerformanceServiceTest {
         org.junit.jupiter.api.Assertions.assertFalse(detail.ownAccess());
     }
 
+    @Autowired
+    private PerformanceAdjustmentService automaticAdjustments;
+
+    @Autowired
+    private com.karyakina.repository.PerformanceAdjustmentRepository adjustmentRepository;
+
+    @Test
+    void automaticBonusIsAwardedOnceAndCancellationRemainsEffective() {
+        User operator = newOperator("bonus");
+        evidence.setShift(operator.getId(), baseTime.toLocalDate(), OperatorShift.Status.PRESENT,
+                LocalTime.of(8, 0), LocalTime.of(16, 0));
+        saveCompleted(operator, TaskType.PLANNED, 7, null, baseTime);
+        automaticAdjustments.refresh(operator.getId());
+        automaticAdjustments.refresh(operator.getId());
+        var result = performanceService.computeFor(operator.getId());
+        assertEquals(4.8, result.score().coefficient());
+        assertEquals(0.1, result.adjustments().applied());
+        assertEquals(4.9, result.coefficient());
+        var entries = adjustmentRepository.findAllByOperatorIdOrderByAwardedAtDescIdDesc(operator.getId());
+        assertEquals(1, entries.size());
+        Long adjustmentId = entries.getFirst().getId();
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> automaticAdjustments.cancel(adjustmentId, operator, "Не администратор"));
+        User admin = userRepository.save(new User("cancel_admin_" + UUID.randomUUID(),
+                passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> automaticAdjustments.cancel(adjustmentId, admin, " "));
+        automaticAdjustments.cancel(adjustmentId, admin, "Ошибочное начисление");
+        automaticAdjustments.cancel(adjustmentId, admin, "Повтор запроса");
+        automaticAdjustments.refresh(operator.getId());
+        var after = performanceService.computeFor(operator.getId());
+        assertEquals(4.8, after.coefficient());
+        assertEquals(0.0, after.adjustments().applied());
+        var cancelled = adjustmentRepository.findById(adjustmentId).orElseThrow();
+        assertEquals("Ошибочное начисление", cancelled.getCancellationReason());
+        assertEquals(1, adjustmentRepository.findAllByOperatorIdOrderByAwardedAtDescIdDesc(operator.getId()).size());
+    }
+
+    @Test
+    void automaticAdjustmentTotalsAndFinalScoreStayWithinAgreedLimits() {
+        User rewarded = newOperator("rewarded");
+        User penalized = newOperator("penalized");
+        for (User operator : List.of(rewarded, penalized)) {
+            evidence.setShift(operator.getId(), baseTime.toLocalDate(), OperatorShift.Status.PRESENT,
+                    LocalTime.of(8, 0), LocalTime.of(16, 0));
+        }
+        for (int index = 0; index < 12; index++) {
+            saveCompleted(rewarded, TaskType.PLANNED, 7, null, baseTime.plusMinutes(index));
+        }
+        for (int index = 0; index < 9; index++) {
+            saveCompleted(penalized, TaskType.PLANNED, 0, null, baseTime.plusMinutes(index));
+        }
+        for (SupportTask task : performanceService.completedTasksFor(penalized.getId())) {
+            var review = new TaskQualityReview(task.getId(), "author", baseTime.plusHours(1), "Дефект");
+            review.decide("admin", LocalDateTime.now().minusMinutes(1), true, "Вина подтверждена");
+            reviews.save(review);
+        }
+        automaticAdjustments.refresh(rewarded.getId());
+        automaticAdjustments.refresh(penalized.getId());
+        var bonus = performanceService.computeFor(rewarded.getId());
+        var penalty = performanceService.computeFor(penalized.getId());
+        assertEquals(1.2, bonus.adjustments().raw());
+        assertEquals(1.0, bonus.adjustments().applied());
+        assertEquals(8.0, bonus.coefficient());
+        assertEquals(-2.25, penalty.adjustments().raw());
+        assertEquals(-2.0, penalty.adjustments().applied());
+        assertEquals(4.4, penalty.coefficient(), 0.001);
+    }
+
     private final LocalDateTime baseTime = LocalDateTime.now()
             .minusDays(14).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
             .toLocalDate().atTime(9, 0);

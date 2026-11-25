@@ -29,11 +29,14 @@ public class PerformanceController {
     private final OperatorPerformanceService performanceService;
     private final UserRepository userRepository;
     private final SettingsService settings;
+    private final com.karyakina.service.PerformanceAdjustmentService adjustments;
 
-    public PerformanceController(OperatorPerformanceService performanceService, UserRepository userRepository, SettingsService settings) {
+    public PerformanceController(OperatorPerformanceService performanceService, UserRepository userRepository, SettingsService settings,
+                                 com.karyakina.service.PerformanceAdjustmentService adjustments) {
         this.performanceService = performanceService;
         this.userRepository = userRepository;
         this.settings = settings;
+        this.adjustments = adjustments;
     }
 
     @GetMapping
@@ -79,6 +82,23 @@ public class PerformanceController {
             return "performance-detail";
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
+            return "redirect:/performance";
+        }
+    }
+
+    @org.springframework.web.bind.annotation.PostMapping("/adjustments/{id}/cancel")
+    public String cancelAdjustment(@PathVariable Long id, @RequestParam String reason,
+                                   Authentication auth, RedirectAttributes flash) {
+        User viewer = currentUser(auth);
+        if (viewer.getRole() != User.Role.ADMIN) {
+            throw new org.springframework.security.access.AccessDeniedException("Требуется роль администратора");
+        }
+        try {
+            Long operatorId = adjustments.cancel(id, viewer, reason);
+            flash.addFlashAttribute("importMessage", "Начисление отменено");
+            return "redirect:/performance/" + operatorId;
+        } catch (IllegalArgumentException exception) {
+            flash.addFlashAttribute("importError", exception.getMessage());
             return "redirect:/performance";
         }
     }

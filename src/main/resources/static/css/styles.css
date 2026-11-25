@@ -1461,3 +1461,6 @@ button:disabled, .btn:disabled {
 
 .score-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .score-legacy { display: block; color: var(--muted); font-size: .75rem; }
+
+.adjustment-history { margin-block: 1rem; }
+.adjustment-history summary { cursor: pointer; font-weight: 600; }

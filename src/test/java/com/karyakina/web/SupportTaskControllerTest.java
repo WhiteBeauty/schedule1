@@ -397,6 +397,36 @@ class SupportTaskControllerTest {
                 .andExpect(content().string(containsString("Какие заявки вошли в коэффициент")));
     }
 
+    @Autowired
+    private com.karyakina.repository.PerformanceAdjustmentRepository adjustmentRepository;
+
+    @Test
+    void adjustmentJournalAllowsOnlyAdministratorToCancelAndRequiresReason() throws Exception {
+        var record = adjustmentRepository.save(new com.karyakina.domain.PerformanceAdjustment(operatorId, -1L, null,
+                "Запись проверки", com.karyakina.domain.PerformanceAdjustment.Kind.PENALTY,
+                new java.math.BigDecimal("-0.25"), "Подтверждённая переделка", LocalDateTime.now()));
+        Long id = record.getId();
+        MockHttpSession admin = webSession(adminToken, "ROLE_ADMIN");
+        MockHttpSession operator = webSession(operatorToken, "ROLE_OPERATOR");
+        String page = "/performance/" + operatorId;
+        CsrfToken operatorCsrf = csrfAt(page, operator);
+        CsrfToken adminCsrf = csrfAt(page, admin);
+        mockMvc.perform(get(page).session(operator)).andExpect(content().string(containsString("Штрафы и поощрения")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">Отменить начисление</button>"))));
+        mockMvc.perform(post("/performance/adjustments/" + id + "/cancel").session(operator)
+                        .param(operatorCsrf.getParameterName(), operatorCsrf.getToken()).param("reason", "Самостоятельная отмена"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/performance/adjustments/" + id + "/cancel").session(admin)
+                        .param(adminCsrf.getParameterName(), adminCsrf.getToken()).param("reason", " "))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash().attributeExists("importError"));
+        mockMvc.perform(post("/performance/adjustments/" + id + "/cancel").session(admin)
+                        .param(adminCsrf.getParameterName(), adminCsrf.getToken()).param("reason", "Ошибка проверки"))
+                .andExpect(redirectedUrl(page));
+        mockMvc.perform(get(page).session(admin)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Отменено")))
+                .andExpect(content().string(containsString("Ошибка проверки")));
+    }
+
     @Test
     void qualityReviewRequestAndAdminDecisionGoThroughWebForms() throws Exception {
         Object id = addAdminPlannedTask("Проверка качества", weekday(2), operatorId).get("id");

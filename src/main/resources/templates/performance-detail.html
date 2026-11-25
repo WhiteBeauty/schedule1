@@ -11,6 +11,7 @@
 
 <div th:fragment="pageContent" class="app-content">
 
+    <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
     <a th:href="@{/performance(clock=${slaClock.name()})}">← Назад к статистике</a>
 
     <section th:replace="~{fragments/sla-summary :: summary}"></section>
@@ -29,7 +30,8 @@
         <p th:if="${performance.score.deadlineCount &lt; 5 || performance.score.qualityCount &lt; 5}">
             Предварительная оценка: недостающие заявки до пяти по каждому показателю имеют нейтральное значение 0,5.
         </p>
-        <p>Итог = 8 × (0,80 × сроки + 0,20 × качество). Максимум 8 баллов.</p>
+        <p>Базовый коэффициент = 8 × (0,80 × сроки + 0,20 × качество).</p>
+        <p>Итог = базовый коэффициент + автоматические баллы. Поправка ограничена от −2 до +1, итог от 0 до 8.</p>
         <p>Вес заявки = 1 + 7 × приоритет / допуск исполнителя при взятии. При допуске 0 вес равен 1.
             Сначала считается средняя оценка с этими весами, затем при выборке меньше пяти
             она дополняется нейтральными значениями 0,5.</p>
@@ -38,12 +40,43 @@
         <div class="card">
             <h3>Коэффициент</h3>
             <p style="font-size:32px; font-weight:700; margin:4px 0;" th:text="${#numbers.formatDecimal(performance.coefficient, 1, 2)}"></p>
+            <p>Базовый расчёт <strong th:text="${#numbers.formatDecimal(performance.score.coefficient, 1, 2)}"></strong></p>
+            <p>Автоматические баллы <strong th:text="${#numbers.formatDecimal(performance.adjustments.applied, 1, 2)}"></strong></p>
             <p>Завершено задач: <strong th:text="${performance.completedCount}"></strong></p>
             <p>Средний приоритет: <strong th:text="${#numbers.formatDecimal(performance.avgPriority, 1, 2)}"></strong></p>
             <p>Самооценка сложности: <strong th:text="${performance.avgComplexity != null} ? ${#numbers.formatDecimal(performance.avgComplexity, 1, 2)} : '—'"></strong></p>
             <p>С нарушением SLA: <strong th:text="${performance.overdueCount} + ' из ' + ${performance.measuredCount}"></strong></p>
         </div>
     </div>
+
+    <details class="card adjustment-history">
+        <summary>Штрафы и поощрения</summary>
+        <p>−0,25 за подтверждённую переделку. +0,10 за максимальный доступный приоритет, выполнение в срок
+            и зачтённое качество. Начисления проверяются раз в минуту.</p>
+        <p th:if="${#lists.isEmpty(performance.adjustments.entries)}">Начислений пока нет.</p>
+        <div class="table-scroll" th:if="${!#lists.isEmpty(performance.adjustments.entries)}">
+            <table>
+                <thead><tr><th>Дата</th><th>Заявка</th><th>Баллы</th><th>Основание</th><th>Состояние</th><th th:if="${isAdmin}">Действие</th></tr></thead>
+                <tbody><tr th:each="entry : ${performance.adjustments.entries}" th:with="record=${entry.adjustment}">
+                    <td class="score-number" th:text="${#temporals.format(record.awardedAt, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td><span th:text="|№${record.taskNumber ?: '—'}|"></span><br><span th:text="${record.taskTitle}"></span></td>
+                    <td class="score-number" th:text="${#numbers.formatDecimal(record.amount, 1, 2)}"></td>
+                    <td th:text="${record.reason}"></td>
+                    <td>
+                        <span th:if="${record.cancelledAt != null}">Отменено</span>
+                        <span th:if="${record.cancelledAt == null}" th:text="${entry.counted ? 'Учтено' : 'Вне текущего расчёта'}"></span>
+                        <p th:if="${record.cancelledAt != null}" th:text="|${record.cancelledBy}: ${record.cancellationReason}|"></p>
+                    </td>
+                    <td th:if="${isAdmin}">
+                        <form th:if="${record.cancelledAt == null}" th:action="@{/performance/adjustments/{id}/cancel(id=${record.id})}" method="post">
+                            <label>Причина отмены <textarea name="reason" rows="2" required></textarea></label>
+                            <button type="submit" class="btn-muted">Отменить начисление</button>
+                        </form>
+                    </td>
+                </tr></tbody>
+            </table>
+        </div>
+    </details>
 
     <h2>Какие заявки вошли в коэффициент</h2>
     <p>Для новых назначений приоритет и допуск сохранены на момент взятия.
