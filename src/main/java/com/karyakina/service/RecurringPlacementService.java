@@ -39,6 +39,17 @@ public class RecurringPlacementService {
     private final UserRepository userRepository;
     private final org.springframework.transaction.support.TransactionTemplate transactions;
     private final java.time.Clock clock;
+    private static final List<com.karyakina.domain.TaskStatus> ACTIVE_STATUSES = List.of(
+            com.karyakina.domain.TaskStatus.ASSIGNED, com.karyakina.domain.TaskStatus.UNASSIGNED,
+            com.karyakina.domain.TaskStatus.PENDING_APPROVAL);
+
+    @Transactional(readOnly = true)
+    public List<RecurringTaskDefinition> pendingDefinitions(Long ownerId, LocalDateTime now) {
+        var active = taskRepository.findActiveRecurringDefinitionIds(ACTIVE_STATUSES);
+        return definitionRepository.findAll().stream()
+                .filter(def -> def.getCreatedBy() != null && ownerId.equals(def.getCreatedBy().getId()))
+                .filter(def -> def.isDue(now) && !active.contains(def.getId())).toList();
+    }
 
     public RecurringPlacementService(RecurringTaskDefinitionRepository definitionRepository,
                                       SupportTaskRepository taskRepository,
@@ -72,6 +83,15 @@ public class RecurringPlacementService {
     public RecurringTaskDefinition registerRecurringPlanned(String title, int durationMinutes, String department,
                                                               int priority, Long addressedToId, Long createdById,
                                                               int intervalAmount, RecurrenceUnit recurrenceUnit, Integer durationMonths, LocalDateTime start) {
+        return registerRecurringPlanned(title, durationMinutes, department, priority, addressedToId,
+                createdById, intervalAmount, recurrenceUnit, durationMonths, start, null);
+    }
+
+    @Transactional
+    public RecurringTaskDefinition registerRecurringPlanned(String title, int durationMinutes, String department,
+            int priority, Long addressedToId, Long createdById, int intervalAmount, RecurrenceUnit recurrenceUnit,
+            Integer durationMonths, LocalDateTime start, String description) {
+        if (recurrenceUnit == null) throw new IllegalArgumentException("Укажите периодичность повторения");
         scheduleService.validateTitle(title);
         scheduleService.validateDuration(durationMinutes);
         scheduleService.validatePriority(priority);
@@ -84,6 +104,7 @@ public class RecurringPlacementService {
                 : null;
 
         RecurringTaskDefinition definition = new RecurringTaskDefinition(title, durationMinutes, intervalAmount, recurrenceUnit);
+        definition.setDescription(description);
         definition.setDurationMonths(durationMonths);
         definition.setDepartment(department);
         definition.setPriority(priority);
@@ -111,7 +132,15 @@ public class RecurringPlacementService {
     }
 
     public int placeDueRecurringTasks(LocalDateTime now, Long ownerId) {
+        return distributeDueRecurringTasks(now, ownerId).placed();
+    }
+
+    public record PlacementFailure(Long definitionId, String title, String reason) {}
+    public record PlacementResult(int placed, List<PlacementFailure> failures) {}
+
+    public PlacementResult distributeDueRecurringTasks(LocalDateTime now, Long ownerId) {
         int placedCount = 0;
+        var failures = new java.util.ArrayList<PlacementFailure>();
 
         // Каждое определение обрабатывается независимо и ошибки в одном (например,
         // адресованный оператор был удалён, или битые данные из старого импорта)
@@ -126,18 +155,31 @@ public class RecurringPlacementService {
                         .filter(current -> ownerId == null || (current.getCreatedBy() != null
                                 && ownerId.equals(current.getCreatedBy().getId())))
                         .filter(current -> current.isDue(now))
-                        .map(current -> placeOneInstance(current, now.toLocalDate(),
-                                current.isSubdaily() ? now.truncatedTo(ChronoUnit.MINUTES) : null)).orElse(false));
+                        .filter(current -> !taskRepository.findActiveRecurringDefinitionIds(ACTIVE_STATUSES).contains(current.getId()))
+                        .map(current -> {
+                            try {
+                                // До входа в сервис размещения можно безопасно проверить старые данные.
+                                validateDefinition(current);
+                            } catch (IllegalArgumentException e) {
+                                failures.add(new PlacementFailure(current.getId(), current.getTitle(), e.getMessage()));
+                                return false;
+                            }
+                            LocalDateTime scheduled = current.getNextDueAt() != null
+                                    ? latestOccurrence(current, now) : (current.isSubdaily() ? now.truncatedTo(ChronoUnit.MINUTES) : null);
+                            return placeOneInstance(current, now.toLocalDate(), scheduled);
+                        }).orElse(false));
                 if (Boolean.TRUE.equals(placed)) {
                     placedCount++;
                 }
             } catch (RuntimeException e) {
+                failures.add(new PlacementFailure(definition.getId(), definition.getTitle(),
+                        "Не удалось распределить. Проверьте данные шаблона и доступность исполнителя"));
                 log.warn("Не удалось разместить повторяющуюся задачу '{}' (id={}): {}",
                         definition.getTitle(), definition.getId(), e.getMessage());
             }
         }
 
-        return placedCount;
+        return new PlacementResult(placedCount, List.copyOf(failures));
     }
 
     /**
@@ -168,6 +210,9 @@ public class RecurringPlacementService {
 
         SupportTask task = new SupportTask(definition.getTitle(), TaskType.PLANNED,
                 requestedStart != null ? requestedStart : targetDay.atTime(WorkCalendar.WORK_START), definition.getDurationMinutes());
+        LocalDateTime occurrence = requestedStart != null ? requestedStart : targetDay.atTime(WorkCalendar.WORK_START);
+        task.setRecurringOccurrence(definition.getId(), occurrence);
+        task.setDescription(definition.getDescription());
         task.setDurationMonths(definition.getDurationMonths());
         task.setDepartment(definition.getDepartment());
         task.setPriority(definition.getPriority());
@@ -179,17 +224,51 @@ public class RecurringPlacementService {
             scheduleService.addPlannedTask(task);
         }
 
-        LocalDate scheduledDay = task.getStartTime().toLocalDate();
-        if (definition.isSubdaily()) {
-            var unit = definition.getRecurrenceUnit() == RecurrenceUnit.MINUTE ? ChronoUnit.MINUTES : ChronoUnit.HOURS;
-            LocalDateTime next = task.getStartTime().plus(Math.max(1, definition.getIntervalAmount()), unit);
-            definition.setNextDueAt(next);
-            definition.setNextDueDate(next.toLocalDate());
-        } else {
-            LocalDate next = definition.advanceDate(scheduledDay);
-            definition.setNextDueDate(next.isAfter(scheduledDay) ? next : scheduledDay.plusDays(1));
-        }
+        // Период отсчитывается от календарного повтора, а не от сдвинутого начала работы.
+        LocalDateTime next = advance(definition, occurrence);
+        definition.setNextDueAt(next);
+        definition.setNextDueDate(next.toLocalDate());
         return true;
+    }
+
+    private LocalDateTime advance(RecurringTaskDefinition definition, LocalDateTime from) {
+        int amount = Math.max(1, definition.getIntervalAmount()); // старый импорт с нулевым интервалом
+        return from.plus(amount, unit(definition));
+    }
+
+    private ChronoUnit unit(RecurringTaskDefinition definition) {
+        return switch (definition.getRecurrenceUnit()) {
+            case MINUTE -> ChronoUnit.MINUTES;
+            case HOUR -> ChronoUnit.HOURS;
+            case DAY -> ChronoUnit.DAYS;
+            case MONTH -> ChronoUnit.MONTHS;
+            case YEAR -> ChronoUnit.YEARS;
+        };
+    }
+
+    private LocalDateTime latestOccurrence(RecurringTaskDefinition definition, LocalDateTime now) {
+        LocalDateTime due = definition.getNextDueAt();
+        int amount = Math.max(1, definition.getIntervalAmount());
+        long steps = Math.max(0, unit(definition).between(due, now) / amount);
+        LocalDateTime latest = due.plus(steps * amount, unit(definition));
+        while (!advance(definition, latest).isAfter(now)) latest = advance(definition, latest);
+        return latest;
+    }
+
+    private void validateDefinition(RecurringTaskDefinition definition) {
+        scheduleService.validateTitle(definition.getTitle());
+        scheduleService.validateDuration(definition.getDurationMinutes());
+        scheduleService.validatePriority(definition.getPriority());
+        if (definition.getRecurrenceUnit() == null) {
+            throw new IllegalArgumentException("Не указана периодичность");
+        }
+        if (definition.getAddressedTo() != null) {
+            User operator = scheduleService.requireOperator(definition.getAddressedTo().getId());
+            if (definition.getPriority() > operator.getMaxPriority()) {
+                throw new IllegalArgumentException("Приоритет выше допуска адресованного оператора");
+            }
+            scheduleService.validateDepartment(definition.getDepartment());
+        }
     }
 
     private void validateIntervalAmount(int intervalAmount) {

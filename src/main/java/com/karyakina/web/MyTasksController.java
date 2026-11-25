@@ -98,10 +98,7 @@ public class MyTasksController {
         model.addAttribute("canCreateTasks", isUser || isAdmin);
         model.addAttribute("meId", me.getId());
         model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
-        model.addAttribute("recurringDefinitions", recurringRepository.findAll().stream()
-                .filter(def -> def.getCreatedBy() != null && me.getId().equals(def.getCreatedBy().getId()))
-                .filter(def -> def.isDue(java.time.LocalDateTime.now()))
-                .toList());
+        model.addAttribute("recurringDefinitions", recurringPlacementService.pendingDefinitions(me.getId(), java.time.LocalDateTime.now()));
         model.addAttribute("plannedRequest", new TaskRequest());
         model.addAttribute("urgentRequest", new TaskRequest());
         model.addAttribute("filterQ", highlighting ? null : q);
@@ -140,7 +137,7 @@ public class MyTasksController {
                         plannedRequest.getTitle(), plannedRequest.durationInMinutes(), plannedRequest.getDepartment(),
                         plannedRequest.getPriority(), plannedRequest.getAddressedToId(), currentUser(authentication).getId(),
                         plannedRequest.getIntervalAmount(), plannedRequest.getRecurrenceUnit(),
-                        plannedRequest.durationMonths(), plannedRequest.getStartTime());
+                        plannedRequest.durationMonths(), plannedRequest.getStartTime(), plannedRequest.getDescription());
             } else {
                 SupportTask task = new SupportTask(plannedRequest.getTitle(),
                         TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.durationInMinutes());
@@ -210,8 +207,13 @@ public class MyTasksController {
 
     @PostMapping("/distribute")
     public String distributeRecurringTasks(Authentication authentication, RedirectAttributes redirectAttributes) {
-        int placed = recurringPlacementService.placeDueRecurringTasks(java.time.LocalDateTime.now(), currentUser(authentication).getId());
-        redirectAttributes.addFlashAttribute("importMessage", "Распределено задач: " + placed);
+        var result = recurringPlacementService.distributeDueRecurringTasks(java.time.LocalDateTime.now(), currentUser(authentication).getId());
+        redirectAttributes.addFlashAttribute("importMessage", "Распределено задач: " + result.placed());
+        if (!result.failures().isEmpty()) {
+            redirectAttributes.addFlashAttribute("importError", result.failures().stream()
+                    .map(failure -> "«" + failure.title() + "»: " + failure.reason())
+                    .collect(java.util.stream.Collectors.joining("; ")));
+        }
         return "redirect:/my-tasks";
     }
 

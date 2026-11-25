@@ -23,6 +23,12 @@ public class RecurringTaskDefinition {
 
     private String title;
 
+    @jakarta.persistence.Column(columnDefinition = "text")
+    private String description;
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
     private int durationMinutes;
     private Integer durationMonths;
 
@@ -40,16 +46,14 @@ public class RecurringTaskDefinition {
     private int priority;
 
     /**
-     * Кому адресовать каждый размещаемый экземпляр. Null — для системных источников
-     * (импорт из файла): там нет человека, который выбирает оператора, система сама
-     * берёт наименее загруженного (см. RecurringPlacementService).
+     * Кому адресовать каждый экземпляр. Null используется для импорта из файла.
      */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "addressed_to_id")
     @JsonIgnore
     private User addressedTo;
 
-    /** Кто завёл цикл — null для импортированных из файла. */
+    /** Кто завёл или импортировал цикл. У старых системных записей может быть null. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_id")
     @JsonIgnore
@@ -144,11 +148,8 @@ public class RecurringTaskDefinition {
         this.nextDueDate = nextDueDate;
     }
 
-    /**
-     * Следующая дата после {@code from} с учётом периодичности. Распределение само
-     * запускается не чаще раза в день (ночная джоба/кнопка), поэтому MINUTE и HOUR
-     * физически не могут сработать чаще раза в сутки — честно округляем их до
-     * "на следующий день", а не делаем вид, что секундная точность достижима.
+    /** Граница окна первичного распределения старых импортированных шаблонов.
+     * Точный момент последующих повторов хранится в nextDueAt.
      */
     @Transient
     public LocalDate advanceDate(LocalDate from) {

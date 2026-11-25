@@ -291,8 +291,9 @@
                             </select>
                         </label>
                         <p style="font-size:13px; color:var(--muted);">
-                            Распределение запускается не чаще раза в сутки — для «минут»/«часов» первый
-                            следующий экземпляр появится на следующий рабочий день, не точнее.
+                            Повторы проверяются раз в минуту. Следующий экземпляр появится после завершения предыдущего.
+                            Пропущенные за время простоя повторы не накапливаются.
+                            Распределённые работы находятся в расписании.
                         </p>
                     </div>
                     <button type="submit">Добавить плановую</button>
@@ -391,7 +392,8 @@
                     <td th:text="${def.title}"></td>
                     <td th:text="${def.durationMonths != null ? def.durationMonths + ' мес.' : def.durationMinutes + ' мин'}"></td>
                     <td th:text="'раз в ' + ${def.intervalAmount} + ' ' + ${def.unitLabel}"></td>
-                    <td th:text="${def.nextDueDate} ? ${#temporals.format(def.nextDueDate, 'dd.MM.yyyy')} : 'ещё не распределялась'"></td>
+                    <td th:text="${def.nextDueAt != null ? #temporals.format(def.nextDueAt, 'dd.MM.yyyy HH:mm')
+                    : (def.nextDueDate != null ? #temporals.format(def.nextDueDate, 'dd.MM.yyyy') : 'ещё не распределялась')}"></td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(recurringDefinitions)}">
                     <td colspan="5">Нет работ, ожидающих распределения.</td>

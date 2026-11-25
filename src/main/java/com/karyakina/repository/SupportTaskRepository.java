@@ -16,6 +16,10 @@ import java.util.Optional;
 import jakarta.persistence.LockModeType;
 
 public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> {
+    @Query("select distinct t.recurringDefinitionId from SupportTask t where t.recurringDefinitionId is not null"
+            + " and t.status in :statuses")
+    java.util.Set<Long> findActiveRecurringDefinitionIds(@Param("statuses") java.util.Collection<TaskStatus> statuses);
+
 
     @Query(value = "select nextval('task_public_number_seq')", nativeQuery = true)
     Long nextPublicNumber();

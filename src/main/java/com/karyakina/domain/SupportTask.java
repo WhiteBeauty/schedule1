@@ -18,7 +18,9 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 
 /**
- * {@code @SQLRestriction("deleted = false")} (день 53, API-требование "нельзя
+ * {@code @jakarta.persistence.Table(uniqueConstraints = @jakarta.persistence.UniqueConstraint(
+        name = "uk_task_recurring_occurrence", columnNames = {"recurringDefinitionId", "recurrenceScheduledAt"}))
+@SQLRestriction("deleted = false")} (день 53, API-требование "нельзя
  * удалять БД") — удалённая заявка никуда физически не девается, просто
  * перестаёт попадать в любой стандартный запрос Hibernate по этой сущности
  * (включая {@code findById}), как если бы её правда удалили. Единственное
@@ -46,6 +48,16 @@ public class SupportTask {
     public Long getNumber() { return number; }
     public void assignNumber(Long number) {
         if (this.number == null) this.number = number;
+    }
+
+    private Long recurringDefinitionId;
+    private LocalDateTime recurrenceScheduledAt;
+
+    public Long getRecurringDefinitionId() { return recurringDefinitionId; }
+    public LocalDateTime getRecurrenceScheduledAt() { return recurrenceScheduledAt; }
+    public void setRecurringOccurrence(Long definitionId, LocalDateTime scheduledAt) {
+        this.recurringDefinitionId = definitionId;
+        this.recurrenceScheduledAt = scheduledAt;
     }
 
     private String title;
