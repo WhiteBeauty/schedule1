@@ -419,12 +419,12 @@ class OperatorPerformanceServiceTest {
         task.setStartTime(due.minusDays(1));
         taskRepository.save(task);
 
-        settings.setCompletionSla(SlaClock.CALENDAR, 4);
+        settings.setCompletionSla(SlaClock.CALENDAR);
         var calendar = performanceService.computeFor(operator.getId());
         assertEquals(44 * 60L, calendar.sla().results().get(task.getId()).minutes());
         assertEquals(1, calendar.overdueCount());
 
-        settings.setCompletionSla(SlaClock.OPERATOR_SHIFTS, 4);
+        settings.setCompletionSla(SlaClock.OPERATOR_SHIFTS);
         evidence.setShift(operator.getId(), due.toLocalDate(), OperatorShift.Status.PRESENT,
                 LocalTime.of(8, 0), LocalTime.of(16, 0));
         evidence.setShift(operator.getId(), due.plusDays(2).toLocalDate(), OperatorShift.Status.PRESENT,
@@ -436,11 +436,11 @@ class OperatorPerformanceServiceTest {
         evidence.setShift(operator.getId(), due.plusDays(1).toLocalDate(), OperatorShift.Status.SICK, null, null);
         var shifts = performanceService.computeFor(operator.getId());
         assertEquals(240L, shifts.sla().results().get(task.getId()).minutes());
-        assertEquals(0, shifts.overdueCount());
+        assertEquals(1, shifts.overdueCount());
 
-        settings.setCompletionSla(SlaClock.OPERATOR_SHIFTS, 0);
+        settings.setCompletionSla(SlaClock.OPERATOR_SHIFTS);
         assertEquals(1, performanceService.computeFor(operator.getId()).overdueCount());
-        settings.setCompletionSla(SlaClock.CALENDAR, 4);
+        settings.setCompletionSla(SlaClock.CALENDAR);
         assertEquals(shifts.coefficient(), performanceService.computeFor(operator.getId()).coefficient());
     }
 

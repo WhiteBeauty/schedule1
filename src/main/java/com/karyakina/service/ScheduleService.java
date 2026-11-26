@@ -34,11 +34,13 @@ public class ScheduleService {
     private final PerformanceEvidenceService performanceEvidence;
     private final Clock clock;
     private final CompletionShiftService completionShifts;
+    private final HistoricalTaskService historicalTasks;
 
     public ScheduleService(SupportTaskRepository repository, UserRepository userRepository,
                             SettingsService settingsService, NotificationService notificationService,
                             TaskHistoryService taskHistoryService, Clock clock,
-                            PerformanceEvidenceService performanceEvidence, CompletionShiftService completionShifts) {
+                            PerformanceEvidenceService performanceEvidence, CompletionShiftService completionShifts,
+                            HistoricalTaskService historicalTasks) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.settingsService = settingsService;
@@ -47,6 +49,7 @@ public class ScheduleService {
         this.performanceEvidence = performanceEvidence;
         this.clock = clock;
         this.completionShifts = completionShifts;
+        this.historicalTasks = historicalTasks;
     }
 
     /** История изменений заявки (день 53, API-требование "нужна история") — отдаётся через REST, см. SupportTaskController. */
@@ -227,7 +230,7 @@ public class ScheduleService {
      */
     @Transactional
     public void approveTask(Long taskId) {
-        SupportTask task = getTask(taskId);
+        SupportTask task = lockTask(taskId);
         if (task.getStatus() != TaskStatus.PENDING_APPROVAL) {
             throw new IllegalArgumentException("Заявка не ожидает одобрения");
         }
@@ -235,6 +238,12 @@ public class ScheduleService {
         LocalDateTime now = LocalDateTime.now(clock);
         if (task.getType() == TaskType.URGENT) {
             task.setRequestedAt(now);
+        }
+        if (task.isHistoricalEntry()) {
+            historicalTasks.approve(task);
+            taskHistoryService.record(task, TaskHistoryAction.APPROVED,
+                    "Подтверждена историческая работа", null);
+            return;
         }
         // Стадия 1 (создание → одобрение, день 48) завершается здесь.
         task.setApprovedAt(now);

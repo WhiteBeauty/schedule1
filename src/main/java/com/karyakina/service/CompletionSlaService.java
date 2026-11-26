@@ -25,25 +25,31 @@ public class CompletionSlaService {
 
     public CompletionSla calculate(Long operatorId, List<SupportTask> completed, SettingsService.SlaSettings options) {
         SlaClock clock = options.clock();
-        int toleranceHours = options.toleranceHours();
         List<OperatorShift> calendar = clock == SlaClock.OPERATOR_SHIFTS && !completed.isEmpty()
                 ? shifts.findAllByOperatorIdOrderByWorkDateDesc(operatorId) : List.of();
 
         Map<Long, CompletionSla.Result> results = new LinkedHashMap<>();
         for (SupportTask task : completed) {
-            Long minutes = clock == SlaClock.CALENDAR ? task.getCompletionDeltaMinutes()
-                    : shiftMinutes(task.getCompletionDeadline(), task.getCompletedAt(), calendar);
-            results.put(task.getId(), new CompletionSla.Result(minutes, minutes != null && minutes > toleranceHours * 60L));
+            Duration deviation = clock == SlaClock.CALENDAR
+                    ? calendarDeviation(task.getCompletionDeadline(), task.getCompletedAt())
+                    : shiftDeviation(task.getCompletionDeadline(), task.getCompletedAt(), calendar);
+            Long minutes = deviation == null ? null : deviation.toMinutes();
+            boolean breached = deviation != null && deviation.compareTo(Duration.ZERO) > 0;
+            results.put(task.getId(), new CompletionSla.Result(minutes, breached));
         }
-        return new CompletionSla(clock, toleranceHours, Map.copyOf(results));
+        return new CompletionSla(clock, Map.copyOf(results));
     }
 
-    private Long shiftMinutes(LocalDateTime due, LocalDateTime finished, List<OperatorShift> calendar) {
+    private Duration calendarDeviation(LocalDateTime due, LocalDateTime finished) {
+        return due == null || finished == null ? null : Duration.between(due, finished);
+    }
+
+    private Duration shiftDeviation(LocalDateTime due, LocalDateTime finished, List<OperatorShift> calendar) {
         if (due == null || finished == null) {
             return null;
         }
         if (due.equals(finished)) {
-            return 0L;
+            return Duration.ZERO;
         }
         boolean late = due.isBefore(finished);
         LocalDateTime start = late ? due : finished;
@@ -68,6 +74,6 @@ public class CompletionSlaService {
                 }
             }
         }
-        return late ? overlap.toMinutes() : -overlap.toMinutes();
+        return late ? overlap : overlap.negated();
     }
 }

@@ -194,12 +194,16 @@
         /** Задним числом (день 49) — показывает и требует комментарий, только если выбранная дата раньше сейчас. */
         function toggleBackdateComment(input, fieldsId) {
             var fields = document.getElementById(fieldsId);
-            var textarea = fields.querySelector('textarea');
+            var requiredFields = fields.querySelectorAll('[data-history-required]');
             var isPast = input.value && new Date(input.value).getTime() < Math.floor(Date.now() / 60000) * 60000;
             fields.style.display = isPast ? '' : 'none';
-            if (textarea) {
-                textarea.required = !!isPast;
-            }
+            requiredFields.forEach(function (field) {
+                field.required = !!isPast;
+                field.disabled = !isPast;
+            });
+            var form = input.closest('form');
+            var operator = form.querySelector('[name="addressedToId"]');
+            if (operator) operator.required = !!isPast || fieldsId === 'plannedBackdateFields';
         }
     </script>
 
@@ -248,8 +252,14 @@
                     <div id="plannedBackdateFields" style="display:none;">
                         <label>
                             Комментарий — обязателен для даты в прошлом
-                            <textarea th:field="*{backdateComment}" rows="2"></textarea>
+                            <textarea th:field="*{backdateComment}" rows="2" data-history-required disabled></textarea>
                         </label>
+                        <label>
+                            Фактическое завершение
+                            <input type="datetime-local" th:field="*{completedAt}" id="plannedCompletedAt" data-history-required disabled>
+                        </label>
+                        <p class="task-note">Внесение выполненной работы: укажите исполнителя и завершение.
+                            Результат учитывается в статистике; заявка не попадает в рабочую очередь.</p>
                     </div>
                     <label>
                         Отдел
@@ -349,8 +359,14 @@
                     <div th:if="${isAdmin}" id="urgentBackdateFields" style="display:none;">
                         <label>
                             Комментарий — обязателен для даты в прошлом
-                            <textarea th:field="*{backdateComment}" th:id="'urgentBackdateComment'" rows="2"></textarea>
+                            <textarea th:field="*{backdateComment}" th:id="'urgentBackdateComment'" rows="2" data-history-required disabled></textarea>
                         </label>
+                        <label>
+                            Фактическое завершение
+                            <input type="datetime-local" th:field="*{completedAt}" id="urgentCompletedAt" data-history-required disabled>
+                        </label>
+                        <p class="task-note">Внесение выполненной работы: укажите исполнителя и завершение.
+                            Результат учитывается в статистике; заявка не попадает в рабочую очередь.</p>
                     </div>
                     <p th:unless="${isAdmin}">Время начала подставится автоматически — сейчас.</p>
                     <button type="submit">Добавить срочную</button>

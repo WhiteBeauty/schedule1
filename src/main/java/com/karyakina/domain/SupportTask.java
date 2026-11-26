@@ -150,6 +150,22 @@ public class SupportTask {
     private User operator;
 
     private LocalDateTime completedAt;
+
+    /** Факт завершения, сообщённый при внесении исторической заявки. */
+    private LocalDateTime reportedCompletedAt;
+
+    public LocalDateTime getReportedCompletedAt() {
+        return reportedCompletedAt;
+    }
+
+    public void setReportedCompletedAt(LocalDateTime reportedCompletedAt) {
+        this.reportedCompletedAt = reportedCompletedAt;
+    }
+
+    @Transient
+    public boolean isHistoricalEntry() {
+        return reportedCompletedAt != null;
+    }
     private LocalDateTime completionDueAt;
     private Boolean completedOutsideShift;
     private LocalDateTime completionShiftStartAt;
@@ -433,7 +449,7 @@ public class SupportTask {
     /** Стадия 2: одобрение → появление исполнителя, в минутах. 0 для адресованных заявок (approvedAt==claimedAt). */
     @Transient
     public Long getClaimStageMinutes() {
-        if (approvedAt == null || claimedAt == null) {
+        if (isHistoricalEntry() || approvedAt == null || claimedAt == null) {
             return null;
         }
         return Duration.between(approvedAt, claimedAt).toMinutes();

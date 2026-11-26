@@ -26,7 +26,6 @@ public class AdminSettingsController {
         model.addAttribute("operatorLimitLookbackDays", settingsService.getOperatorLimitLookbackDays());
         model.addAttribute("slaClock", settingsService.getSlaClock());
         model.addAttribute("slaClocks", SlaClock.values());
-        model.addAttribute("stageCompletionDeviationTargetHours", settingsService.getStageCompletionDeviationTargetHours());
         return "admin-settings";
     }
 
@@ -45,10 +44,9 @@ public class AdminSettingsController {
 
     @PostMapping("/sla")
     public String updateSla(@RequestParam SlaClock slaClock,
-                                      @RequestParam int stageCompletionDeviationTargetHours,
                                       RedirectAttributes redirectAttributes) {
         try {
-            settingsService.setCompletionSla(slaClock, stageCompletionDeviationTargetHours);
+            settingsService.setCompletionSla(slaClock);
             redirectAttributes.addFlashAttribute("settingsMessage", "Настройки SLA сохранены");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("settingsError", e.getMessage());

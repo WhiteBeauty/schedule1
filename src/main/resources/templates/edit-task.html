@@ -23,6 +23,11 @@
             <span class="badge" th:classappend="${task.status.name() == 'DONE'} ? 'badge-ok' : 'badge-planned'"
                   th:text="${task.status.label}"></span>
         </div>
+        <p th:if="${task.historicalEntry}" class="message">
+            Внесена задним числом как выполненная работа. Фактическое завершение:
+            <strong th:text="${#temporals.format(task.reportedCompletedAt, 'dd.MM.yyyy HH:mm')}"></strong>.
+            Для статистики используются указанные даты работы.
+        </p>
         <h1 class="task-title" th:text="${task.title}"></h1>
         <dl class="task-detail-meta">
             <div><dt>Автор</dt><dd th:text="${task.createdByUsername} ?: 'Не указан'"></dd></div>

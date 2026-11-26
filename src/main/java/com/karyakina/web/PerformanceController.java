@@ -108,7 +108,6 @@ public class PerformanceController {
         model.addAttribute("slaClock", options.clock());
         model.addAttribute("slaClocks", SlaClock.values());
         model.addAttribute("slaPath", path);
-        model.addAttribute("slaToleranceHours", options.toleranceHours());
         return options;
     }
 

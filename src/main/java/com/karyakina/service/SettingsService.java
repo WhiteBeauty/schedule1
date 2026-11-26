@@ -20,9 +20,6 @@ public class SettingsService {
     public static final String OPERATOR_LIMIT_LOOKBACK_DAYS_KEY = "operator.limit.lookback.days";
     public static final int DEFAULT_OPERATOR_LIMIT_LOOKBACK_DAYS = 14;
 
-    public static final String STAGE_COMPLETION_DEVIATION_TARGET_HOURS_KEY = "stage.completion.deviation.target.hours";
-    public static final int DEFAULT_STAGE_COMPLETION_DEVIATION_TARGET_HOURS = 4;
-
     private static final String SLA_CLOCK_KEY = "sla.clock";
 
     private final AppSettingRepository repository;
@@ -72,10 +69,6 @@ public class SettingsService {
         setInt(OPERATOR_LIMIT_LOOKBACK_DAYS_KEY, days);
     }
 
-    public int getStageCompletionDeviationTargetHours() {
-        return Math.max(0, getInt(STAGE_COMPLETION_DEVIATION_TARGET_HOURS_KEY, DEFAULT_STAGE_COMPLETION_DEVIATION_TARGET_HOURS));
-    }
-
     public SlaClock getSlaClock() {
         return repository.findById(SLA_CLOCK_KEY).map(AppSetting::getValue)
                 .filter(SlaClock.OPERATOR_SHIFTS.name()::equals).map(value -> SlaClock.OPERATOR_SHIFTS)
@@ -83,19 +76,17 @@ public class SettingsService {
     }
 
     public SlaSettings slaSettings(SlaClock requestedClock) {
-        return new SlaSettings(requestedClock != null ? requestedClock : getSlaClock(),
-                getStageCompletionDeviationTargetHours());
+        return new SlaSettings(requestedClock != null ? requestedClock : getSlaClock());
     }
 
-    public record SlaSettings(SlaClock clock, int toleranceHours) {}
+    public record SlaSettings(SlaClock clock) {}
 
     @Transactional
-    public void setCompletionSla(SlaClock clock, int toleranceHours) {
-        if (toleranceHours < 0) {
-            throw new IllegalArgumentException("Допустимая просрочка не может быть отрицательной");
+    public void setCompletionSla(SlaClock clock) {
+        if (clock == null) {
+            throw new IllegalArgumentException("Выберите время для расчёта SLA");
         }
         setValue(SLA_CLOCK_KEY, clock.name());
-        setInt(STAGE_COMPLETION_DEVIATION_TARGET_HOURS_KEY, toleranceHours);
     }
 
     private int parseOrDefault(String value, int defaultValue) {

@@ -8,6 +8,7 @@ import com.karyakina.dto.ReasonRequest;
 import com.karyakina.dto.TaskRequest;
 import com.karyakina.repository.UserRepository;
 import com.karyakina.service.ScheduleService;
+import com.karyakina.service.TaskCreationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -20,10 +21,12 @@ import java.util.Map;
 @RequestMapping("/api/tasks")
 public class SupportTaskController {
     private final ScheduleService scheduleService;
+    private final TaskCreationService taskCreation;
     private final UserRepository userRepository;
 
-    public SupportTaskController(ScheduleService scheduleService, UserRepository userRepository) {
+    public SupportTaskController(ScheduleService scheduleService, UserRepository userRepository, TaskCreationService taskCreation) {
         this.scheduleService = scheduleService;
+        this.taskCreation = taskCreation;
         this.userRepository = userRepository;
     }
 
@@ -59,32 +62,14 @@ public class SupportTaskController {
     @PostMapping("/planned")
     public List<SupportTask> addPlanned(@RequestBody TaskRequest request, Authentication authentication) {
         requireCanCreateTasks(authentication);
-        SupportTask task = new SupportTask(request.getTitle(),
-                TaskType.PLANNED, request.getStartTime(), request.durationInMinutes());
-            task.setDurationMonths(request.durationMonths());
-        task.setDepartment(request.getDepartment());
-        task.setPriority(request.getPriority());
-        task.setBackdateComment(request.getBackdateComment());
-        task.setCreatedBy(currentUser(authentication));
-        if (isAdmin(authentication)) {
-            scheduleService.addPlannedTask(task, request.getAddressedToId());
-        } else {
-            scheduleService.submitPlannedForApproval(task, request.getAddressedToId());
-        }
+        taskCreation.create(request, TaskType.PLANNED, currentUser(authentication));
         return scheduleService.getTasks();
     }
 
     @PostMapping("/urgent")
     public List<SupportTask> addUrgent(@RequestBody TaskRequest request, Authentication authentication) {
         requireCanCreateTasks(authentication);
-        SupportTask task = new SupportTask(request.getTitle(),
-                TaskType.URGENT, request.getStartTime(), request.durationInMinutes());
-            task.setDurationMonths(request.durationMonths());
-        task.setDepartment(request.getDepartment());
-        task.setPriority(request.getPriority());
-        task.setBackdateComment(request.getBackdateComment());
-        task.setCreatedBy(currentUser(authentication));
-        scheduleService.addUrgentTask(task, request.getAddressedToId());
+        taskCreation.create(request, TaskType.URGENT, currentUser(authentication));
         return scheduleService.getTasks();
     }
 

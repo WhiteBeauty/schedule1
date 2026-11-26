@@ -11,6 +11,7 @@ import com.karyakina.repository.UserRepository;
 import com.karyakina.service.RecurringPlacementService;
 import com.karyakina.service.ScheduleImportService;
 import com.karyakina.service.ScheduleService;
+import com.karyakina.service.TaskCreationService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -35,6 +36,7 @@ import java.util.Locale;
 public class MyTasksController {
 
     private final ScheduleService scheduleService;
+    private final TaskCreationService taskCreation;
     private final ScheduleImportService scheduleImportService;
     private final RecurringPlacementService recurringPlacementService;
     private final RecurringTaskDefinitionRepository recurringRepository;
@@ -44,8 +46,9 @@ public class MyTasksController {
                               ScheduleImportService scheduleImportService,
                               RecurringPlacementService recurringPlacementService,
                               RecurringTaskDefinitionRepository recurringRepository,
-                              UserRepository userRepository) {
+                              UserRepository userRepository, TaskCreationService taskCreation) {
         this.scheduleService = scheduleService;
+        this.taskCreation = taskCreation;
         this.scheduleImportService = scheduleImportService;
         this.recurringPlacementService = recurringPlacementService;
         this.recurringRepository = recurringRepository;
@@ -132,26 +135,18 @@ public class MyTasksController {
                               RedirectAttributes redirectAttributes) {
         try {
             requireCanCreateTasks(authentication);
-            boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
             if (plannedRequest.isRecurring()) {
+                if (plannedRequest.getCompletedAt() != null) {
+                    throw new IllegalArgumentException("Выполненную работу внесите отдельной заявкой без повторения");
+                }
                 recurringPlacementService.registerRecurringPlanned(
                         plannedRequest.getTitle(), plannedRequest.durationInMinutes(), plannedRequest.getDepartment(),
                         plannedRequest.getPriority(), plannedRequest.getAddressedToId(), currentUser(authentication).getId(),
                         plannedRequest.getIntervalAmount(), plannedRequest.getRecurrenceUnit(),
                         plannedRequest.durationMonths(), plannedRequest.getStartTime(), plannedRequest.getDescription());
             } else {
-                SupportTask task = new SupportTask(plannedRequest.getTitle(),
-                        TaskType.PLANNED, plannedRequest.getStartTime(), plannedRequest.durationInMinutes());
-            task.setDurationMonths(plannedRequest.durationMonths());
-                task.setDepartment(plannedRequest.getDepartment());
-                task.setDescription(plannedRequest.getDescription());
-                task.setPriority(plannedRequest.getPriority());
-                task.setBackdateComment(plannedRequest.getBackdateComment());
-                task.setCreatedBy(currentUser(authentication));
-                if (isAdmin) {
-                    scheduleService.addPlannedTask(task, plannedRequest.getAddressedToId());
-                } else {
-                    scheduleService.submitPlannedForApproval(task, plannedRequest.getAddressedToId());
+                SupportTask task = taskCreation.create(plannedRequest, TaskType.PLANNED, currentUser(authentication));
+                if (task.getStatus() == TaskStatus.PENDING_APPROVAL) {
                     redirectAttributes.addFlashAttribute("importMessage", "Заявка отправлена на рассмотрение администратору");
                 }
             }
@@ -166,15 +161,7 @@ public class MyTasksController {
                              RedirectAttributes redirectAttributes) {
         try {
             requireCanCreateTasks(authentication);
-            SupportTask task = new SupportTask(urgentRequest.getTitle(),
-                    TaskType.URGENT, urgentRequest.getStartTime(), urgentRequest.durationInMinutes());
-            task.setDurationMonths(urgentRequest.durationMonths());
-            task.setDepartment(urgentRequest.getDepartment());
-            task.setDescription(urgentRequest.getDescription());
-            task.setPriority(urgentRequest.getPriority());
-            task.setBackdateComment(urgentRequest.getBackdateComment());
-            task.setCreatedBy(currentUser(authentication));
-            scheduleService.addUrgentTask(task, urgentRequest.getAddressedToId());
+            taskCreation.create(urgentRequest, TaskType.URGENT, currentUser(authentication));
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }
