@@ -159,7 +159,8 @@
                               th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
                               th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                     </td>
-                    <td th:text="${task.title}"></td>
+                    <td><span th:text="${task.title}"></span>
+                        <span th:if="${task.completedOutsideShift == true}" class="badge badge-breach">Вне смены</span></td>
                     <td th:text="${task.department} ?: '—'"></td>
                     <td th:text="${task.priority}"></td>
                     <td th:if="${isOperator}" th:text="${task.complexity} ?: '—'"></td>

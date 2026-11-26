@@ -151,6 +151,31 @@ public class SupportTask {
 
     private LocalDateTime completedAt;
     private LocalDateTime completionDueAt;
+    private Boolean completedOutsideShift;
+    private LocalDateTime completionShiftStartAt;
+    private LocalDateTime completionShiftEndAt;
+    private String completionShiftSource;
+
+    public Boolean getCompletedOutsideShift() { return completedOutsideShift; }
+    public LocalDateTime getCompletionShiftStartAt() { return completionShiftStartAt; }
+    public LocalDateTime getCompletionShiftEndAt() { return completionShiftEndAt; }
+    public String getCompletionShiftSource() { return completionShiftSource; }
+    public void recordCompletionShift(boolean outside, LocalDateTime start, LocalDateTime end, String source) {
+        completedOutsideShift = outside; completionShiftStartAt = start; completionShiftEndAt = end; completionShiftSource = source;
+    }
+    @Transient
+    public String getCompletionShiftLabel() {
+        if (completionShiftSource == null) return "Отметка смены при завершении не сохранялась";
+        return switch (completionShiftSource) {
+            case "CONFIRMED" -> "По сохранённой смене оператора";
+            case "DEFAULT" -> "Без отметки смены: использовано 08:00–16:00";
+            case "VACATION" -> "В день завершения отмечен отпуск";
+            case "SICK" -> "В день завершения отмечен больничный";
+            case "DAY_OFF" -> "В день завершения отмечен выходной";
+            default -> "Источник смены неизвестен";
+        };
+    }
+
 
     /** Завершить может либо оператор, который ведёт задачу, либо создатель заявки. */
     @ManyToOne(fetch = FetchType.LAZY)

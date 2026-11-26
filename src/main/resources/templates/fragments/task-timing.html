@@ -16,6 +16,15 @@
             </tr></tbody>
         </table>
     </div>
+    <div th:if="${task.type.name() == 'PLANNED' and task.status.name() == 'DONE'}" class="task-action">
+        <p th:if="${task.completedOutsideShift != null}">
+            <span class="badge" th:classappend="${task.completedOutsideShift} ? 'badge-breach' : 'badge-ok'"
+                  th:text="${task.completedOutsideShift} ? 'Завершено вне смены' : 'Завершено в пределах смены'"></span>
+        </p>
+        <p class="task-note" th:text="${task.completionShiftLabel}"></p>
+        <p class="task-note" th:if="${task.completionShiftStartAt != null}"
+           th:text="|Учтённая смена: ${#temporals.format(task.completionShiftStartAt, 'dd.MM.yyyy HH:mm')} — ${#temporals.format(task.completionShiftEndAt, 'HH:mm')}|"></p>
+    </div>
 </section>
 </body>
 </html>

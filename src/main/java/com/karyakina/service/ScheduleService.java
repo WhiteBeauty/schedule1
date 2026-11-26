@@ -33,11 +33,12 @@ public class ScheduleService {
     private final TaskHistoryService taskHistoryService;
     private final PerformanceEvidenceService performanceEvidence;
     private final Clock clock;
+    private final CompletionShiftService completionShifts;
 
     public ScheduleService(SupportTaskRepository repository, UserRepository userRepository,
                             SettingsService settingsService, NotificationService notificationService,
                             TaskHistoryService taskHistoryService, Clock clock,
-                            PerformanceEvidenceService performanceEvidence) {
+                            PerformanceEvidenceService performanceEvidence, CompletionShiftService completionShifts) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.settingsService = settingsService;
@@ -45,6 +46,7 @@ public class ScheduleService {
         this.taskHistoryService = taskHistoryService;
         this.performanceEvidence = performanceEvidence;
         this.clock = clock;
+        this.completionShifts = completionShifts;
     }
 
     /** История изменений заявки (день 53, API-требование "нужна история") — отдаётся через REST, см. SupportTaskController. */
@@ -629,10 +631,13 @@ public class ScheduleService {
 
         task.setStatus(TaskStatus.DONE);
         task.setCompletedAt(LocalDateTime.now(clock));
+        completionShifts.record(task, task.getCompletedAt());
         task.setCompletionDueAt(task.getCompletionDeadline());
         performanceEvidence.onReleased(task, task.getCompletedAt(), true);
         task.setCompletedBy(currentUser);
-        taskHistoryService.record(task, TaskHistoryAction.COMPLETED, null, currentUser);
+        taskHistoryService.record(task, TaskHistoryAction.COMPLETED,
+                Boolean.TRUE.equals(task.getCompletedOutsideShift()) ? "Завершено вне смены. " + task.getCompletionShiftLabel() : null,
+                currentUser);
 
         // Создатель узнаёт, что заявку закончили — если завершил не он сам (день
         // 46: этого уведомления не было вовсе, баг из фидбэка Елизаветы).
