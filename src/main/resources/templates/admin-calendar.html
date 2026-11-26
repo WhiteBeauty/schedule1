@@ -1,0 +1,59 @@
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"
+ th:replace="~{layout/main :: page('admin-calendar',~{::top},~{::right},~{::content})}"><body>
+<div th:fragment="top" class="topbar-left"><span class="topbar-title">Производственный календарь</span></div><div th:fragment="right"></div>
+<div th:fragment="content" class="app-content">
+    <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
+    <div class="message error" th:if="${importError}" th:text="${importError}"></div>
+    <form th:action="@{/admin/calendar}" method="get" class="card filter-form">
+        <label>Год календаря<input type="number" name="year" min="1900" max="2100" th:value="${year}" required></label>
+        <button type="submit">Открыть год</button>
+    </form>
+    <div class="shift-forms">
+        <section class="card form-card"><h2>Календарь России</h2>
+            <p>Источник: <a href="https://xmlcalendar.ru/" target="_blank" rel="noopener">XMLCalendar</a>.
+                Отметки видны в неделе, месяце и экспорте. Работать и брать заявки в эти дни разрешено.</p>
+            <p th:if="${metadata == null or metadata.loadedAt == null}">Данные источника за этот год ещё не загружены.</p>
+            <p th:if="${metadata != null and metadata.loadedAt != null}"
+               th:text="|Последняя загрузка: ${#temporals.format(metadata.loadedAt,'dd.MM.yyyy HH:mm')}|"></p>
+            <form th:action="@{/admin/calendar/import}" method="post">
+                <input type="hidden" name="year" th:value="${year}">
+                <button type="submit">Загрузить календарь России</button>
+            </form>
+            <p>Повторная загрузка обновляет исходные данные, сохраняя ручные исправления.</p>
+        </section>
+        <section class="card form-card"><h2>Исправление даты</h2>
+            <form th:action="@{/admin/calendar/correct}" method="post">
+                <label>Дата исправления<input type="date" min="1900-01-01" max="2100-12-31" name="date" th:value="${today.year == year ? today :
+                T(java.time.LocalDate).of(year,1,1)}" required></label>
+                <label>Вид дня<select name="kind" required><option th:each="k : ${kinds}" th:value="${k}" th:text="${k.label}"></option></select></label>
+                <label>Название дня<input name="title" maxlength="200" required placeholder="Например, праздник организации"></label>
+                <button type="submit">Сохранить исправление</button>
+            </form>
+        </section>
+    </div>
+    <section class="card table-scroll"><h2>Даты выбранного года</h2>
+        <form th:action="@{/admin/calendar}" method="get" class="filter-form">
+            <input type="hidden" name="year" th:value="${year}">
+            <label>Месяц<select name="month"><option value="">Весь год</option>
+                <option th:each="m : ${#numbers.sequence(1,12)}" th:value="${m}" th:selected="${m == filterMonth}" th:text="${m}"></option>
+            </select></label>
+            <label>Поиск по датам календаря<input name="q" th:value="${calendarQ}" placeholder="Название, вид дня или дата"></label>
+            <button type="submit">Найти даты</button>
+            <a class="btn btn-muted" th:href="@{/admin/calendar(year=${year})}">Сбросить поиск</a>
+        </form>
+        <p th:text="|Найдено ${#lists.size(days)} из ${calendarDayCount}|"></p>
+        <p th:if="${#lists.isEmpty(days)}">По выбранным условиям дат нет. Загрузите год или измените фильтры.</p>
+        <table th:unless="${#lists.isEmpty(days)}"><thead><tr><th>Дата</th><th>Вид дня</th><th>Название</th><th>Источник</th><th>Действие</th></tr></thead>
+            <tbody><tr th:each="day : ${days}">
+                <td class="score-number" th:text="${#temporals.format(day.workDate,'dd.MM.yyyy')}"></td>
+                <td th:text="${day.kind.label}"></td><td th:text="${day.title}"></td>
+                <td><span th:text="${day.manualOverride ? 'Ручное исправление' : (day.imported ? 'XMLCalendar' : 'Обычный календарь')}"></span>
+                    <span th:if="${day.manualOverride}" th:text="| · ${day.changedBy}|"></span></td>
+                <td><form th:if="${day.manualOverride}" th:action="@{/admin/calendar/reset}" method="post">
+                    <input type="hidden" name="date" th:value="${day.workDate}">
+                    <button type="submit" class="btn-muted">Сбросить ручное исправление</button>
+                </form></td>
+            </tr></tbody>
+        </table>
+    </section>
+</div></body></html>

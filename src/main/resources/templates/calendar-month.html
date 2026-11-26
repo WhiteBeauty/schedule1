@@ -11,6 +11,10 @@
 
 <div th:fragment="pageContent" class="app-content">
 
+    <p class="task-note">Праздники и сокращённые дни отмечены по производственному календарю. Создание и взятие заявок разрешены.</p>
+    <p class="message" th:if="${!#sets.isEmpty(calendarMissingYears)}"
+       th:text="|Не загружен календарь за годы: ${calendarMissingYears}. Показаны обычные выходные и сохранённые ручные исправления.|"></p>
+    <p th:if="${calendarAdmin}"><a class="btn btn-muted" th:href="@{/admin/calendar}">Настроить производственный календарь</a></p>
     <div class="period-nav">
         <a th:href="@{/schedule/calendar/month(date=${prevDate})}">← Пред. месяц</a>
         <strong th:text="${monthLabel}"></strong>
@@ -34,8 +38,10 @@
             <tbody>
             <tr th:each="week : ${weeks}">
                 <td th:each="day : ${week}"
-                    th:classappend="(${day.dayOfWeek.value >= 6} ? ' weekend' : '') + (${day.monthValue != currentMonth} ? ' outside' : '')">
+                    th:classappend="(${nonWorkingDays.contains(day)} ? ' weekend' : '') + (${shortenedDays.contains(day)} ?
+                    ' calendar-shortened' : '') + (${holidayDays.contains(day)} ? ' calendar-holiday' : '') + (${day.monthValue != currentMonth} ? ' outside' : '')">
                     <div class="day-number" th:text="${day.dayOfMonth}"></div>
+                    <span class="calendar-day-label" th:if="${calendarDayLabels.containsKey(day)}" th:text="${calendarDayLabels.get(day)}"></span>
                     <a class="task-chip" th:each="task : ${tasksByDay.get(day)}"
                        th:classappend="(${task.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${task.status.name() == 'DONE'} ? ' task-done' : '')
                        + (${task.status.name() == 'ASSIGNED' and task.completionDeadline.isBefore(calendarNow)} ? ' task-overdue' : '')"

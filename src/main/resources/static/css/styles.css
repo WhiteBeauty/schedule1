@@ -1464,3 +1464,13 @@ button:disabled, .btn:disabled {
 
 .adjustment-history { margin-block: 1rem; }
 .adjustment-history summary { cursor: pointer; font-weight: 600; }
+.calendar-day-label { display:block; font-size:.78rem; line-height:1.35; margin:.35rem 0 .6rem; color:var(--text); overflow-wrap:anywhere; }
+.day-column.calendar-shortened, .month-table td.calendar-shortened { background:#fff5d6; }
+.period-nav { gap:.75rem; flex-wrap:wrap; }
+.period-nav a { border:1px solid var(--border); border-radius:var(--radius-control); padding:.55rem .8rem; background:var(--card); }
+.period-nav strong { white-space:nowrap; }
+.month-table { width:100%; table-layout:fixed; }
+.month-table th, .month-table td { width:14.285%; padding:10px 8px; }
+.month-table td, .month-table .task-chip { overflow-wrap:anywhere; white-space:normal; }
+.day-column.calendar-holiday, .month-table td.calendar-holiday { background:var(--danger-bg); }
+.calendar-holiday .calendar-day-label { color:var(--danger); }

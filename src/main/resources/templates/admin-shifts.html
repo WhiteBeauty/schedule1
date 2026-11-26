@@ -50,16 +50,7 @@
         </form>
     </section>
     </div>
-    <section class="card table-scroll" th:if="${!#lists.isEmpty(shifts)}">
-        <h3 th:if="${!#lists.isEmpty(shifts)}">Сохранённые отметки</h3>
-        <table th:if="${!#lists.isEmpty(shifts)}">
-            <thead><tr><th>Дата</th><th>Статус</th><th>Начало</th><th>Конец</th></tr></thead>
-            <tbody><tr th:each="shift : ${shifts}">
-                <td th:text="${shift.workDate}"></td><td th:text="${shift.status.label}"></td>
-                <td th:text="${shift.startsAt} ?: '—'"></td><td th:text="${shift.endsAt} ?: '—'"></td>
-            </tr></tbody>
-        </table>
-    </section>
+    <div th:replace="~{fragments/shift-list :: list}"></div>
 
 
 </div>

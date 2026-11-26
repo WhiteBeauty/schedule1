@@ -49,13 +49,15 @@ public class CalendarController {
     private final UserRepository userRepository;
     private final ScheduleExportService scheduleExportService;
     private final java.time.Clock clock;
+    private final com.karyakina.service.ProductionCalendarService productionCalendar;
 
     public CalendarController(SupportTaskRepository taskRepository, UserRepository userRepository,
-                               ScheduleExportService scheduleExportService, java.time.Clock clock) {
+                               ScheduleExportService scheduleExportService, java.time.Clock clock, com.karyakina.service.ProductionCalendarService productionCalendar) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.scheduleExportService = scheduleExportService;
         this.clock = clock;
+        this.productionCalendar=productionCalendar;
     }
 
     @GetMapping("/week")
@@ -74,6 +76,7 @@ public class CalendarController {
             dayLabels.put(day, dayLabel(day));
         }
 
+        addCalendarDays(model,days,authentication);
         model.addAttribute("days", days);
         model.addAttribute("dayLabels", dayLabels);
         model.addAttribute("calendarNow", java.time.LocalDateTime.now(clock));
@@ -98,6 +101,7 @@ public class CalendarController {
             weeks.add(flatDays.subList(i, i + 7));
         }
 
+        addCalendarDays(model,flatDays,authentication);
         model.addAttribute("weeks", weeks);
         model.addAttribute("calendarNow", java.time.LocalDateTime.now(clock));
         model.addAttribute("tasksByDay", groupByDay(flatDays, authentication));
@@ -129,13 +133,39 @@ public class CalendarController {
 
         Map<LocalDate, List<SupportTask>> tasksByDay = groupByDay(flatDays, authentication);
         String monthLabel = MONTH_NAMES[firstOfMonth.getMonthValue() - 1] + " " + firstOfMonth.getYear();
-        byte[] xlsx = scheduleExportService.exportMonthGrid(monthLabel, weeks, tasksByDay);
+        byte[] xlsx = scheduleExportService.exportMonthGrid(monthLabel, weeks, tasksByDay, calendarLabels(flatDays));
 
         String filename = "schedule-" + firstOfMonth.getYear() + "-" + String.format("%02d", firstOfMonth.getMonthValue()) + ".xlsx";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .body(xlsx);
+    }
+
+    private Map<LocalDate,String> calendarLabels(List<LocalDate> dates){
+        var data=productionCalendar.range(dates.getFirst(),dates.getLast());
+        Map<LocalDate,String> labels=new LinkedHashMap<>();
+        data.forEach((date,day)->{
+            if(day.getKind()!=com.karyakina.domain.ProductionCalendarDay.Kind.WORKING || date.getDayOfWeek().getValue()>=6 || day.isManualOverride())
+                labels.put(date,day.getTitle());
+        });
+        return labels;
+    }
+    private void addCalendarDays(Model model,List<LocalDate> dates,Authentication auth){
+        var data=productionCalendar.range(dates.getFirst(),dates.getLast());
+        var nonWorking=new java.util.HashSet<LocalDate>();var shortened=new java.util.HashSet<LocalDate>();var holidays=new java.util.HashSet<LocalDate>();
+        for(var date:dates){
+            var day=data.get(date);
+            if(day!=null?day.isNonWorking():date.getDayOfWeek().getValue()>=6) nonWorking.add(date);
+            if(day!=null && day.getKind()==com.karyakina.domain.ProductionCalendarDay.Kind.SHORTENED) shortened.add(date);
+            if(day!=null && (day.getKind()==com.karyakina.domain.ProductionCalendarDay.Kind.HOLIDAY
+                    || day.getKind()==com.karyakina.domain.ProductionCalendarDay.Kind.TRANSFERRED_DAY_OFF)) holidays.add(date);
+        }
+        model.addAttribute("holidayDays",holidays);model.addAttribute("nonWorkingDays",nonWorking);
+        model.addAttribute("shortenedDays",shortened);
+        model.addAttribute("calendarDayLabels",calendarLabels(dates));
+        model.addAttribute("calendarMissingYears",productionCalendar.missingYears(dates));
+        model.addAttribute("calendarAdmin",currentUser(auth).getRole()==User.Role.ADMIN);
     }
 
     private List<LocalDate> monthGridDays(LocalDate firstOfMonth) {

@@ -362,7 +362,7 @@ class SupportTaskControllerTest {
         mockMvc.perform(get("/admin/shifts").param("operatorId", operatorId.toString()).session(admin))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Больничный")))
-                .andExpect(content().string(containsString(end)));
+                .andExpect(content().string(containsString(java.time.LocalDate.parse(end).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")))));
         mockMvc.perform(post("/admin/shifts/absence").session(operator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/admin/shifts/absence").session(admin)

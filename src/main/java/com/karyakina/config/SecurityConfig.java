@@ -74,6 +74,7 @@ public class SecurityConfig {
                         .requestMatchers("/css/**", "/js/**", "/login", "/register", "/error",
                                 "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/my-shifts").hasRole("OPERATOR")
                         .requestMatchers("/schedule/calendar/**").hasAnyRole("OPERATOR", "ADMIN")
                         .requestMatchers("/performance/**").hasAnyRole("OPERATOR", "ADMIN")
                         .anyRequest().authenticated())

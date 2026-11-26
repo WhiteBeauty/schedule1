@@ -1,0 +1,30 @@
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><body>
+<section th:fragment="list">
+    <h2>Сохранённые отметки</h2>
+    <form th:action="@{${shiftFilterAction}}" method="get" class="card filter-form">
+        <input th:if="${!readOnly and selected != null}" type="hidden" name="operatorId" th:value="${selected.id}">
+        <label>Поиск в отметках<input name="q" th:value="${filterQ}" placeholder="Дата, статус или часы"></label>
+        <label>Вид отметки<select name="status">
+            <option value="">Все статусы</option>
+            <option th:each="s : ${shiftStatuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == filterStatus}"></option>
+        </select></label>
+        <label>С даты<input type="date" name="from" th:value="${filterFrom}"></label>
+        <label>По дату<input type="date" name="to" th:value="${filterTo}"></label>
+        <label>Порядок<select name="order">
+            <option value="desc" th:selected="${filterOrder == 'desc'}">Сначала новые</option>
+            <option value="asc" th:selected="${filterOrder == 'asc'}">Сначала старые</option>
+        </select></label>
+        <button type="submit">Найти отметки</button>
+        <a class="btn btn-muted" th:href="@{${shiftFilterAction}(operatorId=${readOnly or selected == null ? null : selected.id})}">Сбросить фильтры</a>
+    </form>
+    <p class="message error" th:if="${shiftFilterError}" th:text="${shiftFilterError}"></p>
+    <div class="card table-scroll">
+        <p th:text="|Найдено ${#lists.size(shifts)} из ${shiftTotal}|"></p>
+        <table><thead><tr><th>Дата</th><th>Статус</th><th>Начало</th><th>Конец</th></tr></thead>
+            <tbody><tr th:each="shift : ${shifts}">
+                <td class="score-number" th:text="${#temporals.format(shift.workDate,'dd.MM.yyyy')}"></td>
+                <td th:text="${shift.status.label}"></td><td th:text="${shift.startsAt} ?: '—'"></td><td th:text="${shift.endsAt} ?: '—'"></td>
+            </tr><tr th:if="${#lists.isEmpty(shifts)}"><td colspan="4">По выбранным условиям отметок нет.</td></tr></tbody>
+        </table>
+    </div>
+</section></body></html>

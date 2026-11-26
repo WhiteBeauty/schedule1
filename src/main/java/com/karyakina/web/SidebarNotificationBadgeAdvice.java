@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         MyTasksController.class,
         RecurringLinkController.class,
         CalendarController.class,
+        ProductionCalendarController.class,
         AdminUserController.class,
         AdminSettingsController.class,
         AdminApprovalController.class,

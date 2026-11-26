@@ -79,6 +79,10 @@ public class ScheduleExportService {
      */
     public byte[] exportMonthGrid(String monthLabel, List<List<LocalDate>> weeks,
                                    Map<LocalDate, List<SupportTask>> tasksByDay) {
+        return exportMonthGrid(monthLabel,weeks,tasksByDay,Map.of());
+    }
+    public byte[] exportMonthGrid(String monthLabel,List<List<LocalDate>> weeks,
+                                  Map<LocalDate,List<SupportTask>> tasksByDay,Map<LocalDate,String> dayLabels) {
         try (Workbook workbook = new XSSFWorkbook()) {
             var sheet = workbook.createSheet("Месяц");
             CellStyle headerStyle = headerStyle(workbook);
@@ -108,6 +112,7 @@ public class ScheduleExportService {
                     List<SupportTask> dayTasks = tasksByDay.getOrDefault(day, List.of());
 
                     StringBuilder text = new StringBuilder(day.format(DAY_FORMAT));
+                    if(dayLabels.containsKey(day)) text.append('\n').append(dayLabels.get(day));
                     for (SupportTask task : dayTasks) {
                         text.append('\n').append(task.getStartTime().format(TIME_FORMAT)).append(' ').append(task.getTitle());
                         if (task.getStatus() == TaskStatus.DONE) {
@@ -118,7 +123,7 @@ public class ScheduleExportService {
                     Cell cell = row.createCell(i);
                     cell.setCellValue(text.toString());
                     cell.setCellStyle(dayStyle);
-                    maxLines = Math.max(maxLines, dayTasks.size() + 1);
+                    maxLines = Math.max(maxLines, dayTasks.size() + 1 + (dayLabels.containsKey(day)?2:0));
                 }
                 row.setHeightInPoints(Math.max(20f, maxLines * 15f));
             }

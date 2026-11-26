@@ -19,17 +19,20 @@ import java.time.LocalTime;
 public class PerformanceEvidenceController {
     private final PerformanceEvidenceService evidence;
     private final ScheduleService schedule;
+    private final com.karyakina.service.ShiftQueryService shiftQuery;
     private final UserRepository users;
     private final java.time.Clock clock;
     private final com.karyakina.service.OperatorAbsenceService absences;
 
     public PerformanceEvidenceController(PerformanceEvidenceService evidence, ScheduleService schedule,
-                                         UserRepository users, java.time.Clock clock, com.karyakina.service.OperatorAbsenceService absences) {
+                                         UserRepository users, java.time.Clock clock, com.karyakina.service.OperatorAbsenceService absences,
+                                         com.karyakina.service.ShiftQueryService shiftQuery) {
         this.evidence = evidence;
         this.schedule = schedule;
         this.users = users;
         this.clock = clock;
         this.absences = absences;
+        this.shiftQuery = shiftQuery;
     }
 
     @GetMapping("/admin/performance-inputs")
@@ -53,7 +56,11 @@ public class PerformanceEvidenceController {
     }
 
     @GetMapping("/admin/shifts")
-    public String shifts(@RequestParam(required = false) Long operatorId, Model model) {
+    public String shifts(@RequestParam(required = false) Long operatorId,
+            @RequestParam(required=false) String q,@RequestParam(required=false) OperatorShift.Status status,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue="desc") String order,Model model) {
         var operators = users.findByRole(User.Role.OPERATOR).stream()
                 .sorted(java.util.Comparator.comparing(User::getUsername).thenComparing(User::getId)).toList();
         User selected = operatorId == null ? operators.stream().findFirst().orElse(null)
@@ -61,10 +68,31 @@ public class PerformanceEvidenceController {
         model.addAttribute("operators", operators);
         model.addAttribute("selected", selected);
         model.addAttribute("shiftStatuses", OperatorShift.Status.values());
-        model.addAttribute("shifts", selected != null ? evidence.shiftsFor(selected.getId()) : java.util.List.of());
+        addShiftList(model,selected!=null?selected.getId():null,q,status,from,to,order,false);
         model.addAttribute("absenceWarning", selected != null ? schedule.absenceWarning(selected.getId()) : null);
         model.addAttribute("today", LocalDate.now(clock));
         return "admin-shifts";
+    }
+
+    @GetMapping("/my-shifts")
+    public String myShifts(@RequestParam(required=false) String q,@RequestParam(required=false) OperatorShift.Status status,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue="desc") String order,Model model,Authentication auth){
+        User me=currentUser(auth);
+        if(me.getRole()!=User.Role.OPERATOR) throw new org.springframework.security.access.AccessDeniedException("Доступно оператору");
+        model.addAttribute("selected",me);model.addAttribute("shiftStatuses",OperatorShift.Status.values());
+        addShiftList(model,me.getId(),q,status,from,to,order,true);return "my-shifts";
+    }
+    private void addShiftList(Model model,Long id,String q,OperatorShift.Status status,LocalDate from,LocalDate to,String order,boolean readOnly){
+        var result=shiftQuery.search(id,q,status,from,to,order);
+        model.addAttribute("shifts",result.rows());model.addAttribute("shiftTotal",result.total());
+        model.addAttribute("shiftFilterError",result.error());
+        model.addAttribute("filterQ",q);model.addAttribute("filterStatus",status);
+        model.addAttribute("filterFrom",from);model.addAttribute("filterTo",to);
+        model.addAttribute("filterOrder","asc".equals(order)?"asc":"desc");
+        model.addAttribute("readOnly",readOnly);
+        model.addAttribute("shiftFilterAction",readOnly?"/my-shifts":"/admin/shifts");
     }
 
     @PostMapping({"/admin/shifts", "/admin/performance-inputs/shift"})
