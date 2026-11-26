@@ -117,17 +117,16 @@
             <label>Причина отказа<textarea name="reason" required rows="3" placeholder="Объясните, почему не можете выполнить заявку"></textarea></label>
             <button type="submit" class="btn-muted">Подтвердить отказ</button>
         </form></details>
-        <div th:if="${canApprove}" class="task-action">
-            <form th:action="@{/admin/approvals/{id}/approve(id=${task.id})}" method="post">
-                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                <button type="submit">Одобрить заявку</button>
+        <details th:if="${canAssign}" class="task-action"><summary>Назначить оператору</summary>
+            <form th:action="@{/schedule/{id}/assign(id=${task.id})}" method="post">
+                <label>Исполнитель<select name="operatorId" required>
+                    <option value="">Выберите оператора</option>
+                    <option th:each="operator : ${assignmentOperators}" th:value="${operator.id}" th:text="${operator.username}"></option>
+                </select></label>
+                <p th:if="${#lists.isEmpty(assignmentOperators)}">Нет операторов с необходимым допуском.</p>
+                <button type="submit" th:disabled="${#lists.isEmpty(assignmentOperators)}">Назначить заявку</button>
             </form>
-            <form th:action="@{/admin/approvals/{id}/reject(id=${task.id})}" method="post" class="task-action">
-                <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                <label>Причина отклонения<textarea name="comment" required rows="3"></textarea></label>
-                <button type="submit" class="btn-muted">Отклонить заявку</button>
-            </form>
-        </div>
+        </details>
         <details th:if="${canManage}" class="task-action"><summary>Редактировать заявку</summary>
         <form th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
@@ -194,16 +193,18 @@
 
     <section class="card form-card" th:if="${qualityReview != null || canRequestQualityReview == true}">
         <h2>Проверка качества закрытия</h2>
-        <form th:if="${qualityReview == null && canRequestQualityReview == true}"
+        <details th:if="${qualityReview == null && canRequestQualityReview == true}"><summary>Запросить проверку качества</summary>
+        <form
               th:action="@{/schedule/{id}/quality/request(id=${task.id})}" method="post">
             <label>Почему требуется переделка <textarea name="reason" required></textarea></label>
-            <button type="submit">Запросить проверку</button>
-        </form>
+            <button type="submit">Отправить запрос</button>
+        </form></details>
         <div th:if="${qualityReview != null}">
             <p th:text="|${qualityReview.requestedBy}: ${qualityReview.requestReason}|"></p>
             <p th:if="${qualityReview.operatorFault == null}">Ожидает решения администратора.</p>
             <form th:if="${qualityReview.operatorFault == null && canDecideQualityReview == true}"
                   th:action="@{/admin/performance-inputs/quality/{id}(id=${task.id})}" method="post">
+                <input type="hidden" name="returnToTask" value="true">
                 <label>Решение <select name="operatorFault" required>
                     <option value="">Выберите решение</option>
                     <option value="true">Переделка по вине оператора</option>

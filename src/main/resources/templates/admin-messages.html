@@ -11,6 +11,11 @@
 
 <div th:fragment="pageContent" class="app-content">
 
+    <nav class="task-tabs" aria-label="Отправленные сообщения">
+        <a th:attr="aria-current=${activeTab == 'all' ? 'page' : null}" th:href="@{/admin/messages(tab='all')}" th:text="|Все (${allCount})|"></a>
+        <a th:attr="aria-current=${activeTab == 'unread' ? 'page' : null}" th:href="@{/admin/messages(tab='unread')}" th:text="|Не просмотрены (${unreadCount})|"></a>
+        <a th:attr="aria-current=${activeTab == 'read' ? 'page' : null}" th:href="@{/admin/messages(tab='read')}" th:text="|Просмотрены (${readCount})|"></a>
+    </nav>
     <div class="card table-scroll">
         <table>
             <thead>
@@ -25,7 +30,7 @@
             <tbody>
             <tr th:each="m, iter : ${messages}">
                 <td th:text="${iter.count}"></td>
-                <td th:text="${#temporals.format(m.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
+                <td class="score-number" th:text="${#temporals.format(m.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
                 <td th:text="${m.recipientUsername} ?: '—'"></td>
                 <td th:text="${m.message}"></td>
                 <td>
@@ -34,7 +39,7 @@
                 </td>
             </tr>
             <tr th:if="${#lists.isEmpty(messages)}">
-                <td colspan="5">Вы пока не отправляли сообщений.</td>
+                <td colspan="5">В этой вкладке нет сообщений.</td>
             </tr>
             </tbody>
         </table>

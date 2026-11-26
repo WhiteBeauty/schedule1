@@ -20,17 +20,19 @@ public class PerformanceEvidenceService {
     private final UserRepository users;
     private final SupportTaskRepository tasks;
     private final Clock clock;
+    private final NotificationService notifications;
 
     public PerformanceEvidenceService(OperatorShiftRepository shifts,
                                       TaskWorkPeriodRepository periods, TaskQualityReviewRepository reviews,
                                       UserRepository users, SupportTaskRepository tasks,
-                                      Clock clock) {
+                                      Clock clock, NotificationService notifications) {
         this.shifts = shifts;
         this.periods = periods;
         this.reviews = reviews;
         this.users = users;
         this.tasks = tasks;
         this.clock = clock;
+        this.notifications = notifications;
     }
 
     @Transactional(readOnly = true)
@@ -127,10 +129,18 @@ public class PerformanceEvidenceService {
         }
         reviews.save(new TaskQualityReview(taskId, requester.getUsername(), LocalDateTime.now(clock),
                 requiredReason(reason)));
+        var recipients = new java.util.LinkedHashMap<Long, User>();
+        users.findByRole(User.Role.ADMIN).forEach(user -> recipients.put(user.getId(), user));
+        recipients.put(task.getOperator().getId(), task.getOperator());
+        recipients.remove(requester.getId());
+        String message = requester.getUsername() + " запросил проверку качества заявки №" + task.getNumber()
+                + ". Причина: " + reason.trim();
+        recipients.values().forEach(user -> notifications.notify(user, NotificationType.QUALITY_REVIEW_REQUESTED,
+                message, "/schedule/" + taskId + "/edit"));
     }
 
     public void decideReview(Long taskId, User admin, boolean fault, String reason) {
-        tasks.findLockedById(taskId);
+        SupportTask task = lockTask(taskId);
         if (admin.getRole() != User.Role.ADMIN) {
             throw new IllegalArgumentException("Решение по переделке принимает администратор");
         }
@@ -138,6 +148,15 @@ public class PerformanceEvidenceService {
                 .filter(record -> record.getOperatorFault() == null)
                 .orElseThrow(() -> new IllegalArgumentException("Нет проверки, ожидающей решения"));
         review.decide(admin.getUsername(), LocalDateTime.now(clock), fault, requiredReason(reason));
+        var recipients = new java.util.LinkedHashMap<Long, User>();
+        users.findByUsername(review.getRequestedBy()).ifPresent(user -> recipients.put(user.getId(), user));
+        if (task.getCreatedBy() != null) recipients.put(task.getCreatedBy().getId(), task.getCreatedBy());
+        if (task.getOperator() != null) recipients.put(task.getOperator().getId(), task.getOperator());
+        recipients.remove(admin.getId());
+        String message = "Решение по проверке качества заявки №" + task.getNumber() + ": "
+                + (fault ? "переделка по вине оператора" : "вина оператора не подтверждена") + ". " + reason.trim();
+        recipients.values().forEach(user -> notifications.notify(user, NotificationType.QUALITY_REVIEW_DECIDED,
+                message, "/schedule/" + taskId + "/edit"));
     }
 
     private SupportTask lockTask(Long taskId) {

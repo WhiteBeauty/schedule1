@@ -112,9 +112,10 @@ public class PerformanceEvidenceController {
 
     @PostMapping("/admin/performance-inputs/quality/{id}")
     public String decideReview(@PathVariable Long id, @RequestParam boolean operatorFault,
-                               @RequestParam String reason, Authentication auth, RedirectAttributes flash) {
+                               @RequestParam String reason, @RequestParam(defaultValue = "false") boolean returnToTask,
+                               Authentication auth, RedirectAttributes flash) {
         perform(() -> evidence.decideReview(id, currentUser(auth), operatorFault, reason), "Решение сохранено", flash);
-        return "redirect:/admin/performance-inputs";
+        return returnToTask ? "redirect:/schedule/" + id + "/edit" : "redirect:/admin/performance-inputs";
     }
 
     private void perform(Runnable action, String success, RedirectAttributes flash) {

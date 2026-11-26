@@ -23,9 +23,18 @@ public class AdminMessagesController {
     }
 
     @GetMapping
-    public String sentMessagesPage(Model model, Authentication authentication) {
+    public String sentMessagesPage(@org.springframework.web.bind.annotation.RequestParam(defaultValue = "all") String tab, Model model, Authentication authentication) {
         User me = currentUser(authentication);
-        model.addAttribute("messages", notificationService.findSentBy(me.getId()));
+        var all = notificationService.findSentBy(me.getId()).stream()
+                .sorted(java.util.Comparator.comparing(com.karyakina.domain.Notification::getCreatedAt).reversed()
+                        .thenComparing(com.karyakina.domain.Notification::getId, java.util.Comparator.reverseOrder())).toList();
+        String selected = java.util.Set.of("all", "unread", "read").contains(tab) ? tab : "all";
+        model.addAttribute("messages", all.stream().filter(message -> selected.equals("all")
+                || (selected.equals("read") == message.isRead())).toList());
+        model.addAttribute("activeTab", selected);
+        model.addAttribute("allCount", all.size());
+        model.addAttribute("unreadCount", all.stream().filter(message -> !message.isRead()).count());
+        model.addAttribute("readCount", all.stream().filter(com.karyakina.domain.Notification::isRead).count());
         return "admin-messages";
     }
 

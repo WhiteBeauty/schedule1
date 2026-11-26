@@ -16,5 +16,7 @@ public enum NotificationType {
     /** Оператор отказался от заявки — создателю, заявка вернулась в общий список (день 46). */
     TASK_DECLINED,
     /** Заявку завершили — создателю, если завершил не он сам (день 46). */
+    QUALITY_REVIEW_REQUESTED,
+    QUALITY_REVIEW_DECIDED,
     TASK_COMPLETED
 }

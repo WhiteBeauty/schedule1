@@ -173,7 +173,10 @@ public class PageController {
             model.addAttribute("canCancel", isCreator && task.getStatus() == TaskStatus.ASSIGNED);
             model.addAttribute("canSetComplexity", viewer.getRole() == User.Role.OPERATOR && isOperator
                     && (task.getStatus() == TaskStatus.ASSIGNED || task.getStatus() == TaskStatus.DONE));
-            model.addAttribute("canApprove", isAdmin && task.getStatus() == TaskStatus.PENDING_APPROVAL);
+            model.addAttribute("canAssign", isAdmin && task.getStatus() == TaskStatus.UNASSIGNED);
+            model.addAttribute("assignmentOperators", isAdmin ? userRepository.findByRole(User.Role.OPERATOR).stream()
+                    .filter(operator -> operator.getMaxPriority() >= task.getPriority())
+                    .sorted(java.util.Comparator.comparing(User::getUsername).thenComparing(User::getId)).toList() : java.util.List.of());
             model.addAttribute("canManage", authentication != null
                     && scheduleService.canEditOrDelete(task, currentUser(authentication).getId()));
             return "edit-task";
@@ -181,6 +184,17 @@ public class PageController {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
             return "redirect:/schedule";
         }
+    }
+
+    @PostMapping("/schedule/{id}/assign")
+    public String assign(@PathVariable Long id, @RequestParam Long operatorId, Authentication auth, RedirectAttributes flash) {
+        User admin = currentUser(auth);
+        if (admin.getRole() != User.Role.ADMIN) throw new org.springframework.security.access.AccessDeniedException("Требуется роль администратора");
+        try {
+            scheduleService.assignTask(id, operatorId, admin);
+            flash.addFlashAttribute("importMessage", "Заявка назначена оператору");
+        } catch (IllegalArgumentException e) { flash.addFlashAttribute("importError", e.getMessage()); }
+        return "redirect:/schedule/" + id + "/edit";
     }
 
     @PostMapping("/schedule/{id}/promote")
