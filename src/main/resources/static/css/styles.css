@@ -1503,3 +1503,10 @@ button:disabled, .btn:disabled {
 .reminder-entry { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 14px; }
 .reminder-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .personal-reminders summary { cursor: pointer; font-weight: 600; }
+
+.notification-settings { max-width: 1000px; }
+.notification-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 18px 0; }
+.notification-settings .notification-setting { display: flex; align-items: center; gap: 12px; flex-direction: row;
+    padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: white; cursor: pointer; }
+.notification-setting input { flex: 0 0 auto; }
+.notification-setting:has(input:checked) { border-color: var(--primary); background: #f1f8f8; }

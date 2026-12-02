@@ -94,10 +94,11 @@ public class TaskReminderService {
             reminder.cancel(now, "Заявка недоступна или больше не активна");
             return;
         }
-        notifications.notify(owner, NotificationType.TASK_REMINDER,
+        boolean delivered = notifications.notify(owner, NotificationType.TASK_REMINDER,
                 "Напоминание по заявке №" + task.getNumber() + " «" + task.getTitle() + "»: " + reminder.getMessage(),
                 "/schedule/" + task.getId() + "/edit");
-        reminder.sent(now);
+        if (delivered) reminder.sent(now);
+        else reminder.skip(now);
     }
 
     public boolean isActive(SupportTask task) {
@@ -109,6 +110,10 @@ public class TaskReminderService {
     }
 
     public String zoneId() { return clock.getZone().getId(); }
+
+    public boolean isDeliveryEnabled(User owner) {
+        return notifications.isEnabled(owner.getId(), NotificationType.TASK_REMINDER);
+    }
 
     private SupportTask lockTask(Long id) {
         return tasks.findLockedById(id).filter(task -> !task.isDeleted())

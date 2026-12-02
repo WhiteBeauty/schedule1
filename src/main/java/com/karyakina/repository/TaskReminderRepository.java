@@ -10,6 +10,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TaskReminderRepository extends JpaRepository<TaskReminder, Long> {
+    @Modifying
+    @Query("update TaskReminder r set r.state = com.karyakina.domain.TaskReminder.State.SKIPPED,"
+            + " r.processedAt = :now, r.cancellationReason = 'Доставка личных напоминаний отключена в настройках'"
+            + " where r.ownerId = :userId and r.state = com.karyakina.domain.TaskReminder.State.PENDING and r.dueAt <= :now")
+    int skipDueForUser(Long userId, LocalDateTime now);
     @Query("select r.taskId from TaskReminder r where r.id = :id")
     Optional<Long> findTaskId(Long id);
     List<TaskReminder> findAllByTaskIdAndOwnerIdOrderByDueAtAscIdAsc(Long taskId, Long ownerId);

@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 })
 public class TaskReminder {
     public enum State {
-        PENDING("Ожидает"), SENT("Отправлено"), CANCELLED("Отменено");
+        PENDING("Ожидает"), SENT("Отправлено"), CANCELLED("Отменено"), SKIPPED("Пропущено");
         private final String label;
         State(String label) { this.label = label; }
         public String getLabel() { return label; }
@@ -55,6 +55,13 @@ public class TaskReminder {
         state = State.CANCELLED;
         processedAt = now;
         cancellationReason = reason;
+    }
+
+    public void skip(LocalDateTime now) {
+        if (state != State.PENDING) return;
+        state = State.SKIPPED;
+        processedAt = now;
+        cancellationReason = "Доставка личных напоминаний отключена в настройках";
     }
 
     public Long getId() { return id; }

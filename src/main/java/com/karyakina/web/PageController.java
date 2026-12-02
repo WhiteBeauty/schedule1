@@ -160,6 +160,7 @@ public class PageController {
             model.addAttribute("task", task);
             model.addAttribute("history", scheduleService.getHistory(id));
             model.addAttribute("personalReminders", reminders.forTask(task, viewer));
+            model.addAttribute("reminderDeliveryEnabled", reminders.isDeliveryEnabled(viewer));
             model.addAttribute("canAddReminder", reminders.isActive(task));
             model.addAttribute("suggestedReminderTime", reminders.suggestedTime());
             model.addAttribute("reminderZone", reminders.zoneId());

@@ -7,7 +7,9 @@
 <div th:fragment="topbarLeft" class="topbar-left">
     <span class="topbar-title">Уведомления</span>
 </div>
-<div th:fragment="topbarRight" class="topbar-right"></div>
+<div th:fragment="topbarRight" class="topbar-right">
+    <a th:href="@{/notifications/settings}" class="btn btn-muted">Настроить уведомления</a>
+</div>
 
 <div th:fragment="pageContent" class="app-content">
 

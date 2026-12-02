@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('notifications', ~{::top}, ~{::right}, ~{::content})}">
+<body>
+<div th:fragment="top" class="topbar-left"><span class="topbar-title">Настройки уведомлений</span></div>
+<div th:fragment="right"></div>
+<div th:fragment="content" class="app-content">
+    <a th:href="@{/notifications}" class="task-back">← К уведомлениям</a>
+    <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
+    <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
+    <section class="card form-card notification-settings">
+        <h1>Какие уведомления получать</h1>
+        <p>Настройки относятся только к вашей учётной записи. Выберите нужные виды и сохраните изменения.
+            Уже полученные уведомления сохранятся. Отключённые события не накапливаются для последующей доставки.</p>
+        <p class="task-note">Если срок личного напоминания наступит при отключённой доставке, оно будет пропущено с указанием причины.
+            Повторное включение не отправляет пропущенное. Будущие напоминания остаются запланированными.</p>
+        <form th:action="@{/notifications/settings}" method="post">
+            <div class="notification-settings-grid">
+                <label th:each="option : ${notificationOptions}" class="notification-setting">
+                    <input type="checkbox" name="enabledTypes" th:value="${option.type.name()}" th:checked="${option.enabled}">
+                    <span th:text="${option.label}"></span>
+                </label>
+            </div>
+            <button type="submit">Сохранить настройки</button>
+        </form>
+    </section>
+    <form th:action="@{/notifications/settings/reset}" method="post">
+        <button type="submit" class="btn-muted">Включить все уведомления</button>
+    </form>
+</div>
+</body>
+</html>

@@ -66,8 +66,9 @@ public class AdminUserController {
         try {
             User recipient = userRepository.findById(id)
                     .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
-            notificationService.sendAdminMessage(recipient, text, currentUser(authentication));
-            redirectAttributes.addFlashAttribute("settingsMessage", "Сообщение отправлено");
+            boolean delivered = notificationService.sendAdminMessage(recipient, text, currentUser(authentication));
+            redirectAttributes.addFlashAttribute(delivered ? "settingsMessage" : "settingsError",
+                    delivered ? "Сообщение отправлено" : "Сообщение не доставлено: получатель отключил сообщения администратора");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
         }

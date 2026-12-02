@@ -16,32 +16,42 @@ public class NotificationService {
 
     private final NotificationRepository repository;
     private final Clock clock;
+    private final NotificationPreferencesService preferences;
 
-    public NotificationService(NotificationRepository repository, Clock clock) {
+    public NotificationService(NotificationRepository repository, Clock clock, NotificationPreferencesService preferences) {
         this.repository = repository;
         this.clock = clock;
+        this.preferences = preferences;
     }
 
     @Transactional
-    public void notify(User recipient, NotificationType type, String message, String linkUrl) {
+    public boolean notify(User recipient, NotificationType type, String message, String linkUrl) {
+        if (!preferences.isEnabled(recipient.getId(), type)) return false;
         Notification notification = new Notification(recipient, type, message, linkUrl);
         notification.setCreatedAt(LocalDateTime.now(clock));
         repository.save(notification);
+        return true;
+    }
+
+    public boolean isEnabled(Long userId, NotificationType type) {
+        return preferences.isEnabled(userId, type);
     }
 
     /** Произвольное сообщение от админа конкретному пользователю/оператору (день 34). */
     @Transactional
-    public void sendAdminMessage(User recipient, String text, User sender) {
+    public boolean sendAdminMessage(User recipient, String text, User sender) {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Текст сообщения не может быть пустым");
         }
         if (recipient.getId().equals(sender.getId())) {
             throw new IllegalArgumentException("Нельзя отправить сообщение самому себе");
         }
+        if (!preferences.isEnabled(recipient.getId(), NotificationType.ADMIN_MESSAGE)) return false;
         Notification notification = new Notification(recipient, NotificationType.ADMIN_MESSAGE, text.trim(), null);
         notification.setSender(sender);
         notification.setCreatedAt(LocalDateTime.now(clock));
         repository.save(notification);
+        return true;
     }
 
     public List<Notification> findForUser(Long userId) {

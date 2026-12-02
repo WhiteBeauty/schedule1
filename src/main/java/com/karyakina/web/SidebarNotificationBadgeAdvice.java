@@ -26,7 +26,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         PerformanceController.class,
         PerformanceEvidenceController.class,
         AdminMessagesController.class,
-        NotificationController.class
+        NotificationController.class,
+        NotificationSettingsController.class
 })
 public class SidebarNotificationBadgeAdvice {
 
