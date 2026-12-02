@@ -1,0 +1,32 @@
+package com.karyakina.repository;
+
+import com.karyakina.domain.TaskReminder;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+public interface TaskReminderRepository extends JpaRepository<TaskReminder, Long> {
+    @Query("select r.taskId from TaskReminder r where r.id = :id")
+    Optional<Long> findTaskId(Long id);
+    List<TaskReminder> findAllByTaskIdAndOwnerIdOrderByDueAtAscIdAsc(Long taskId, Long ownerId);
+    List<TaskReminder> findAllByTaskIdAndState(Long taskId, TaskReminder.State state);
+
+    @Query("select r.id from TaskReminder r where r.state = com.karyakina.domain.TaskReminder.State.PENDING"
+            + " and r.dueAt <= :now order by r.dueAt, r.id")
+    List<Long> findDueIds(LocalDateTime now, Pageable page);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from TaskReminder r where r.id = :id")
+    Optional<TaskReminder> findLockedById(Long id);
+
+    @Modifying
+    @Query(value = "update task_reminder r set state='CANCELLED', processed_at=:now,"
+            + " cancellation_reason='Заявка завершена, отменена или удалена'"
+            + " where r.state='PENDING' and not exists (select 1 from support_task t where t.id=r.task_id"
+            + " and t.deleted=false and t.status in ('UNASSIGNED','ASSIGNED'))", nativeQuery = true)
+    int cancelInactive(LocalDateTime now);
+}

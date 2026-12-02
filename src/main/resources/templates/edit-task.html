@@ -243,6 +243,37 @@
         </div>
     </section>
 
+    <section class="card form-card personal-reminders">
+        <h2>Мои напоминания</h2>
+        <p class="task-note">Только для вас. При завершении или отмене заявки ожидающие напоминания отменяются.
+            Доставка проверяется каждые 30 секунд; после простоя приложения — при следующем запуске.</p>
+        <details th:if="${canAddReminder}">
+            <summary>Добавить напоминание</summary>
+            <form th:action="@{/schedule/{id}/reminders(id=${task.id})}" method="post">
+                <input type="hidden" name="from" th:value="${from}">
+                <label>Когда напомнить <span class="task-note" th:text="${reminderZone}"></span>
+                    <input type="datetime-local" name="dueAt" required
+                           th:value="${suggestedReminderTime}">
+                </label>
+                <label>Текст <textarea name="message" rows="3" maxlength="1000" required></textarea></label>
+                <button type="submit">Добавить для себя</button>
+            </form>
+        </details>
+        <p th:if="${#lists.isEmpty(personalReminders)}" class="task-note">Личных напоминаний пока нет.</p>
+        <div th:each="reminder : ${personalReminders}" class="reminder-entry">
+            <div class="reminder-heading">
+                <strong th:text="${#temporals.format(reminder.dueAt, 'dd.MM.yyyy HH:mm')}"></strong>
+                <span class="badge" th:text="${reminder.state.label}"></span>
+            </div>
+            <p class="task-description" th:text="${reminder.message}"></p>
+            <small th:if="${reminder.cancellationReason}" th:text="${reminder.cancellationReason}"></small>
+            <form th:if="${reminder.state.name() == 'PENDING'}"
+                  th:action="@{/schedule/{taskId}/reminders/{id}/cancel(taskId=${task.id},id=${reminder.id})}" method="post">
+                <input type="hidden" name="from" th:value="${from}">
+                <button type="submit" class="btn-muted">Отменить напоминание</button>
+            </form>
+        </div>
+    </section>
     </aside>
     </div>
 

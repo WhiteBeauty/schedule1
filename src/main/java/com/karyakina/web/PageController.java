@@ -31,13 +31,15 @@ public class PageController {
     private final ScheduleService scheduleService;
     private final ScheduleExportService scheduleExportService;
     private final UserRepository userRepository;
+    private final com.karyakina.service.TaskReminderService reminders;
 
     public PageController(ScheduleService scheduleService,
                            ScheduleExportService scheduleExportService,
-                           UserRepository userRepository) {
+                           UserRepository userRepository, com.karyakina.service.TaskReminderService reminders) {
         this.scheduleService = scheduleService;
         this.scheduleExportService = scheduleExportService;
         this.userRepository = userRepository;
+        this.reminders = reminders;
     }
 
     /** Общий список — пул неадресованных срочных заявок, доступных "Взять" любому оператору. */
@@ -157,6 +159,10 @@ public class PageController {
 
             model.addAttribute("task", task);
             model.addAttribute("history", scheduleService.getHistory(id));
+            model.addAttribute("personalReminders", reminders.forTask(task, viewer));
+            model.addAttribute("canAddReminder", reminders.isActive(task));
+            model.addAttribute("suggestedReminderTime", reminders.suggestedTime());
+            model.addAttribute("reminderZone", reminders.zoneId());
             model.addAttribute("editRequest", editRequest);
             model.addAttribute("from", from);
             model.addAttribute("date", date);

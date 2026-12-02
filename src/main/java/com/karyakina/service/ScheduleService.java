@@ -36,12 +36,13 @@ public class ScheduleService {
     private final CompletionShiftService completionShifts;
     private final HistoricalTaskService historicalTasks;
     private final OperatorWorkPolicy workPolicy;
+    private final TaskReminderService reminders;
 
     public ScheduleService(SupportTaskRepository repository, UserRepository userRepository,
                             SettingsService settingsService, NotificationService notificationService,
                             TaskHistoryService taskHistoryService, Clock clock,
                             PerformanceEvidenceService performanceEvidence, CompletionShiftService completionShifts,
-                            HistoricalTaskService historicalTasks, OperatorWorkPolicy workPolicy) {
+                            HistoricalTaskService historicalTasks, OperatorWorkPolicy workPolicy, TaskReminderService reminders) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.settingsService = settingsService;
@@ -52,6 +53,7 @@ public class ScheduleService {
         this.completionShifts = completionShifts;
         this.historicalTasks = historicalTasks;
         this.workPolicy = workPolicy;
+        this.reminders = reminders;
     }
 
     /** История изменений заявки (день 53, API-требование "нужна история") — отдаётся через REST, см. SupportTaskController. */
@@ -336,6 +338,7 @@ public class ScheduleService {
         }
 
         task.setStatus(TaskStatus.REJECTED);
+        reminders.cancelForTask(task.getId());
         task.setRejectionComment(comment);
         taskHistoryService.record(task, TaskHistoryAction.REJECTED, comment, null);
 
@@ -370,6 +373,7 @@ public class ScheduleService {
 
         performanceEvidence.onReleased(task, LocalDateTime.now(clock), false);
         task.setStatus(TaskStatus.CANCELLED);
+        reminders.cancelForTask(task.getId());
         taskHistoryService.record(task, TaskHistoryAction.CANCELLED, null, task.getCreatedBy());
         if (task.getOperator() != null) {
             notificationService.notify(task.getOperator(), NotificationType.TASK_CANCELLED,
@@ -693,6 +697,7 @@ public class ScheduleService {
         LocalDateTime theoreticalEnd = task.getEndTime();
 
         task.setStatus(TaskStatus.DONE);
+        reminders.cancelForTask(task.getId());
         task.setCompletedAt(LocalDateTime.now(clock));
         completionShifts.record(task, task.getCompletedAt());
         task.setCompletionDueAt(task.getCompletionDeadline());
@@ -786,6 +791,7 @@ public class ScheduleService {
         performanceEvidence.onDeleted(task, LocalDateTime.now(clock));
         taskHistoryService.record(task, TaskHistoryAction.DELETED, null, actorOrNull(currentUserId));
         task.setDeleted(true);
+        reminders.cancelForTask(task.getId());
     }
 
     private User actorOrNull(Long userId) {

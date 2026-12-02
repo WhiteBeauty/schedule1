@@ -1499,3 +1499,7 @@ button:disabled, .btn:disabled {
 .month-table td, .month-table .task-chip { overflow-wrap:anywhere; white-space:normal; }
 .day-column.calendar-holiday, .month-table td.calendar-holiday { background:var(--danger-bg); }
 .calendar-holiday .calendar-day-label { color:var(--danger); }
+
+.reminder-entry { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 14px; }
+.reminder-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.personal-reminders summary { cursor: pointer; font-weight: 600; }

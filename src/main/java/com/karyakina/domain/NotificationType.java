@@ -18,5 +18,6 @@ public enum NotificationType {
     /** Заявку завершили — создателю, если завершил не он сам (день 46). */
     QUALITY_REVIEW_REQUESTED,
     QUALITY_REVIEW_DECIDED,
+    TASK_REMINDER,
     TASK_COMPLETED
 }
