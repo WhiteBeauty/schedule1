@@ -49,6 +49,18 @@ public class User {
     private Integer dailyTaskLimit;
     private Integer maxPriority;
 
+    @ColumnDefault("true")
+    @Column(nullable = false)
+    private boolean workWithoutConfirmedShift = true;
+
+    public boolean isWorkWithoutConfirmedShift() {
+        return workWithoutConfirmedShift;
+    }
+
+    public void setWorkWithoutConfirmedShift(boolean allowed) {
+        this.workWithoutConfirmedShift = allowed;
+    }
+
     @ColumnDefault("false")
     private boolean limitManuallySet;
 

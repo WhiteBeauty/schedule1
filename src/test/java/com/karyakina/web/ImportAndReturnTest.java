@@ -121,7 +121,7 @@ class ImportAndReturnTest {
         task.setPriority(4); tasks.save(task);
         var s = session(op);
         mvc.perform(get("/schedule/" + task.getId() + "/edit").session(s))
-                .andExpect(content().string(containsString("Ваш допуск")));
+                .andExpect(status().isForbidden());
         assertThrows(IllegalArgumentException.class, () -> schedule.claimTask(task.getId(), op.getId()));
         op.setMaxPriority(7); op.setDailyTaskLimit(1);
         var busy = new SupportTask("busy72",TaskType.PLANNED,

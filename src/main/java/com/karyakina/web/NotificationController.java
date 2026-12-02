@@ -34,6 +34,16 @@ public class NotificationController {
         return "notifications";
     }
 
+    @PostMapping("/notifications/{id}/open")
+    public String open(@PathVariable Long id, Authentication authentication, RedirectAttributes flash) {
+        try {
+            return "redirect:" + notificationService.open(id, currentUser(authentication).getId());
+        } catch (IllegalArgumentException exception) {
+            flash.addFlashAttribute("importError", exception.getMessage());
+            return "redirect:/notifications";
+        }
+    }
+
     @PostMapping("/notifications/{id}/read")
     public String markRead(@PathVariable Long id, Authentication authentication, RedirectAttributes redirectAttributes) {
         try {

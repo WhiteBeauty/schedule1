@@ -86,6 +86,19 @@ public class AdminUserController {
         return "redirect:/admin/users";
     }
 
+    @PostMapping("/{id}/work-policy")
+    public String setWorkPolicy(@PathVariable Long id,
+                                @RequestParam(defaultValue = "false") boolean allowed,
+                                RedirectAttributes flash) {
+        try {
+            userAdminService.setWorkWithoutConfirmedShift(id, allowed);
+            flash.addFlashAttribute("settingsMessage", "Правило подтверждения смены сохранено");
+        } catch (IllegalArgumentException exception) {
+            flash.addFlashAttribute("settingsError", exception.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
     @PostMapping("/{id}/limit")
     public String setLimit(@PathVariable Long id, @RequestParam int dailyTaskLimit, RedirectAttributes redirectAttributes) {
         try {

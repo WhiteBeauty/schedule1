@@ -30,18 +30,13 @@ public class TaskCreationService {
             throw new IllegalArgumentException("Создавать заявки может пользователь или администратор");
         }
         SupportTask task = buildTask(request, type, author);
-        boolean requiresApproval = type == TaskType.PLANNED && author.getRole() != User.Role.ADMIN;
         LocalDateTime currentMinute = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);
         boolean startsInPast = task.getStartTime() != null && task.getStartTime().isBefore(currentMinute);
 
         if (startsInPast || request.getCompletedAt() != null) {
-            historical.create(task, request.getAddressedToId(), requiresApproval);
-        } else if (type == TaskType.URGENT) {
-            schedule.addUrgentTask(task, request.getAddressedToId());
-        } else if (requiresApproval) {
-            schedule.submitPlannedForApproval(task, request.getAddressedToId());
+            historical.create(task, request.getAddressedToId(), false);
         } else {
-            schedule.addPlannedTask(task, request.getAddressedToId());
+            schedule.enqueueTask(task);
         }
         return task;
     }

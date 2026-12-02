@@ -21,11 +21,12 @@ public class PerformanceEvidenceService {
     private final SupportTaskRepository tasks;
     private final Clock clock;
     private final NotificationService notifications;
+    private final PerformanceAdjustmentService adjustments;
 
     public PerformanceEvidenceService(OperatorShiftRepository shifts,
                                       TaskWorkPeriodRepository periods, TaskQualityReviewRepository reviews,
                                       UserRepository users, SupportTaskRepository tasks,
-                                      Clock clock, NotificationService notifications) {
+                                      Clock clock, NotificationService notifications, PerformanceAdjustmentService adjustments) {
         this.shifts = shifts;
         this.periods = periods;
         this.reviews = reviews;
@@ -33,6 +34,7 @@ public class PerformanceEvidenceService {
         this.tasks = tasks;
         this.clock = clock;
         this.notifications = notifications;
+        this.adjustments = adjustments;
     }
 
     @Transactional(readOnly = true)
@@ -83,7 +85,7 @@ public class PerformanceEvidenceService {
         if (task.getOperator() != null && task.getEndTime() != null
                 && periods.findByTaskIdAndEndedAtIsNull(task.getId()).isEmpty()) {
             periods.save(new TaskWorkPeriod(task.getId(), task.getOperator().getId(),
-                    now, task.getEndTime(), null, false, task.getPriority(), task.getOperator().getMaxPriority()));
+                    now, task.getCompletionDeadline(), null, false, task.getPriority(), task.getOperator().getMaxPriority()));
         }
     }
 
@@ -147,7 +149,9 @@ public class PerformanceEvidenceService {
         TaskQualityReview review = reviews.findById(taskId)
                 .filter(record -> record.getOperatorFault() == null)
                 .orElseThrow(() -> new IllegalArgumentException("Нет проверки, ожидающей решения"));
+        review.setEvaluatedOperatorId(task.getOperator().getId());
         review.decide(admin.getUsername(), LocalDateTime.now(clock), fault, requiredReason(reason));
+        adjustments.refresh(task.getOperator().getId());
         var recipients = new java.util.LinkedHashMap<Long, User>();
         users.findByUsername(review.getRequestedBy()).ifPresent(user -> recipients.put(user.getId(), user));
         if (task.getCreatedBy() != null) recipients.put(task.getCreatedBy().getId(), task.getCreatedBy());

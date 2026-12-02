@@ -38,6 +38,7 @@ class RecurringLifecycleTest {
     }
     private void finishFirst(Fixture f) {
         var first = instances(f).getFirst();
+        schedule.claimTask(first.getId(), f.operator());
         schedule.completeTask(first.getId(), f.operator());
     }
 

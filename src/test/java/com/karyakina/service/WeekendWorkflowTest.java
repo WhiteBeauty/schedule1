@@ -58,12 +58,12 @@ class WeekendWorkflowTest {
     }
 
     @Test
-    void addressedPlannedWorkKeepsSaturdayAndDoesNotRequireHistoricalFacts() {
+    void plannedWorkEntersPoolOnSaturdayWithoutHistoricalFacts() {
         TaskRequest request = request();
         request.setAddressedToId(user(User.Role.OPERATOR).getId());
         request.setStartTime(SATURDAY);
         var task = creation.create(request, TaskType.PLANNED, user(User.Role.ADMIN));
-        assertEquals(TaskStatus.ASSIGNED, task.getStatus());
+        assertEquals(TaskStatus.UNASSIGNED, task.getStatus());
         assertEquals(SATURDAY, task.getStartTime());
         assertFalse(task.isHistoricalEntry());
     }

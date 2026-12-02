@@ -146,9 +146,8 @@ public class MyTasksController {
                         plannedRequest.durationMonths(), plannedRequest.getStartTime(), plannedRequest.getDescription());
             } else {
                 SupportTask task = taskCreation.create(plannedRequest, TaskType.PLANNED, currentUser(authentication));
-                if (task.getStatus() == TaskStatus.PENDING_APPROVAL) {
-                    redirectAttributes.addFlashAttribute("importMessage", "Заявка отправлена на рассмотрение администратору");
-                }
+                redirectAttributes.addFlashAttribute("importMessage", task.getStatus() == TaskStatus.DONE
+                        ? "Выполненная работа сохранена" : "Заявка добавлена в общий пул");
             }
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());

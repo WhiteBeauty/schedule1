@@ -87,14 +87,14 @@ class QualityActionsTest {
                 .param(token.getParameterName(),token.getToken())).andExpect(redirectedUrl(card));
         assertEquals(op.getId(),schedule.getTask(task.getId()).getOperator().getId());
     }
-    @Test void approvalButtonsRemovedOnlyFromCard() throws Exception {
+    @Test void approvalButtonsAndSeparateQueueAreRemoved() throws Exception {
         User admin=user(User.Role.ADMIN);
         var task=new SupportTask("pending73",TaskType.PLANNED,LocalDateTime.now(),30);
         task.setStatus(TaskStatus.PENDING_APPROVAL); tasks.save(task);
         mvc.perform(get("/schedule/"+task.getId()+"/edit").session(session(admin)))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">Одобрить заявку<"))))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">Отклонить заявку<"))));
-        mvc.perform(get("/admin/approvals").session(session(admin))).andExpect(status().isOk());
+        mvc.perform(get("/admin/approvals").session(session(admin))).andExpect(redirectedUrl("/schedule"));
         assertEquals(TaskStatus.PENDING_APPROVAL,task.getStatus());
     }
     @Test void sentTabsArePrivateAndReflectReadStatus() throws Exception {

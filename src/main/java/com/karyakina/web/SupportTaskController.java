@@ -31,14 +31,14 @@ public class SupportTaskController {
     }
 
     @GetMapping
-    public List<SupportTask> getAll() {
-        return scheduleService.getTasks();
+    public List<SupportTask> getAll(Authentication authentication) {
+        return scheduleService.getTasks(currentUser(authentication));
     }
 
     /** Общий список — пул неадресованных заявок, доступных для "Взять" (день 54, зеркалит /schedule). */
     @GetMapping("/unassigned")
-    public List<SupportTask> unassigned() {
-        return scheduleService.getUnassignedTasks();
+    public List<SupportTask> unassigned(Authentication authentication) {
+        return scheduleService.getUnassignedTasks(currentUser(authentication));
     }
 
     /**
@@ -63,14 +63,14 @@ public class SupportTaskController {
     public List<SupportTask> addPlanned(@RequestBody TaskRequest request, Authentication authentication) {
         requireCanCreateTasks(authentication);
         taskCreation.create(request, TaskType.PLANNED, currentUser(authentication));
-        return scheduleService.getTasks();
+        return scheduleService.getTasks(currentUser(authentication));
     }
 
     @PostMapping("/urgent")
     public List<SupportTask> addUrgent(@RequestBody TaskRequest request, Authentication authentication) {
         requireCanCreateTasks(authentication);
         taskCreation.create(request, TaskType.URGENT, currentUser(authentication));
-        return scheduleService.getTasks();
+        return scheduleService.getTasks(currentUser(authentication));
     }
 
     private boolean isAdmin(Authentication authentication) {
@@ -101,7 +101,7 @@ public class SupportTaskController {
     @PostMapping("/{id}/delete")
     public List<SupportTask> delete(@PathVariable Long id, Authentication authentication) {
         scheduleService.deleteTask(id, currentUser(authentication).getId());
-        return scheduleService.getTasks();
+        return scheduleService.getTasks(currentUser(authentication));
     }
 
     /** Оператор берёт неадресованную заявку из общего списка (день 54, зеркалит кнопку "Взять" на /schedule). */

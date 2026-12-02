@@ -101,10 +101,11 @@ public class PerformanceEvidenceController {
                         @RequestParam OperatorShift.Status status,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime start,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime end,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate absenceTo,
                         RedirectAttributes flash) {
         perform(() -> {
             if (status == OperatorShift.Status.VACATION || status == OperatorShift.Status.SICK) {
-                absences.setPeriod(operatorId, workDate, workDate, status);
+                absences.setPeriod(operatorId, workDate, absenceTo != null ? absenceTo : workDate, status);
             } else {
                 evidence.setShift(operatorId, workDate, status, start, end);
             }
@@ -133,16 +134,22 @@ public class PerformanceEvidenceController {
 
     @PostMapping("/schedule/{id}/quality/request")
     public String requestReview(@PathVariable Long id, @RequestParam String reason,
+                                @RequestParam(required = false) String from, @RequestParam(required = false) String date,
                                 Authentication auth, RedirectAttributes flash) {
         perform(() -> evidence.requestReview(id, currentUser(auth), reason), "Запрос на проверку отправлен", flash);
+        if (from != null) flash.addAttribute("from", from);
+        if (date != null) flash.addAttribute("date", date);
         return "redirect:/schedule/" + id + "/edit";
     }
 
     @PostMapping("/admin/performance-inputs/quality/{id}")
     public String decideReview(@PathVariable Long id, @RequestParam boolean operatorFault,
                                @RequestParam String reason, @RequestParam(defaultValue = "false") boolean returnToTask,
+                               @RequestParam(required = false) String from, @RequestParam(required = false) String date,
                                Authentication auth, RedirectAttributes flash) {
         perform(() -> evidence.decideReview(id, currentUser(auth), operatorFault, reason), "Решение сохранено", flash);
+        if (returnToTask && from != null) flash.addAttribute("from", from);
+        if (returnToTask && date != null) flash.addAttribute("date", date);
         return returnToTask ? "redirect:/schedule/" + id + "/edit" : "redirect:/admin/performance-inputs";
     }
 

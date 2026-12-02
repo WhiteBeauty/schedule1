@@ -85,7 +85,7 @@ class HistoricalTaskControllerTest {
                         .param("completedAt", finish).param("addressedToId", operator.getId().toString())
                         .param("backdateComment", "Работа из журнала"))
                 .andExpect(redirectedUrl("/my-tasks"))
-                .andExpect(flash().attributeCount(0));
+                .andExpect(flash().attribute("importMessage", "Выполненная работа сохранена"));
         var task = schedule.getTasks().stream().filter(row -> row.getTitle().equals("История через форму")).findFirst().orElseThrow();
         assertEquals(TaskStatus.DONE, task.getStatus());
         mvc.perform(get("/schedule/" + task.getId() + "/edit").session(session))

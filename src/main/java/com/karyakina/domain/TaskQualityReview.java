@@ -14,6 +14,10 @@ public class TaskQualityReview {
     private String reviewedBy;
     private LocalDateTime reviewedAt;
     private Boolean operatorFault;
+    private Long evaluatedOperatorId;
+
+    public Long getEvaluatedOperatorId() { return evaluatedOperatorId; }
+    public void setEvaluatedOperatorId(Long id) { evaluatedOperatorId = id; }
     @Column(columnDefinition = "text")
     private String decisionReason;
 

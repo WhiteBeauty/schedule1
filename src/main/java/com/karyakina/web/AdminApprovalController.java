@@ -23,8 +23,7 @@ public class AdminApprovalController {
 
     @GetMapping
     public String approvalsPage(Model model) {
-        model.addAttribute("tasks", scheduleService.getPendingApprovalTasks());
-        return "admin-approvals";
+        return "redirect:/schedule";
     }
 
     @GetMapping("/declines")
@@ -37,25 +36,9 @@ public class AdminApprovalController {
         return "admin-declines";
     }
 
-    @PostMapping("/{id}/approve")
-    public String approve(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        try {
-            scheduleService.approveTask(id);
-            redirectAttributes.addFlashAttribute("settingsMessage", "Заявка одобрена");
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
-        }
-        return "redirect:/admin/approvals";
-    }
-
-    @PostMapping("/{id}/reject")
-    public String reject(@PathVariable Long id, @RequestParam String comment, RedirectAttributes redirectAttributes) {
-        try {
-            scheduleService.rejectTask(id, comment);
-            redirectAttributes.addFlashAttribute("settingsMessage", "Заявка отклонена");
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("settingsError", e.getMessage());
-        }
-        return "redirect:/admin/approvals";
+    @PostMapping({"/{id}/approve", "/{id}/reject"})
+    public String approvalRemoved(@PathVariable Long id, RedirectAttributes flash) {
+        flash.addFlashAttribute("importMessage", "Согласование отменено. Заявки доступны в общем пуле.");
+        return "redirect:/schedule";
     }
 }

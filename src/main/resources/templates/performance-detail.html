@@ -78,7 +78,8 @@
         </div>
     </details>
 
-    <h2>Какие заявки вошли в коэффициент</h2>
+    <details class="statistics-section" open>
+    <summary>Какие заявки вошли в коэффициент</summary>
     <p>Для новых назначений приоритет и допуск сохранены на момент взятия.
         У старых записей использован текущий приоритет заявки и исходный допуск 7.
         Для недоступной старой заявки без снимка применяется вес 1.</p>
@@ -87,7 +88,7 @@
     <div class="card table-scroll">
         <table>
             <thead><tr><th>№</th><th>Заявка</th><th>Приоритет / допуск</th><th>Вес</th><th>Просрочка, рабочих часов</th>
-                <th>Оценка срока</th><th>Оценка качества</th><th>Учёт качества</th></tr></thead>
+                <th>Оценка срока</th><th>Оценка качества</th><th>Учёт качества</th><th>Поощрение</th></tr></thead>
             <tbody>
                 <tr th:each="item : ${performance.score.details}" class="task-row" tabindex="0">
                     <td class="task-number" th:text="${item.number} ?: '—'"></td>
@@ -101,13 +102,17 @@
                     <td class="score-number" th:text="${item.deadlineScore != null ? #numbers.formatDecimal(item.deadlineScore, 1, 3) : '—'}"></td>
                     <td class="score-number" th:text="${item.qualityScore != null ? #numbers.formatDecimal(item.qualityScore, 1, 0) : '—'}"></td>
                     <td th:text="${item.qualityStatus}"></td>
+                    <td th:text="${@performanceAdjustmentService.bonusExplanation(item, performance.adjustments)}"></td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(performance.score.details)}"><td colspan="8">Пока нет заявок для расчёта.</td></tr>
+                <tr th:if="${#lists.isEmpty(performance.score.details)}"><td colspan="9">Пока нет заявок для расчёта.</td></tr>
             </tbody>
         </table>
     </div>
 
-    <h2>Что сделано</h2>
+    </details>
+
+    <details class="statistics-section" open>
+    <summary>Что сделано</summary>
     <div class="card table-scroll">
         <table>
             <thead>
@@ -153,6 +158,8 @@
             </tbody>
         </table>
     </div>
+
+    </details>
 
 </div>
 

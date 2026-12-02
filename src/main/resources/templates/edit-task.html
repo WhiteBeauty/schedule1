@@ -99,12 +99,12 @@
             <span data-save-status role="status" aria-live="polite"></span>
             <button type="submit" data-save-button>Сохранить сложность</button>
         </form>
-        <form th:if="${canPromote}" th:action="@{/schedule/{id}/promote(id=${task.id})}" method="post">
+        <form th:if="${canPromote}" th:action="@{/schedule/{id}/promote(id=${task.id}, from=${from}, date=${date})}" method="post">
             <button type="submit">Сделать срочной</button>
         </form>
         <p class="message" th:if="${canClaim and absenceWarning != null}" th:text="${absenceWarning}"></p>
         <p class="message" th:if="${claimUnavailableReason != null}" th:text="${claimUnavailableReason}"></p>
-        <form th:if="${canClaim}" class="task-action" th:action="@{/schedule/{id}/claim(id=${task.id})}" method="post">
+        <form th:if="${canClaim}" class="task-action" th:action="@{/schedule/{id}/claim(id=${task.id}, from=${from}, date=${date})}" method="post">
             <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <button type="submit">Взять в работу</button>
         </form>
@@ -123,7 +123,7 @@
             <button type="submit" class="btn-muted">Подтвердить отказ</button>
         </form></details>
         <details th:if="${canAssign}" class="task-action"><summary>Назначить оператору</summary>
-            <form th:action="@{/schedule/{id}/assign(id=${task.id})}" method="post">
+            <form th:action="@{/schedule/{id}/assign(id=${task.id}, from=${from}, date=${date})}" method="post">
                 <label>Исполнитель<select name="operatorId" required>
                     <option value="">Выберите оператора</option>
                     <option th:each="operator : ${assignmentOperators}" th:value="${operator.id}" th:text="${operator.username}"></option>
@@ -183,9 +183,6 @@
         </form>
 
         </details>
-        <div th:unless="${canManage}">
-            <a th:href="${returnUrl}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; text-align:center;">Назад</a>
-        </div>
 
 
         <form th:if="${canManage}" th:action="@{/schedule/{id}/delete(id=${task.id}, from=${from}, date=${date})}" method="post"
@@ -198,9 +195,30 @@
 
     <section class="card form-card" th:if="${qualityReview != null || canRequestQualityReview == true}">
         <h2>Проверка качества закрытия</h2>
+        <details th:if="${canDecideQualityReview == true}">
+            <summary>Отправить на переделку</summary>
+            <form th:action="@{/admin/tasks/{id}/rework(id=${task.id})}" method="post">
+                <input type="hidden" name="from" th:value="${from}">
+                <label>Причина переделки <textarea name="reason" required></textarea></label>
+                <label>Куда вернуть <select name="destination" required>
+                    <option value="POOL">В общий пул</option>
+                    <option value="SAME_OPERATOR">Прежнему оператору</option>
+                </select></label>
+                <label>Срок переделки <select name="deadlineMode" required
+                        onchange="const field=this.form.querySelector('[name=newDeadline]');field.disabled=this.value!=='NEW';field.required=this.value==='NEW';">
+                    <option value="KEEP">Оставить исходный срок</option>
+                    <option value="NEW">Указать новый срок</option>
+                </select></label>
+                <label>Новый срок <input type="datetime-local" name="newDeadline" disabled></label>
+                <p class="task-note">Переделка по вине исполнителя учитывается в качестве и автоматическом штрафе.
+                    Предыдущее завершение сохраняется в истории.</p>
+                <button type="submit">Отправить на переделку</button>
+            </form>
+        </details>
+
         <details th:if="${qualityReview == null && canRequestQualityReview == true}"><summary>Запросить проверку качества</summary>
         <form
-              th:action="@{/schedule/{id}/quality/request(id=${task.id})}" method="post">
+              th:action="@{/schedule/{id}/quality/request(id=${task.id}, from=${from}, date=${date})}" method="post">
             <label>Почему требуется переделка <textarea name="reason" required></textarea></label>
             <button type="submit">Отправить запрос</button>
         </form></details>
@@ -208,7 +226,7 @@
             <p th:text="|${qualityReview.requestedBy}: ${qualityReview.requestReason}|"></p>
             <p th:if="${qualityReview.operatorFault == null}">Ожидает решения администратора.</p>
             <form th:if="${qualityReview.operatorFault == null && canDecideQualityReview == true}"
-                  th:action="@{/admin/performance-inputs/quality/{id}(id=${task.id})}" method="post">
+                  th:action="@{/admin/performance-inputs/quality/{id}(id=${task.id}, from=${from}, date=${date})}" method="post">
                 <input type="hidden" name="returnToTask" value="true">
                 <label>Решение <select name="operatorFault" required>
                     <option value="">Выберите решение</option>

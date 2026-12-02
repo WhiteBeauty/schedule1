@@ -158,6 +158,16 @@ public class SupportTask {
         return reportedCompletedAt;
     }
 
+    public void reopen() {
+        completedAt = null;
+        completedBy = null;
+        reportedCompletedAt = null;
+        completedOutsideShift = null;
+        completionShiftStartAt = null;
+        completionShiftEndAt = null;
+        completionShiftSource = null;
+    }
+
     public void setReportedCompletedAt(LocalDateTime reportedCompletedAt) {
         this.reportedCompletedAt = reportedCompletedAt;
     }

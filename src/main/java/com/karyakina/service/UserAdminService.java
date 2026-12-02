@@ -42,6 +42,13 @@ public class UserAdminService {
         this.importedDrafts = importedDrafts;
     }
 
+    @Transactional
+    public void setWorkWithoutConfirmedShift(Long id, boolean allowed) {
+        User operator = repository.findById(id).filter(user -> user.getRole() == User.Role.OPERATOR)
+                .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
+        operator.setWorkWithoutConfirmedShift(allowed);
+    }
+
     public List<User> getAllUsers() {
         return repository.findAll().stream().sorted(java.util.Comparator.comparing(User::getUsername)
                 .thenComparing(User::getId)).toList();

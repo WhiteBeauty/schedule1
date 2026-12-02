@@ -35,12 +35,13 @@ public class ScheduleService {
     private final Clock clock;
     private final CompletionShiftService completionShifts;
     private final HistoricalTaskService historicalTasks;
+    private final OperatorWorkPolicy workPolicy;
 
     public ScheduleService(SupportTaskRepository repository, UserRepository userRepository,
                             SettingsService settingsService, NotificationService notificationService,
                             TaskHistoryService taskHistoryService, Clock clock,
                             PerformanceEvidenceService performanceEvidence, CompletionShiftService completionShifts,
-                            HistoricalTaskService historicalTasks) {
+                            HistoricalTaskService historicalTasks, OperatorWorkPolicy workPolicy) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.settingsService = settingsService;
@@ -50,6 +51,7 @@ public class ScheduleService {
         this.clock = clock;
         this.completionShifts = completionShifts;
         this.historicalTasks = historicalTasks;
+        this.workPolicy = workPolicy;
     }
 
     /** История изменений заявки (день 53, API-требование "нужна история") — отдаётся через REST, см. SupportTaskController. */
@@ -77,6 +79,11 @@ public class ScheduleService {
         return repository.findAllByOrderByStartTimeAsc();
     }
 
+    public List<SupportTask> getTasks(User viewer) {
+        return getTasks().stream().filter(task -> task.getStatus() != TaskStatus.UNASSIGNED
+                || viewer.getRole() != User.Role.OPERATOR || task.getPriority() <= viewer.getMaxPriority()).toList();
+    }
+
     /** Общий список — пул неадресованных срочных заявок, которые ещё никто не взял. */
     public List<SupportTask> getUnassignedTasks() {
         return repository.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.UNASSIGNED).stream()
@@ -84,6 +91,50 @@ public class ScheduleService {
                         .thenComparing(SupportTask::getCompletionDeadline, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(SupportTask::getId))
                 .toList();
+    }
+
+    public List<SupportTask> getUnassignedTasks(User viewer) {
+        return getUnassignedTasks().stream()
+                .filter(task -> viewer.getRole() != User.Role.OPERATOR || task.getPriority() <= viewer.getMaxPriority())
+                .toList();
+    }
+
+    @Transactional
+    public void enqueueTask(SupportTask task) {
+        validateTitle(task.getTitle());
+        validateDuration(task.getDurationMinutes());
+        validatePriority(task.getPriority());
+        validateDepartment(task.getDepartment());
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (task.getStartTime() == null) task.setStartTime(now);
+        task.setSubmittedAt(now);
+        task.setBackdateComment(null);
+        if (task.getType() == TaskType.URGENT) task.setRequestedAt(now);
+        prepareForPool(task, now);
+        task.assignNumber(repository.nextPublicNumber());
+        repository.save(task);
+        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Добавлена в общий пул", task.getCreatedBy());
+    }
+
+    @Transactional
+    public void releasePendingToPool(Long id) {
+        SupportTask task = lockTask(id);
+        if (task.getStatus() != TaskStatus.PENDING_APPROVAL) return;
+        if (task.isHistoricalEntry()) {
+            historicalTasks.approve(task);
+        } else {
+            prepareForPool(task, LocalDateTime.now(clock));
+            taskHistoryService.record(task, TaskHistoryAction.UPDATED,
+                    "Согласование отменено: заявка переведена в общий пул", null);
+        }
+    }
+
+    private void prepareForPool(SupportTask task, LocalDateTime now) {
+        task.setStatus(TaskStatus.UNASSIGNED);
+        task.setApprovedAt(now);
+        task.setOperator(null);
+        task.setAddressedTo(null);
+        task.setClaimedAt(null);
     }
 
     /**
@@ -139,7 +190,7 @@ public class ScheduleService {
      */
     @Transactional
     public void addRecurringInstance(SupportTask task, Long operatorId) {
-        addTaskAddressed(task, operatorId, true, LocalDateTime.now(clock), true);
+        enqueueTask(task);
     }
 
     @Transactional
@@ -497,6 +548,7 @@ public class ScheduleService {
         LocalDateTime placedStart = WorkCalendar.fitIntoWorkingWindowAnyDay(now, task.getDurationMinutes());
 
         requirePriorityAccess(operator, task.getPriority());
+        workPolicy.requireCanTakeWork(operator);
         int limit = effectiveDailyLimit(operator);
         if (limit > 0 && countActiveTasksOnDay(operator, placedStart.toLocalDate()) >= limit) {
             throw new IllegalArgumentException("Дневной лимит заявок исчерпан (" + limit + " в день)");
@@ -538,6 +590,8 @@ public class ScheduleService {
             return new ClaimAvailability(false, "Ваш допуск — до приоритета " + viewer.getMaxPriority()
                     + ". Приоритет этой заявки выше.");
         }
+        String shiftReason = workPolicy.unavailableReason(viewer);
+        if (shiftReason != null) return new ClaimAvailability(false, shiftReason);
         LocalDate day = WorkCalendar.fitIntoWorkingWindowAnyDay(LocalDateTime.now(clock), task.getDurationMinutes()).toLocalDate();
         int limit = effectiveDailyLimit(viewer);
         if (limit > 0 && countActiveTasksOnDay(viewer, day) >= limit) {

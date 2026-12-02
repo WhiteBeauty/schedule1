@@ -9,7 +9,7 @@
 </div>
 <div th:fragment="topbarRight" class="topbar-right"></div>
 
-<div th:fragment="pageContent" class="app-content">
+<div th:fragment="pageContent" class="app-content admin-users-content">
 
     <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
     <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
@@ -24,12 +24,12 @@
     <!-- Пустые формы редактирования — вынесены за пределы таблицы (<form> нельзя
          растягивать через несколько <td>), поля в ячейках привязаны к ним по id
          через form="...", независимо от того, где форма физически в DOM. -->
-    <form th:each="u : ${users}" th:id="'edit-form-' + ${u.id}" th:action="@{/admin/users/{id}/edit(id=${u.id})}" method="post">
+    <form hidden th:each="u : ${users}" th:id="'edit-form-' + ${u.id}" th:action="@{/admin/users/{id}/edit(id=${u.id})}" method="post">
         <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
     </form>
 
     <div class="card table-scroll">
-        <table>
+        <table class="admin-users-table">
             <thead>
             <tr>
                 <th>ID</th>
@@ -38,6 +38,7 @@
                 <th>Роль</th>
                 <th>Дневной лимит</th>
                 <th>Допуск по приоритету</th>
+                <th>Подтверждение смены</th>
                 <th>Сообщение</th>
                 <th>Действия</th>
             </tr>
@@ -78,14 +79,23 @@
                 </td>
                 <td>
                     <form th:if="${u.role.name() == 'OPERATOR'}"
-                          th:action="@{/admin/users/{id}/priority-limit(id=${u.id})}" method="post">
+                          th:action="@{/admin/users/{id}/priority-limit(id=${u.id})}" method="post" class="user-inline-form">
                         <select name="maxPriority" th:attr="aria-label=|Максимальный приоритет пользователя ${u.username}|">
                             <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}"
                                     th:selected="${p == u.maxPriority}" th:text="|До ${p}|"></option>
                         </select>
-                        <button type="submit">Сохранить допуск</button>
+                        <button type="submit">Сохранить</button>
                     </form>
                     <span th:if="${u.role.name() != 'OPERATOR'}">—</span>
+                </td>
+                <td>
+                    <form th:if="${u.role.name() == 'OPERATOR'}" class="user-work-policy"
+                          th:action="@{/admin/users/{id}/work-policy(id=${u.id})}" method="post">
+                        <label><input type="checkbox" name="allowed" value="true"
+                                      th:checked="${u.workWithoutConfirmedShift}">Можно без смены</label>
+                        <button type="submit" class="btn-muted">Сохранить</button>
+                    </form>
+                    <span th:unless="${u.role.name() == 'OPERATOR'}">—</span>
                 </td>
                 <td>
                     <details class="message-composer">

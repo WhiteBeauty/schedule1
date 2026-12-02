@@ -43,8 +43,9 @@
                     <td th:text="${iter.count}"></td>
                     <td th:text="${#temporals.format(n.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
                     <td>
-                        <a th:if="${n.linkUrl}" th:href="@{${n.linkUrl}}" th:text="${n.message}"></a>
-                        <span th:unless="${n.linkUrl}" th:text="${n.message}"></span>
+                        <form th:action="@{/notifications/{id}/open(id=${n.id})}" method="post" class="notification-open">
+                            <button type="submit" class="notification-link" th:text="${n.message}"></button>
+                        </form>
                     </td>
                     <td>
                         <form th:action="@{/notifications/{id}/read(id=${n.id})}" method="post" style="display:inline;">
@@ -76,8 +77,9 @@
                     <td th:text="${iter.count}"></td>
                     <td th:text="${#temporals.format(n.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
                     <td>
-                        <a th:if="${n.linkUrl}" th:href="@{${n.linkUrl}}" th:text="${n.message}"></a>
-                        <span th:unless="${n.linkUrl}" th:text="${n.message}"></span>
+                        <form th:action="@{/notifications/{id}/open(id=${n.id})}" method="post" class="notification-open">
+                            <button type="submit" class="notification-link" th:text="${n.message}"></button>
+                        </form>
                     </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(readList)}" style="opacity:1;">

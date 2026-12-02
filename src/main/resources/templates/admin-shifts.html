@@ -9,46 +9,36 @@
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
     <form th:action="@{/admin/shifts}" method="get" class="card filter-form">
         <label>Оператор
-            <select name="operatorId" required>
+            <select name="operatorId" required onchange="this.form.requestSubmit()">
                 <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"
                         th:selected="${selected != null and op.id == selected.id}"></option>
             </select>
         </label>
-        <button type="submit">Открыть</button>
+        <noscript><button type="submit">Открыть</button></noscript>
     </form>
     <p th:if="${#lists.isEmpty(operators)}">Пока нет операторов.</p>
     <div class="shift-forms">
     <section class="card form-card" th:if="${selected != null}">
-        <h2>Отпуск или больничный</h2>
-        <p>Период включает обе даты. Отметки внутри периода заменятся выбранным видом отсутствия. При наступлении периода незавершённые заявки вернутся в общий список.</p>
-        <form th:action="@{/admin/shifts/absence}" method="post">
-            <input type="hidden" name="operatorId" th:value="${selected.id}">
-            <label>Вид отсутствия
-                <select name="status" required>
-                    <option value="VACATION">Отпуск</option>
-                    <option value="SICK">Больничный</option>
-                </select>
-            </label>
-            <div class="absence-dates">
-                <label>С <input type="date" name="from" th:value="${today}" required></label>
-                <label>По включительно <input type="date" name="to" th:value="${today}" required></label>
-            </div>
-            <button type="submit">Сохранить период</button>
-        </form>
-    </section>
-    <section class="card form-card" th:if="${selected != null}">
         <h2>Отметка за день</h2>
-        <form th:action="@{/admin/shifts}" method="post">
+        <form th:action="@{/admin/shifts}" method="post" id="shift-day-form">
             <input type="hidden" name="operatorId" th:value="${selected.id}">
             <label>Дата <input type="date" name="workDate" th:value="${today}" required></label>
             <label>Статус <select name="status">
                 <option th:each="status : ${shiftStatuses}" th:value="${status}" th:text="${status.label}"></option>
             </select></label>
-            <label>Начало смены <input type="time" name="start" value="08:00"></label>
-            <label>Конец смены <input type="time" name="end" value="16:00"></label>
+            <div data-shift-hours>
+                <label>Начало смены <input type="time" name="start" value="08:00"></label>
+                <label>Конец смены <input type="time" name="end" value="16:00"></label>
+            </div>
+            <div data-absence-period hidden>
+                <label>По включительно <input type="date" name="absenceTo" th:value="${today}"></label>
+                <p class="task-note">Период начинается с выбранной даты. Все отметки внутри периода заменятся.
+                    При наступлении отсутствия незавершённые заявки вернутся в общий список.</p>
+            </div>
             <button type="submit">Сохранить отметку</button>
         </form>
     </section>
+    <script th:src="@{/js/shift-form.js}" defer></script>
     </div>
     <div th:replace="~{fragments/shift-list :: list}"></div>
 

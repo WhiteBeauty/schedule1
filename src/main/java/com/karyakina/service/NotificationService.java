@@ -58,6 +58,27 @@ public class NotificationService {
     }
 
     @Transactional
+    public String open(Long id, Long currentUserId) {
+        Notification notification = repository.findById(id)
+                .filter(item -> item.getRecipient().getId().equals(currentUserId))
+                .orElseThrow(() -> new IllegalArgumentException("Уведомление не найдено"));
+        notification.setRead(true);
+        String link = notification.getLinkUrl();
+        if (link == null || !link.startsWith("/") || link.startsWith("//")
+                || link.contains("\\") || link.chars().anyMatch(Character::isISOControl)) {
+            return "/notifications";
+        }
+        if (link.matches("/my-tasks\\?highlight=[0-9]+")) {
+            String taskId = link.substring(link.indexOf('=') + 1);
+            return "/schedule/" + taskId + "/edit?from=%2Fnotifications";
+        }
+        if (link.matches("/schedule/[0-9]+/edit")) {
+            return link + "?from=%2Fnotifications";
+        }
+        return link;
+    }
+
+    @Transactional
     public void markRead(Long id, Long currentUserId) {
         Notification notification = repository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Уведомление не найдено"));

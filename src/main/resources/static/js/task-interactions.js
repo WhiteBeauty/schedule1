@@ -2,6 +2,19 @@
 (function () {
     'use strict';
 
+    function taskUrl(link) {
+        const url = new URL(link.href, location.origin);
+        if (url.origin === location.origin && /^\/schedule\/\d+\/edit$/.test(url.pathname)) {
+            url.searchParams.set('from', location.pathname + location.search);
+        }
+        return url.href;
+    }
+
+    document.addEventListener('click', function (event) {
+        const link = event.target.closest('a[href]');
+        if (link) link.href = taskUrl(link);
+    }, true);
+
     function openRow(event) {
         const row = event.target.closest('.task-row');
         if (!row || event.defaultPrevented) return;
@@ -15,9 +28,9 @@
             if (event.button !== 0 || window.getSelection()?.toString()) return;
         }
         if (event.ctrlKey || event.metaKey) {
-            window.open(link.href, '_blank', 'noopener');
+            window.open(taskUrl(link), '_blank', 'noopener');
         } else {
-            window.location.assign(link.href);
+            window.location.assign(taskUrl(link));
         }
     }
 

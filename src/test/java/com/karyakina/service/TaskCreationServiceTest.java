@@ -94,15 +94,9 @@ class TaskCreationServiceTest {
     }
 
     @Test
-    void userPlannedWorkWaitsForApprovalThenClosesWithOriginalFacts() {
+    void userHistoricalWorkClosesWithoutApprovalWithOriginalFacts() {
         TaskRequest request = historicalRequest();
         SupportTask task = creation.create(request, TaskType.PLANNED, newUser(User.Role.USER));
-
-        assertEquals(TaskStatus.PENDING_APPROVAL, task.getStatus());
-        assertNull(task.getOperator());
-        assertNull(task.getCompletedAt());
-        assertTrue(periods.findAllByOperatorId(operator.getId()).isEmpty());
-        schedule.approveTask(task.getId());
 
         assertEquals(TaskStatus.DONE, task.getStatus());
         assertEquals(historicalStart, task.getStartTime());
@@ -156,9 +150,9 @@ class TaskCreationServiceTest {
         request.setStartTime(null);
         SupportTask automatic = creation.create(request, TaskType.URGENT, admin);
 
-        assertEquals(TaskStatus.ASSIGNED, explicit.getStatus());
+        assertEquals(TaskStatus.UNASSIGNED, explicit.getStatus());
         assertFalse(explicit.isHistoricalEntry());
-        assertEquals(TaskStatus.ASSIGNED, automatic.getStatus());
+        assertEquals(TaskStatus.UNASSIGNED, automatic.getStatus());
         assertFalse(automatic.isHistoricalEntry());
         assertNull(explicit.getBackdateComment());
     }

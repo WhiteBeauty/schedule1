@@ -109,8 +109,11 @@ public class PerformanceScoreService {
         Map<Long, String> qualityStatuses = new HashMap<>();
         for (var closing : closingTimes.entrySet()) {
             TaskQualityReview review = decisions.get(closing.getKey());
-            LocalDateTime maturity = review == null || Boolean.FALSE.equals(review.getOperatorFault())
-                    ? qualityMaturity(closing.getValue()) : review.getReviewedAt();
+            if (review != null && review.getEvaluatedOperatorId() != null
+                    && !operatorId.equals(review.getEvaluatedOperatorId())) {
+                review = null;
+            }
+            LocalDateTime maturity = review == null ? qualityMaturity(closing.getValue()) : review.getReviewedAt();
             if (review != null && review.getReviewedAt() != null && maturity != null) {
                 maturity = later(maturity, review.getReviewedAt());
             }

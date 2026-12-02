@@ -50,7 +50,7 @@ public class PageController {
                                 @RequestParam(defaultValue = "false") boolean dueSoon,
                                 Model model, Authentication authentication) {
         TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
-        List<SupportTask> tasks = filterTasks(type, from, to, priority, department);
+        List<SupportTask> tasks = filterTasks(type, from, to, priority, department, currentUser(authentication));
 
         model.addAttribute("tasks", dueSoon ? tasks.stream().filter(scheduleService::isDueSoon).toList() : tasks);
         model.addAttribute("dueSoon", dueSoon);
@@ -82,8 +82,8 @@ public class PageController {
                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                                @RequestParam(required = false) Integer priority,
                                                @RequestParam(required = false) String department,
-                                               @RequestParam(defaultValue = "false") boolean dueSoon) {
-        List<SupportTask> tasks = filterTasks(type, from, to, priority, department);
+                                               @RequestParam(defaultValue = "false") boolean dueSoon, Authentication authentication) {
+        List<SupportTask> tasks = filterTasks(type, from, to, priority, department, currentUser(authentication));
         byte[] xlsx = scheduleExportService.exportToExcel(dueSoon ? tasks.stream().filter(scheduleService::isDueSoon).toList() : tasks);
 
         return ResponseEntity.ok()
@@ -93,11 +93,11 @@ public class PageController {
     }
 
     private List<SupportTask> filterTasks(String type, LocalDate from, LocalDate to,
-                                           Integer priority, String department) {
+                                           Integer priority, String department, User viewer) {
         TaskType filterType = (type == null || type.isBlank()) ? null : TaskType.valueOf(type);
         String departmentFilter = (department == null || department.isBlank()) ? null : department.trim();
 
-        return scheduleService.getUnassignedTasks().stream()
+        return scheduleService.getUnassignedTasks(viewer).stream()
                 .filter(task -> filterType == null || task.getType() == filterType)
                 .filter(task -> from == null || !task.getStartTime().toLocalDate().isBefore(from))
                 .filter(task -> to == null || !task.getStartTime().toLocalDate().isAfter(to))
@@ -109,14 +109,16 @@ public class PageController {
     }
 
     @PostMapping("/schedule/{id}/claim")
-    public String claimTask(@PathVariable Long id, Authentication authentication, RedirectAttributes redirectAttributes) {
+    public String claimTask(@PathVariable Long id, Authentication authentication,
+                            @RequestParam(required = false) String from, @RequestParam(required = false) String date,
+                            RedirectAttributes redirectAttributes) {
         try {
             scheduleService.claimTask(id, currentUser(authentication).getId());
             redirectAttributes.addFlashAttribute("importMessage", "Заявка взята в работу");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());
         }
-        return "redirect:/schedule";
+        return "redirect:" + returnUrl(from, date);
     }
 
     @GetMapping("/schedule/{id}/edit")
@@ -135,6 +137,10 @@ public class PageController {
                 throw new org.springframework.security.access.AccessDeniedException("Нет доступа к этой заявке");
             }
 
+            if (viewer.getRole() == User.Role.OPERATOR && task.getStatus() == TaskStatus.UNASSIGNED
+                    && task.getPriority() > viewer.getMaxPriority()) {
+                throw new org.springframework.security.access.AccessDeniedException("Приоритет выше вашего допуска");
+            }
             TaskRequest editRequest = new TaskRequest();
             editRequest.setTitle(task.getTitle());
             if (task.getDurationMonths() != null) {
@@ -187,24 +193,30 @@ public class PageController {
     }
 
     @PostMapping("/schedule/{id}/assign")
-    public String assign(@PathVariable Long id, @RequestParam Long operatorId, Authentication auth, RedirectAttributes flash) {
+    public String assign(@PathVariable Long id, @RequestParam Long operatorId, Authentication auth,
+                         @RequestParam(required = false) String from, @RequestParam(required = false) String date, RedirectAttributes flash) {
         User admin = currentUser(auth);
         if (admin.getRole() != User.Role.ADMIN) throw new org.springframework.security.access.AccessDeniedException("Требуется роль администратора");
         try {
             scheduleService.assignTask(id, operatorId, admin);
             flash.addFlashAttribute("importMessage", "Заявка назначена оператору");
         } catch (IllegalArgumentException e) { flash.addFlashAttribute("importError", e.getMessage()); }
+        if (from != null) flash.addAttribute("from", from);
+        if (date != null) flash.addAttribute("date", date);
         return "redirect:/schedule/" + id + "/edit";
     }
 
     @PostMapping("/schedule/{id}/promote")
-    public String promote(@PathVariable Long id, Authentication authentication, RedirectAttributes flash) {
+    public String promote(@PathVariable Long id, Authentication authentication,
+                          @RequestParam(required = false) String from, @RequestParam(required = false) String date, RedirectAttributes flash) {
         try {
             scheduleService.promote(id, currentUser(authentication));
             flash.addFlashAttribute("importMessage", "Заявка переведена в срочные");
         } catch (IllegalArgumentException exception) {
             flash.addFlashAttribute("importError", exception.getMessage());
         }
+        if (from != null) flash.addAttribute("from", from);
+        if (date != null) flash.addAttribute("date", date);
         return "redirect:/schedule/" + id + "/edit";
     }
 
@@ -301,6 +313,7 @@ public class PageController {
 
     /** Куда вернуться после изменения/удаления задачи — туда же, откуда пришли. */
     static String returnUrl(String from, String date) {
+        if (TaskReturnLocation.isAllowed(from)) return from;
         String dateQuery = (date != null && !date.isBlank()) ? "?date=" + date : "";
         if ("week".equals(from)) {
             return "/schedule/calendar/week" + dateQuery;
