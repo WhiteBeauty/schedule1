@@ -15,271 +15,385 @@
 
     <a th:href="${returnUrl}" class="task-back">← Назад к списку</a>
     <div class="task-detail-layout">
-    <div class="task-detail-primary">
-    <article class="card task-detail-main">
-        <div class="task-detail-heading">
+        <div class="task-detail-primary">
+            <section class="card task-detail-main" th:if="${duplicateMain != null}">
+                <h2 th:text="|Основная заявка №${duplicateMain.number}|"></h2>
+                <p>Ваша заявка признана дублем. Работу выполняют по основной заявке; ниже показан её актуальный
+                    статус.</p>
+                <dl class="task-detail-meta">
+                    <div>
+                        <dt>Статус</dt>
+                        <dd><span class="badge" th:text="${duplicateMain.status.label}"></span></dd>
+                    </div>
+                    <div>
+                        <dt>Срок</dt>
+                        <dd th:text="${duplicateMain.deadline != null ? #temporals.format(duplicateMain.deadline, 'dd.MM.yyyy HH:mm') : 'Не указан'}"></dd>
+                    </div>
+                    <div>
+                        <dt>Завершена</dt>
+                        <dd th:text="${duplicateMain.completedAt != null ? #temporals.format(duplicateMain.completedAt, 'dd.MM.yyyy HH:mm') : 'Ещё не завершена'}"></dd>
+                    </div>
+                </dl>
+            </section>
+            <section th:if="${!#lists.isEmpty(linkedDuplicates)}" class="card form-card">
+                <h2>Связанные дубли</h2>
+                <p th:each="duplicate : ${linkedDuplicates}"><a th:href="@{/schedule/{id}/edit(id=${duplicate.id})}"
+                                                                th:text="|№${duplicate.number} — ${duplicate.title}|"></a>
+                </p>
+            </section>
+            <article class="card task-detail-main">
+                <div class="task-detail-heading">
             <span class="badge" th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
                   th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
-            <span class="badge" th:classappend="${task.status.name() == 'DONE'} ? 'badge-ok' : 'badge-planned'"
-                  th:text="${task.status.label}"></span>
+                    <span class="badge" th:classappend="${task.status.name() == 'DONE'} ? 'badge-ok' : 'badge-planned'"
+                          th:text="${task.status.label}"></span>
+                </div>
+                <p th:if="${task.historicalEntry}" class="message">
+                    Внесена задним числом как выполненная работа. Фактическое завершение:
+                    <strong th:text="${#temporals.format(task.reportedCompletedAt, 'dd.MM.yyyy HH:mm')}"></strong>.
+                    Для статистики используются указанные даты работы.
+                </p>
+                <h1 class="task-title" th:text="${task.title}"></h1>
+                <dl class="task-detail-meta">
+                    <div>
+                        <dt>Автор</dt>
+                        <dd th:text="${task.createdByUsername} ?: 'Не указан'"></dd>
+                    </div>
+                    <div>
+                        <dt>Отдел</dt>
+                        <dd th:text="${task.department} ?: 'Не указан'"></dd>
+                    </div>
+                    <div>
+                        <dt>Адресована</dt>
+                        <dd th:text="${task.addressedTo != null ? task.addressedTo.username : 'Без адресата'}"></dd>
+                    </div>
+                    <div>
+                        <dt>Исполнитель</dt>
+                        <dd th:text="${task.operatorUsername} ?: 'Не назначен'"></dd>
+                    </div>
+                    <div>
+                        <dt>Приоритет</dt>
+                        <dd th:text="${task.priority} + ' из 7'"></dd>
+                    </div>
+                    <div>
+                        <dt>Сложность</dt>
+                        <dd data-current-complexity
+                            th:text="${task.complexity != null ? task.complexity + ' из 7' : 'Не оценена'}"></dd>
+                    </div>
+                    <div>
+                        <dt>Подана</dt>
+                        <dd th:text="${task.submittedAt != null ? #temporals.format(task.submittedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd>
+                    </div>
+                    <div>
+                        <dt>Одобрена</dt>
+                        <dd th:text="${task.approvedAt != null ? #temporals.format(task.approvedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd>
+                    </div>
+                    <div>
+                        <dt>Взята в работу</dt>
+                        <dd th:text="${task.claimedAt != null ? #temporals.format(task.claimedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd>
+                    </div>
+                    <div>
+                        <dt>Поступление срочной заявки</dt>
+                        <dd th:text="${task.requestedAt != null ? #temporals.format(task.requestedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd>
+                    </div>
+                    <div>
+                        <dt>Завершил(а)</dt>
+                        <dd th:text="${task.completedByUsername} ?: '—'"></dd>
+                    </div>
+                </dl>
+                <h2>Описание</h2>
+                <p class="task-description"
+                   th:text="${#strings.isEmpty(task.description) ? 'Описание не указано' : task.description}"></p>
+                <div th:if="${task.rejectionComment}" class="message error">
+                    <strong>Причина отклонения</strong>
+                    <p class="task-description" th:text="${task.rejectionComment}"></p>
+                </div>
+                <div th:if="${task.backdateComment}" class="message">
+                    <strong>Причина даты задним числом</strong>
+                    <p class="task-description" th:text="${task.backdateComment}"></p>
+                </div>
+                <div th:replace="~{fragments/task-timing :: timing(${task})}"></div>
+            </article>
+
+            <details class="card task-detail-main">
+                <summary>История изменений</summary>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Когда</th>
+                            <th>Кто</th>
+                            <th>Действие</th>
+                            <th>Подробности</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="event : ${history}">
+                            <td th:text="${event.changedAt != null ? #temporals.format(event.changedAt, 'dd.MM.yyyy HH:mm') : '—'}"></td>
+                            <td th:text="${event.actorUsername} ?: 'Не указан'"></td>
+                            <td th:text="${event.action.label}"></td>
+                            <td class="task-description" th:text="${event.details} ?: '—'"></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(history)}">
+                            <td colspan="4">История пока отсутствует.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
         </div>
-        <p th:if="${task.historicalEntry}" class="message">
-            Внесена задним числом как выполненная работа. Фактическое завершение:
-            <strong th:text="${#temporals.format(task.reportedCompletedAt, 'dd.MM.yyyy HH:mm')}"></strong>.
-            Для статистики используются указанные даты работы.
-        </p>
-        <h1 class="task-title" th:text="${task.title}"></h1>
-        <dl class="task-detail-meta">
-            <div><dt>Автор</dt><dd th:text="${task.createdByUsername} ?: 'Не указан'"></dd></div>
-            <div><dt>Отдел</dt><dd th:text="${task.department} ?: 'Не указан'"></dd></div>
-            <div><dt>Адресована</dt><dd th:text="${task.addressedTo != null ? task.addressedTo.username : 'Без адресата'}"></dd></div>
-            <div><dt>Исполнитель</dt><dd th:text="${task.operatorUsername} ?: 'Не назначен'"></dd></div>
-            <div><dt>Приоритет</dt><dd th:text="${task.priority} + ' из 7'"></dd></div>
-            <div><dt>Сложность</dt><dd data-current-complexity th:text="${task.complexity != null ? task.complexity + ' из 7' : 'Не оценена'}"></dd></div>
-            <div><dt>Подана</dt><dd th:text="${task.submittedAt != null ? #temporals.format(task.submittedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
-            <div><dt>Одобрена</dt><dd th:text="${task.approvedAt != null ? #temporals.format(task.approvedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
-            <div><dt>Взята в работу</dt><dd th:text="${task.claimedAt != null ? #temporals.format(task.claimedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
-            <div><dt>Поступление срочной заявки</dt><dd th:text="${task.requestedAt != null ? #temporals.format(task.requestedAt, 'dd.MM.yyyy HH:mm') : '—'}"></dd></div>
-            <div><dt>Завершил(а)</dt><dd th:text="${task.completedByUsername} ?: '—'"></dd></div>
-        </dl>
-        <h2>Описание</h2>
-        <p class="task-description" th:text="${#strings.isEmpty(task.description) ? 'Описание не указано' : task.description}"></p>
-        <div th:if="${task.rejectionComment}" class="message error">
-            <strong>Причина отклонения</strong>
-            <p class="task-description" th:text="${task.rejectionComment}"></p>
-        </div>
-        <div th:if="${task.backdateComment}" class="message">
-            <strong>Причина даты задним числом</strong>
-            <p class="task-description" th:text="${task.backdateComment}"></p>
-        </div>
-        <div th:replace="~{fragments/task-timing :: timing(${task})}"></div>
-    </article>
-
-    <details class="card task-detail-main">
-        <summary>История изменений</summary>
-        <div class="table-scroll">
-            <table>
-                <thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Подробности</th></tr></thead>
-                <tbody>
-                    <tr th:each="event : ${history}">
-                        <td th:text="${event.changedAt != null ? #temporals.format(event.changedAt, 'dd.MM.yyyy HH:mm') : '—'}"></td>
-                        <td th:text="${event.actorUsername} ?: 'Не указан'"></td>
-                        <td th:text="${event.action.label}"></td>
-                        <td class="task-description" th:text="${event.details} ?: '—'"></td>
-                    </tr>
-                    <tr th:if="${#lists.isEmpty(history)}"><td colspan="4">История пока отсутствует.</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </details>
-    </div>
-    <aside class="task-detail-actions">
+        <aside class="task-detail-actions">
 
 
-    <div class="card form-card">
-        <h2 th:text="${canManage} ? 'Редактирование и действия' : 'Действия с заявкой'"></h2>
-        <form th:if="${canComplete}" th:action="@{/schedule/{id}/complete(id=${task.id}, from=${from}, date=${date})}" method="post"
-              class="task-action"
-              onsubmit="return confirm('Завершить заявку?');">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-            <button type="submit" style="background:var(--success); width:100%;">Завершить заявку</button>
-        </form>
+            <div class="card form-card" th:if="${task.status.name() != 'DUPLICATE'}">
+                <h2 th:text="${canManage} ? 'Редактирование и действия' : 'Действия с заявкой'"></h2>
+                <form th:if="${canComplete}"
+                      th:action="@{/schedule/{id}/complete(id=${task.id}, from=${from}, date=${date})}" method="post"
+                      class="task-action"
+                      onsubmit="return confirm('Завершить заявку?');">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <button type="submit" style="background:var(--success); width:100%;">Завершить заявку</button>
+                </form>
 
-        <form th:if="${canSetComplexity}" class="task-autosave task-action"
-              th:action="@{/schedule/{id}/complexity(id=${task.id}, from=${from}, date=${date})}"
-              th:attr="data-autosave-url=@{/schedule/{id}/complexity/autosave(id=${task.id})}" method="post">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <label>Сложность (оценка исполнителя)
-                <select name="complexity" required>
-                    <option value="" disabled th:selected="${task.complexity == null}">Выберите сложность</option>
-                    <option th:each="c : ${#numbers.sequence(1, 7)}" th:value="${c}" th:text="${c}"
-                            th:selected="${task.complexity != null and task.complexity == c}"></option>
-                </select>
-            </label>
-            <span data-save-status role="status" aria-live="polite"></span>
-            <button type="submit" data-save-button>Сохранить сложность</button>
-        </form>
-        <form th:if="${canPromote}" th:action="@{/schedule/{id}/promote(id=${task.id}, from=${from}, date=${date})}" method="post">
-            <button type="submit">Сделать срочной</button>
-        </form>
-        <p class="message" th:if="${canClaim and absenceWarning != null}" th:text="${absenceWarning}"></p>
-        <p class="message" th:if="${claimUnavailableReason != null}" th:text="${claimUnavailableReason}"></p>
-        <form th:if="${canClaim}" class="task-action" th:action="@{/schedule/{id}/claim(id=${task.id}, from=${from}, date=${date})}" method="post">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <button type="submit">Взять в работу</button>
-        </form>
-        <form th:if="${canCancel}" class="task-action"
-              th:action="@{/schedule/{id}/cancel(id=${task.id}, from=${from}, date=${date})}" method="post"
-              onsubmit="return confirm('Отменить эту заявку?');">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <button type="submit" class="btn-muted">Отменить заявку</button>
-        </form>
-        <details th:if="${canDecline}" class="task-action"><summary>Отказаться от заявки</summary>
-        <form class="task-action"
-              th:action="@{/schedule/{id}/decline(id=${task.id}, from=${from}, date=${date})}" method="post"
-              onsubmit="return confirm('Отказаться от этой заявки?');">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <label>Причина отказа<textarea name="reason" required rows="3" placeholder="Объясните, почему не можете выполнить заявку"></textarea></label>
-            <button type="submit" class="btn-muted">Подтвердить отказ</button>
-        </form></details>
-        <details th:if="${canAssign}" class="task-action"><summary>Назначить оператору</summary>
-            <form th:action="@{/schedule/{id}/assign(id=${task.id}, from=${from}, date=${date})}" method="post">
-                <label>Исполнитель<select name="operatorId" required>
-                    <option value="">Выберите оператора</option>
-                    <option th:each="operator : ${assignmentOperators}" th:value="${operator.id}" th:text="${operator.username}"></option>
-                </select></label>
-                <p th:if="${#lists.isEmpty(assignmentOperators)}">Нет операторов с необходимым допуском.</p>
-                <button type="submit" th:disabled="${#lists.isEmpty(assignmentOperators)}">Назначить заявку</button>
-            </form>
-        </details>
-        <details th:if="${canManage}" class="task-action"><summary>Редактировать заявку</summary>
-        <form th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}" th:object="${editRequest}" method="post">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-
-            <label>
-                Название
-                <input type="text" th:field="*{title}" required>
-            </label>
-            <label>
-                Длительность
-                <input type="number" th:field="*{durationMinutes}" min="1" required>
-                        <select th:field="*{durationUnit}" aria-label="Единица длительности">
-                            <option value="MINUTE">Минуты</option>
-                            <option value="DAY">Дни</option>
-                            <option value="MONTH">Месяцы</option>
+                <form th:if="${canSetComplexity}" class="task-autosave task-action"
+                      th:action="@{/schedule/{id}/complexity(id=${task.id}, from=${from}, date=${date})}"
+                      th:attr="data-autosave-url=@{/schedule/{id}/complexity/autosave(id=${task.id})}" method="post">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <label>Сложность (оценка исполнителя)
+                        <select name="complexity" required>
+                            <option value="" disabled th:selected="${task.complexity == null}">Выберите сложность
+                            </option>
+                            <option th:each="c : ${#numbers.sequence(1, 7)}" th:value="${c}" th:text="${c}"
+                                    th:selected="${task.complexity != null and task.complexity == c}"></option>
                         </select>
-            </label>
-            <label th:if="${task.type.name() == 'PLANNED'}">
-                Начало
-                <input type="datetime-local" th:field="*{startTime}" id="editStartTime"
-                       onchange="toggleBackdateComment(this, 'editBackdateFields')" required>
-            </label>
-            <div th:if="${task.type.name() == 'PLANNED'}" id="editBackdateFields" style="display:none;">
-                <label>
-                    Комментарий — обязателен для даты в прошлом
-                    <textarea th:field="*{backdateComment}" rows="2"></textarea>
-                </label>
+                    </label>
+                    <span data-save-status role="status" aria-live="polite"></span>
+                    <button type="submit" data-save-button>Сохранить сложность</button>
+                </form>
+                <form th:if="${canPromote}"
+                      th:action="@{/schedule/{id}/promote(id=${task.id}, from=${from}, date=${date})}" method="post">
+                    <button type="submit">Сделать срочной</button>
+                </form>
+                <p class="message" th:if="${canClaim and absenceWarning != null}" th:text="${absenceWarning}"></p>
+                <p class="message" th:if="${claimUnavailableReason != null}" th:text="${claimUnavailableReason}"></p>
+                <form th:if="${canClaim}" class="task-action"
+                      th:action="@{/schedule/{id}/claim(id=${task.id}, from=${from}, date=${date})}" method="post">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <button type="submit">Взять в работу</button>
+                </form>
+                <form th:if="${canCancel}" class="task-action"
+                      th:action="@{/schedule/{id}/cancel(id=${task.id}, from=${from}, date=${date})}" method="post"
+                      onsubmit="return confirm('Отменить эту заявку?');">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <button type="submit" class="btn-muted">Отменить заявку</button>
+                </form>
+                <details th:if="${canDecline}" class="task-action">
+                    <summary>Отказаться от заявки</summary>
+                    <form class="task-action"
+                          th:action="@{/schedule/{id}/decline(id=${task.id}, from=${from}, date=${date})}" method="post"
+                          onsubmit="return confirm('Отказаться от этой заявки?');">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}"
+                               th:value="${_csrf.token}">
+                        <label>Причина отказа<textarea name="reason" required rows="3"
+                                                       placeholder="Объясните, почему не можете выполнить заявку"></textarea></label>
+                        <button type="submit" class="btn-muted">Подтвердить отказ</button>
+                    </form>
+                </details>
+                <details th:if="${canAssign}" class="task-action">
+                    <summary>Назначить оператору</summary>
+                    <form th:action="@{/schedule/{id}/assign(id=${task.id}, from=${from}, date=${date})}" method="post">
+                        <label>Исполнитель<select name="operatorId" required>
+                            <option value="">Выберите оператора</option>
+                            <option th:each="operator : ${assignmentOperators}" th:value="${operator.id}"
+                                    th:text="${operator.username}"></option>
+                        </select></label>
+                        <p th:if="${#lists.isEmpty(assignmentOperators)}">Нет операторов с необходимым допуском.</p>
+                        <button type="submit" th:disabled="${#lists.isEmpty(assignmentOperators)}">Назначить заявку
+                        </button>
+                    </form>
+                </details>
+                <details th:if="${canManage}" class="task-action">
+                    <summary>Редактировать заявку</summary>
+                    <form th:action="@{/schedule/{id}/edit(id=${task.id}, from=${from}, date=${date})}"
+                          th:object="${editRequest}" method="post">
+                        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}"
+                               th:value="${_csrf.token}"/>
+
+                        <label>
+                            Название
+                            <input type="text" th:field="*{title}" required>
+                        </label>
+                        <label>
+                            Длительность
+                            <input type="number" th:field="*{durationMinutes}" min="1" required>
+                            <select th:field="*{durationUnit}" aria-label="Единица длительности">
+                                <option value="MINUTE">Минуты</option>
+                                <option value="DAY">Дни</option>
+                                <option value="MONTH">Месяцы</option>
+                            </select>
+                        </label>
+                        <label th:if="${task.type.name() == 'PLANNED'}">
+                            Начало
+                            <input type="datetime-local" th:field="*{startTime}" id="editStartTime"
+                                   onchange="toggleBackdateComment(this, 'editBackdateFields')" required>
+                        </label>
+                        <div th:if="${task.type.name() == 'PLANNED'}" id="editBackdateFields" style="display:none;">
+                            <label>
+                                Комментарий — обязателен для даты в прошлом
+                                <textarea th:field="*{backdateComment}" rows="2"></textarea>
+                            </label>
+                        </div>
+                        <p th:if="${task.type.name() == 'URGENT'}">
+                            Время начала у срочных задач не редактируется — оно отражает момент фактической обработки.
+                        </p>
+                        <label>
+                            Отдел
+                            <input type="text" th:field="*{department}" required>
+                        </label>
+                        <label>
+                            Описание (необязательно)
+                            <textarea th:field="*{description}" rows="2"></textarea>
+                        </label>
+                        <label>
+                            Приоритет (0 — низший, 7 — высший)
+                            <select th:field="*{priority}">
+                                <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}"
+                                        th:text="${p}"></option>
+                            </select>
+                        </label>
+
+                        <button type="submit">Сохранить</button>
+                        <a th:href="${returnUrl}" class="btn"
+                           style="background:var(--muted); display:inline-block; text-decoration:none; margin-top:10px; text-align:center;">Отмена</a>
+                    </form>
+
+                </details>
+
+
+                <form th:if="${canManage}"
+                      th:action="@{/schedule/{id}/delete(id=${task.id}, from=${from}, date=${date})}" method="post"
+                      style="margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px;"
+                      onsubmit="return confirm('Удалить задачу?');">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <button type="submit" style="background:var(--danger); width:100%;">Удалить задачу</button>
+                </form>
             </div>
-            <p th:if="${task.type.name() == 'URGENT'}">
-                Время начала у срочных задач не редактируется — оно отражает момент фактической обработки.
-            </p>
-            <label>
-                Отдел
-                <input type="text" th:field="*{department}" required>
-            </label>
-            <label>
-                Описание (необязательно)
-                <textarea th:field="*{description}" rows="2"></textarea>
-            </label>
-            <label>
-                Приоритет (0 — низший, 7 — высший)
-                <select th:field="*{priority}">
-                    <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
-                </select>
-            </label>
 
-            <button type="submit">Сохранить</button>
-            <a th:href="${returnUrl}" class="btn" style="background:var(--muted); display:inline-block; text-decoration:none; margin-top:10px; text-align:center;">Отмена</a>
-        </form>
+            <section class="card form-card" th:if="${qualityReview != null || canRequestQualityReview == true}">
+                <h2>Проверка качества закрытия</h2>
+                <details th:if="${canDecideQualityReview == true}">
+                    <summary>Отправить на переделку</summary>
+                    <form th:action="@{/admin/tasks/{id}/rework(id=${task.id})}" method="post">
+                        <input type="hidden" name="from" th:value="${from}">
+                        <label>Причина переделки <textarea name="reason" required></textarea></label>
+                        <label>Куда вернуть <select name="destination" required>
+                            <option value="POOL">В общий пул</option>
+                            <option value="SAME_OPERATOR">Прежнему оператору</option>
+                        </select></label>
+                        <label>Срок переделки <select name="deadlineMode" required
+                                                      onchange="const field=this.form.querySelector('[name=newDeadline]');field.disabled=this.value!=='NEW';field.required=this.value==='NEW';">
+                            <option value="KEEP">Оставить исходный срок</option>
+                            <option value="NEW">Указать новый срок</option>
+                        </select></label>
+                        <label>Новый срок <input type="datetime-local" name="newDeadline" disabled></label>
+                        <p class="task-note">Переделка по вине исполнителя учитывается в качестве и автоматическом
+                            штрафе.
+                            Предыдущее завершение сохраняется в истории.</p>
+                        <button type="submit">Отправить на переделку</button>
+                    </form>
+                </details>
 
-        </details>
+                <details th:if="${qualityReview == null && canRequestQualityReview == true}">
+                    <summary>Запросить проверку качества</summary>
+                    <formP
+                            th:action="@{/schedule/{id}/quality/request(id=${task.id}, from=${from}, date=${date})}"
+                            method="post">
+                        <label>Почему требуется переделка <textarea name="reason" required></textarea></label>
+                        <button type="submit">Отправить запрос</button>
+                    </formP>
+                </details>
+                <div th:if="${qualityReview != null}">
+                    <p th:text="|${qualityReview.requestedBy}: ${qualityReview.requestReason}|"></p>
+                    <p th:if="${qualityReview.operatorFault == null}">Ожидает решения администратора.</p>
+                    <form th:if="${qualityReview.operatorFault == null && canDecideQualityReview == true}"
+                          th:action="@{/admin/performance-inputs/quality/{id}(id=${task.id}, from=${from}, date=${date})}"
+                          method="post">
+                        <input type="hidden" name="returnToTask" value="true">
+                        <label>Решение <select name="operatorFault" required>
+                            <option value="">Выберите решение</option>
+                            <option value="true">Переделка по вине оператора</option>
+                            <option value="false">Ошибка оператора не подтверждена</option>
+                        </select></label>
+                        <label>Причина решения <textarea name="reason" required></textarea></label>
+                        <button type="submit">Записать решение</button>
+                    </form>
+                    <p th:if="${qualityReview.operatorFault != null}"
+                       th:text="${qualityReview.operatorFault ? 'Переделка по вине оператора' : 'Ошибка оператора не подтверждена'}"></p>
+                    <p th:if="${qualityReview.reviewedBy != null}"
+                       th:text="|${qualityReview.reviewedBy}: ${qualityReview.decisionReason}|"></p>
+                </div>
+            </section>
 
-
-        <form th:if="${canManage}" th:action="@{/schedule/{id}/delete(id=${task.id}, from=${from}, date=${date})}" method="post"
-              style="margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px;"
-              onsubmit="return confirm('Удалить задачу?');">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-            <button type="submit" style="background:var(--danger); width:100%;">Удалить задачу</button>
-        </form>
-    </div>
-
-    <section class="card form-card" th:if="${qualityReview != null || canRequestQualityReview == true}">
-        <h2>Проверка качества закрытия</h2>
-        <details th:if="${canDecideQualityReview == true}">
-            <summary>Отправить на переделку</summary>
-            <form th:action="@{/admin/tasks/{id}/rework(id=${task.id})}" method="post">
-                <input type="hidden" name="from" th:value="${from}">
-                <label>Причина переделки <textarea name="reason" required></textarea></label>
-                <label>Куда вернуть <select name="destination" required>
-                    <option value="POOL">В общий пул</option>
-                    <option value="SAME_OPERATOR">Прежнему оператору</option>
-                </select></label>
-                <label>Срок переделки <select name="deadlineMode" required
-                        onchange="const field=this.form.querySelector('[name=newDeadline]');field.disabled=this.value!=='NEW';field.required=this.value==='NEW';">
-                    <option value="KEEP">Оставить исходный срок</option>
-                    <option value="NEW">Указать новый срок</option>
-                </select></label>
-                <label>Новый срок <input type="datetime-local" name="newDeadline" disabled></label>
-                <p class="task-note">Переделка по вине исполнителя учитывается в качестве и автоматическом штрафе.
-                    Предыдущее завершение сохраняется в истории.</p>
-                <button type="submit">Отправить на переделку</button>
-            </form>
-        </details>
-
-        <details th:if="${qualityReview == null && canRequestQualityReview == true}"><summary>Запросить проверку качества</summary>
-        <form
-              th:action="@{/schedule/{id}/quality/request(id=${task.id}, from=${from}, date=${date})}" method="post">
-            <label>Почему требуется переделка <textarea name="reason" required></textarea></label>
-            <button type="submit">Отправить запрос</button>
-        </form></details>
-        <div th:if="${qualityReview != null}">
-            <p th:text="|${qualityReview.requestedBy}: ${qualityReview.requestReason}|"></p>
-            <p th:if="${qualityReview.operatorFault == null}">Ожидает решения администратора.</p>
-            <form th:if="${qualityReview.operatorFault == null && canDecideQualityReview == true}"
-                  th:action="@{/admin/performance-inputs/quality/{id}(id=${task.id}, from=${from}, date=${date})}" method="post">
-                <input type="hidden" name="returnToTask" value="true">
-                <label>Решение <select name="operatorFault" required>
-                    <option value="">Выберите решение</option>
-                    <option value="true">Переделка по вине оператора</option>
-                    <option value="false">Ошибка оператора не подтверждена</option>
-                </select></label>
-                <label>Причина решения <textarea name="reason" required></textarea></label>
-                <button type="submit">Записать решение</button>
-            </form>
-            <p th:if="${qualityReview.operatorFault != null}"
-               th:text="${qualityReview.operatorFault ? 'Переделка по вине оператора' : 'Ошибка оператора не подтверждена'}"></p>
-            <p th:if="${qualityReview.reviewedBy != null}"
-               th:text="|${qualityReview.reviewedBy}: ${qualityReview.decisionReason}|"></p>
-        </div>
-    </section>
-
-    <section class="card form-card personal-reminders">
-        <h2>Мои напоминания</h2>
-        <a th:href="@{/notifications/settings}">Настройки доставки</a>
-        <p th:unless="${reminderDeliveryEnabled}" class="message">
-            Доставка личных напоминаний выключена. Наступившие записи будут пропущены.
-            Будущие можно получить, если включить доставку до их срока.
-        </p>
-        <p class="task-note">Только для вас. При завершении или отмене заявки ожидающие напоминания отменяются.
-            Доставка проверяется каждые 30 секунд; после простоя приложения — при следующем запуске.</p>
-        <details th:if="${canAddReminder}">
-            <summary>Добавить напоминание</summary>
-            <form th:action="@{/schedule/{id}/reminders(id=${task.id})}" method="post">
-                <input type="hidden" name="from" th:value="${from}">
-                <label>Когда напомнить <span class="task-note" th:text="${reminderZone}"></span>
-                    <input type="datetime-local" name="dueAt" required
-                           th:value="${suggestedReminderTime}">
-                </label>
-                <label>Текст <textarea name="message" rows="3" maxlength="1000" required></textarea></label>
-                <button type="submit">Добавить для себя</button>
-            </form>
-        </details>
-        <p th:if="${#lists.isEmpty(personalReminders)}" class="task-note">Личных напоминаний пока нет.</p>
-        <div th:each="reminder : ${personalReminders}" class="reminder-entry">
-            <div class="reminder-heading">
-                <strong th:text="${#temporals.format(reminder.dueAt, 'dd.MM.yyyy HH:mm')}"></strong>
-                <span class="badge" th:text="${reminder.state.label}"></span>
-            </div>
-            <p class="task-description" th:text="${reminder.message}"></p>
-            <small th:if="${reminder.cancellationReason}" th:text="${reminder.cancellationReason}"></small>
-            <form th:if="${reminder.state.name() == 'PENDING'}"
-                  th:action="@{/schedule/{taskId}/reminders/{id}/cancel(taskId=${task.id},id=${reminder.id})}" method="post">
-                <input type="hidden" name="from" th:value="${from}">
-                <button type="submit" class="btn-muted">Отменить напоминание</button>
-            </form>
-        </div>
-    </section>
-    </aside>
+            <section th:if="${canLinkDuplicate}" class="card form-card">
+                <h2>Подтвердить дубль</h2>
+                <p class="task-note">Выберите основную заявку того же отдела. Совпадение названий не связывает заявки
+                    автоматически.</p>
+                <form th:unless="${#lists.isEmpty(duplicateCandidates)}"
+                      th:action="@{/admin/tasks/{id}/duplicate(id=${task.id})}" method="post">
+                    <input type="hidden" name="from" th:value="${returnUrl}">
+                    <label>Основная заявка
+                        <select name="mainId" required>
+                            <option value="">Выберите заявку</option>
+                            <option th:each="candidate : ${duplicateCandidates}" th:value="${candidate.id}"
+                                    th:text="|№${candidate.number} — ${candidate.title} (${candidate.status.label})|"></option>
+                        </select>
+                    </label>
+                    <label>Почему это одна проблема<textarea name="reason" maxlength="1000" rows="3"
+                                                             required></textarea></label>
+                    <button type="submit">Подтвердить и убрать дубль из очереди</button>
+                </form>
+                <p th:if="${#lists.isEmpty(duplicateCandidates)}" class="task-note">Других действующих или завершённых
+                    заявок в этом отделе нет. Проверьте заполнение отдела.</p>
+            </section>
+            <section class="card form-card personal-reminders">
+                <h2>Мои напоминания</h2>
+                <a th:href="@{/notifications/settings}">Настройки доставки</a>
+                <p th:unless="${reminderDeliveryEnabled}" class="message">
+                    Доставка личных напоминаний выключена. Наступившие записи будут пропущены.
+                    Будущие можно получить, если включить доставку до их срока.
+                </p>
+                <p class="task-note">Только для вас. При завершении, отмене заявки или признании её дублем ожидающие
+                    напоминания отменяются.
+                    Доставка проверяется каждые 30 секунд; после простоя приложения — при следующем запуске.</p>
+                <details th:if="${canAddReminder}">
+                    <summary>Добавить напоминание</summary>
+                    <form th:action="@{/schedule/{id}/reminders(id=${task.id})}" method="post">
+                        <input type="hidden" name="from" th:value="${from}">
+                        <label>Когда напомнить <span class="task-note" th:text="${reminderZone}"></span>
+                            <input type="datetime-local" name="dueAt" required
+                                   th:value="${suggestedReminderTime}">
+                        </label>
+                        <label>Текст <textarea name="message" rows="3" maxlength="1000" required></textarea></label>
+                        <button type="submit">Добавить для себя</button>
+                    </form>
+                </details>
+                <p th:if="${#lists.isEmpty(personalReminders)}" class="task-note">Личных напоминаний пока нет.</p>
+                <div th:each="reminder : ${personalReminders}" class="reminder-entry">
+                    <div class="reminder-heading">
+                        <strong th:text="${#temporals.format(reminder.dueAt, 'dd.MM.yyyy HH:mm')}"></strong>
+                        <span class="badge" th:text="${reminder.state.label}"></span>
+                    </div>
+                    <p class="task-description" th:text="${reminder.message}"></p>
+                    <small th:if="${reminder.cancellationReason}" th:text="${reminder.cancellationReason}"></small>
+                    <form th:if="${reminder.state.name() == 'PENDING'}"
+                          th:action="@{/schedule/{taskId}/reminders/{id}/cancel(taskId=${task.id},id=${reminder.id})}"
+                          method="post">
+                        <input type="hidden" name="from" th:value="${from}">
+                        <button type="submit" class="btn-muted">Отменить напоминание</button>
+                    </form>
+                </div>
+            </section>
+        </aside>
     </div>
 
     <script th:if="${task.type.name() == 'PLANNED'}">

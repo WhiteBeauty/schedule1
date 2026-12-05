@@ -243,6 +243,8 @@ class ScheduleServiceTest {
     void updateTaskAllowsWeekendStartTime() {
         SupportTask task = new SupportTask("A", TaskType.PLANNED, nineAm, 15);
         scheduleService.addPlannedTask(task);
+        // Проверяем разрешение выходного, без пересечений с задачами демонстрационного оператора.
+        task.setOperator(userRepository.save(new User("weekend_" + UUID.randomUUID(), "unused", User.Role.OPERATOR)));
         LocalDateTime saturday = nineAm.minusDays(2);
 
         scheduleService.updateTask(task.getId(), "A", 15, saturday, "IT", 0, null, "Перенос", adminId);

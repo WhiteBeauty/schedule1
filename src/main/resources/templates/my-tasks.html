@@ -43,13 +43,13 @@
     <details class="task-list-section" open>
         <summary>
             <span th:text="${isOperator} ? 'Моё расписание' : 'Мои задачи'">Мои задачи</span>
-            <span class="task-list-count" th:text="${activeCount + #lists.size(completedTasks)}">0</span>
+            <span class="task-list-count" th:text="${activeCount + #lists.size(completedTasks) + #lists.size(duplicateTasks)}">0</span>
             <span class="task-list-toggle" aria-hidden="true"></span>
         </summary>
 
     <nav class="task-tabs" aria-label="Заявки личного расписания">
         <a th:href="@{/my-tasks(tab='active', q=${filterQ}, type=${filterType}, priority=${filterPriority})}"
-           th:attr="aria-current=${activeTab != 'completed' and activeTab != 'due-soon' ? 'page' : null}"
+           th:attr="aria-current=${activeTab != 'completed' and activeTab != 'due-soon' and activeTab != 'duplicates' ? 'page' : null}"
            th:text="|Активные (${activeCount})|"></a>
         <a th:href="@{/my-tasks(tab='due-soon', q=${filterQ}, type=${filterType}, priority=${filterPriority})}"
            th:attr="aria-current=${activeTab == 'due-soon' ? 'page' : null}"
@@ -57,10 +57,26 @@
         <a th:href="@{/my-tasks(tab='completed', q=${filterQ}, type=${filterType}, priority=${filterPriority})}"
            th:attr="aria-current=${activeTab == 'completed' ? 'page' : null}"
            th:text="|Завершённые (${#lists.size(completedTasks)})|"></a>
+        <a th:href="@{/my-tasks(tab='duplicates', q=${filterQ}, type=${filterType}, priority=${filterPriority})}"
+           th:attr="aria-current=${activeTab == 'duplicates' ? 'page' : null}"
+           th:text="|Дубли (${#lists.size(duplicateTasks)})|"></a>
     </nav>
     <p th:if="${activeTab == 'due-soon'}">Просроченные заявки и заявки со сроком в ближайшие 24 часа.</p>
 
-    <div id="tabActive" th:style="${activeTab == 'completed'} ? 'display:none;' : ''">
+    <section th:if="${activeTab == 'duplicates'}" class="card table-scroll">
+        <p>Подтверждённые дубли не находятся в рабочей очереди. Статус основной заявки доступен в карточке дубля.</p>
+        <table>
+            <thead><tr><th>Заявка</th><th>Отдел</th><th>Действие</th></tr></thead>
+            <tbody>
+            <tr th:each="task : ${duplicateTasks}" class="task-row" tabindex="0">
+                <td th:text="${task.title}"></td><td th:text="${task.department}"></td>
+                <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='/my-tasks?tab=duplicates')}">Открыть</a></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(duplicateTasks)}"><td colspan="3">Дублей нет</td></tr>
+            </tbody>
+        </table>
+    </section>
+    <div id="tabActive" th:style="${activeTab == 'completed' or activeTab == 'duplicates'} ? 'display:none;' : ''">
         <div class="card table-scroll">
             <table>
                 <thead>

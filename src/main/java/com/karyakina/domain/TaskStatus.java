@@ -14,7 +14,7 @@ package com.karyakina.domain;
  */
 public enum TaskStatus {
     PENDING_APPROVAL("На рассмотрении"), UNASSIGNED("В общем списке"),
-    ASSIGNED("В работе"), DONE("Завершена"), REJECTED("Отклонена"), CANCELLED("Отменена");
+    ASSIGNED("В работе"), DONE("Завершена"), REJECTED("Отклонена"), CANCELLED("Отменена"), DUPLICATE("Дубль");
 
     private final String label;
 

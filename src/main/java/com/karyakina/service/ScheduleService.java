@@ -57,6 +57,10 @@ public class ScheduleService {
     }
 
     /** История изменений заявки (день 53, API-требование "нужна история") — отдаётся через REST, см. SupportTaskController. */
+    public List<SupportTask> linkedDuplicates(Long id) {
+        return repository.findAllByDuplicateOfIdOrderByIdAsc(id);
+    }
+
     public List<TaskHistory> getHistory(Long taskId) {
         return taskHistoryService.findForTask(taskId);
     }
@@ -714,6 +718,13 @@ public class ScheduleService {
                     "Ваша заявка «" + task.getTitle() + "» завершена", myTasksLink(task));
         }
 
+        for (SupportTask duplicate : repository.findAllByDuplicateOfIdOrderByIdAsc(taskId)) {
+            if (duplicate.getCreatedBy() != null) {
+                notificationService.notify(duplicate.getCreatedBy(), NotificationType.TASK_COMPLETED,
+                        "Основная заявка №" + task.getNumber() + " для вашей заявки №" + duplicate.getNumber() + " завершена",
+                        "/schedule/" + duplicate.getId() + "/edit");
+            }
+        }
         rescheduleFollowingTasks(task, theoreticalEnd);
     }
 
@@ -788,6 +799,9 @@ public class ScheduleService {
     public void deleteTask(Long id, Long currentUserId) {
         SupportTask task = lockTask(id);
         requireCanManage(task, currentUserId);
+        if (repository.existsByDuplicateOfId(id)) {
+            throw new IllegalArgumentException("Нельзя удалить основную заявку, пока с ней связаны дубли");
+        }
         performanceEvidence.onDeleted(task, LocalDateTime.now(clock));
         taskHistoryService.record(task, TaskHistoryAction.DELETED, null, actorOrNull(currentUserId));
         task.setDeleted(true);
@@ -807,6 +821,7 @@ public class ScheduleService {
      * Администратор может управлять любой заявкой в любом статусе.
      */
     public boolean canEditOrDelete(SupportTask task, Long userId) {
+        if (task.getStatus() == TaskStatus.DUPLICATE) return false;
         User user = userRepository.findById(userId).orElse(null);
         if (user != null && user.getRole() == User.Role.ADMIN) {
             return true;

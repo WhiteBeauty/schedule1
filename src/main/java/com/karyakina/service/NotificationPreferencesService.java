@@ -77,6 +77,7 @@ public class NotificationPreferencesService {
             case QUALITY_REVIEW_REQUESTED -> "Запрос проверки качества";
             case QUALITY_REVIEW_DECIDED -> "Решение по качеству и переделка";
             case TASK_REMINDER -> "Личные напоминания";
+            case TASK_LINKED -> "Связь дублирующихся заявок";
             case TASK_COMPLETED -> "Завершение заявки";
         };
     }

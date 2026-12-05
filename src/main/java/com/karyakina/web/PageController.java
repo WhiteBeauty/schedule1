@@ -32,14 +32,17 @@ public class PageController {
     private final ScheduleExportService scheduleExportService;
     private final UserRepository userRepository;
     private final com.karyakina.service.TaskReminderService reminders;
+    private final com.karyakina.service.TaskDuplicateService duplicates;
 
     public PageController(ScheduleService scheduleService,
                            ScheduleExportService scheduleExportService,
-                           UserRepository userRepository, com.karyakina.service.TaskReminderService reminders) {
+                           UserRepository userRepository, com.karyakina.service.TaskReminderService reminders,
+                           com.karyakina.service.TaskDuplicateService duplicates) {
         this.scheduleService = scheduleService;
         this.scheduleExportService = scheduleExportService;
         this.userRepository = userRepository;
         this.reminders = reminders;
+        this.duplicates = duplicates;
     }
 
     /** Общий список — пул неадресованных срочных заявок, доступных "Взять" любому оператору. */
@@ -158,6 +161,10 @@ public class PageController {
             editRequest.setBackdateComment(task.getBackdateComment());
 
             model.addAttribute("task", task);
+            model.addAttribute("duplicateMain", duplicates.mainStatus(task));
+            model.addAttribute("canLinkDuplicate", isAdmin && duplicates.canLink(task));
+            model.addAttribute("duplicateCandidates", isAdmin ? duplicates.candidates(task) : java.util.List.of());
+            model.addAttribute("linkedDuplicates", isAdmin ? scheduleService.linkedDuplicates(id) : java.util.List.of());
             model.addAttribute("history", scheduleService.getHistory(id));
             model.addAttribute("personalReminders", reminders.forTask(task, viewer));
             model.addAttribute("reminderDeliveryEnabled", reminders.isDeliveryEnabled(viewer));

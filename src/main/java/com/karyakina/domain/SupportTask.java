@@ -50,6 +50,12 @@ public class SupportTask {
         if (this.number == null) this.number = number;
     }
 
+    /** Подтверждённый администратором дубль. Связь всегда ведёт прямо на основную заявку. */
+    private Long duplicateOfId;
+
+    public Long getDuplicateOfId() { return duplicateOfId; }
+    public void setDuplicateOfId(Long duplicateOfId) { this.duplicateOfId = duplicateOfId; }
+
     private Long recurringDefinitionId;
     private LocalDateTime recurrenceScheduledAt;
 

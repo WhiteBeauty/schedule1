@@ -17,7 +17,8 @@ import jakarta.persistence.LockModeType;
 
 public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> {
     @Query("select distinct t.recurringDefinitionId from SupportTask t where t.recurringDefinitionId is not null"
-            + " and t.status in :statuses")
+            + " and (t.status in :statuses or (t.status = com.karyakina.domain.TaskStatus.DUPLICATE"
+            + " and exists (select main.id from SupportTask main where main.id = t.duplicateOfId and main.status in :statuses)))")
     java.util.Set<Long> findActiveRecurringDefinitionIds(@Param("statuses") java.util.Collection<TaskStatus> statuses);
 
 
@@ -31,6 +32,13 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from SupportTask t where t.operator.id = :operatorId and t.status = com.karyakina.domain.TaskStatus.ASSIGNED order by t.startTime, t.id")
     List<SupportTask> findAssignedForUpdate(@Param("operatorId") Long operatorId);
+
+    List<SupportTask> findAllByDuplicateOfIdOrderByIdAsc(Long mainId);
+    boolean existsByDuplicateOfId(Long mainId);
+
+    @Query("select t from SupportTask t where t.duplicateOfId is null and t.id <> :id"
+            + " and t.department is not null and t.status in :statuses order by t.submittedAt desc, t.id desc")
+    List<SupportTask> findDuplicateCandidates(Long id, java.util.Collection<TaskStatus> statuses);
 
     List<SupportTask> findAllByOrderByStartTimeAsc();
 

@@ -50,6 +50,11 @@ public class PerformanceScoreService {
                 .filter(shift -> shift.getWorkDate().atTime(shift.getStartsAt()).isBefore(now))
                 .toList();
         var work = new ArrayList<>(periods.findAllByOperatorId(operatorId));
+        // Подтверждённый дубль не является второй работой и не влияет на оценку.
+        var duplicateIds = tasks.findAllById(work.stream().map(TaskWorkPeriod::getTaskId).toList()).stream()
+                .filter(task -> task.getStatus() == TaskStatus.DUPLICATE)
+                .map(SupportTask::getId).collect(Collectors.toSet());
+        work.removeIf(period -> duplicateIds.contains(period.getTaskId()));
         var tracked = work.stream().map(TaskWorkPeriod::getTaskId).collect(Collectors.toSet());
         var active = tasks.findAllByOperatorIdAndStatus(operatorId, TaskStatus.ASSIGNED);
         for (SupportTask task : active) {

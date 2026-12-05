@@ -19,5 +19,6 @@ public enum NotificationType {
     QUALITY_REVIEW_REQUESTED,
     QUALITY_REVIEW_DECIDED,
     TASK_REMINDER,
+    TASK_LINKED,
     TASK_COMPLETED
 }

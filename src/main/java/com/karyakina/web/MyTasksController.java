@@ -80,10 +80,12 @@ public class MyTasksController {
         List<SupportTask> filtered = highlighting ? mine : filterMine(mine, q, type, priority);
         if (highlighting) {
             SupportTask target = mine.stream().filter(t -> t.getId().equals(highlight)).findFirst().orElseThrow();
-            tab = target.getStatus() == TaskStatus.DONE ? "completed" : "active";
+            tab = target.getStatus() == TaskStatus.DONE ? "completed"
+                    : target.getStatus() == TaskStatus.DUPLICATE ? "duplicates" : "active";
         }
 
-        var active = filtered.stream().filter(t -> t.getStatus() != TaskStatus.DONE).toList();
+        var active = filtered.stream().filter(t -> t.getStatus() != TaskStatus.DONE && t.getStatus() != TaskStatus.DUPLICATE).toList();
+        model.addAttribute("duplicateTasks", filtered.stream().filter(t -> t.getStatus() == TaskStatus.DUPLICATE).toList());
         var dueSoon = active.stream()
                 .filter(t -> t.getStatus() == TaskStatus.ASSIGNED || t.getStatus() == TaskStatus.UNASSIGNED)
                 .filter(scheduleService::isDueSoon)

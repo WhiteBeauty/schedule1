@@ -11,7 +11,8 @@ public enum TaskHistoryAction {
     CANCELLED("Отмена"),
     DECLINED("Отказ оператора"),
     UPDATED("Изменение"),
-    DELETED("Удаление");
+    DELETED("Удаление"),
+    DUPLICATE_LINKED("Связь дубля");
 
     private final String label;
 
