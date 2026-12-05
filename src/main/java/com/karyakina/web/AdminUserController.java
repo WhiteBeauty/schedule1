@@ -30,18 +30,19 @@ public class AdminUserController {
     }
 
     @GetMapping
-    public String usersPage(Model model) {
+    public String usersPage(Model model, Authentication authentication) {
         model.addAttribute("users", userAdminService.getAllUsers());
         model.addAttribute("roles", User.Role.values());
+        model.addAttribute("currentAdminId", currentUser(authentication).getId());
         return "admin-users";
     }
 
     @PostMapping("/{id}/edit")
     public String editUser(@PathVariable Long id, @RequestParam String username,
                             @RequestParam(required = false) String password, @RequestParam User.Role role,
-                            RedirectAttributes redirectAttributes) {
+                            Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
-            userAdminService.updateUser(id, username, password, role);
+            userAdminService.updateUser(id, username, password, role, currentUser(authentication).getId());
             redirectAttributes.addFlashAttribute("settingsMessage", "Пользователь обновлён");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("settingsError", e.getMessage());

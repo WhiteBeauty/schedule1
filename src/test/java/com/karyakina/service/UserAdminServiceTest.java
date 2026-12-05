@@ -44,12 +44,17 @@ class UserAdminServiceTest {
     @Autowired
     private ScheduleService scheduleService;
 
+    private Long testAdminId() {
+        return userRepository.findByRole(User.Role.ADMIN).stream().findFirst()
+                .orElseGet(() -> userRepository.save(new User("actor_" + UUID.randomUUID(), "unused", User.Role.ADMIN))).getId();
+    }
+
     @Test
     void changesRoleOfAnOrdinaryUser() {
         User user = userRepository.save(new User("user_" + UUID.randomUUID(),
                 passwordEncoder.encode("irrelevant"), User.Role.USER));
 
-        userAdminService.changeRole(user.getId(), User.Role.OPERATOR);
+        userAdminService.changeRole(user.getId(), User.Role.OPERATOR, testAdminId());
 
         User reloaded = userRepository.findById(user.getId()).orElseThrow();
         assertEquals(User.Role.OPERATOR, reloaded.getRole());
@@ -62,7 +67,7 @@ class UserAdminServiceTest {
         User secondAdmin = userRepository.save(new User("admin_" + UUID.randomUUID(),
                 passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
 
-        userAdminService.changeRole(secondAdmin.getId(), User.Role.OPERATOR);
+        userAdminService.changeRole(secondAdmin.getId(), User.Role.OPERATOR, testAdminId());
 
         assertEquals(User.Role.OPERATOR, userRepository.findById(secondAdmin.getId()).orElseThrow().getRole());
         assertEquals(User.Role.ADMIN, userRepository.findById(firstAdmin.getId()).orElseThrow().getRole());
@@ -78,7 +83,7 @@ class UserAdminServiceTest {
                 passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
 
         assertThrows(IllegalArgumentException.class,
-                () -> userAdminService.changeRole(onlyAdmin.getId(), User.Role.USER));
+                () -> userAdminService.changeRole(onlyAdmin.getId(), User.Role.USER, onlyAdmin.getId()));
     }
 
     @Test
@@ -87,7 +92,7 @@ class UserAdminServiceTest {
                 passwordEncoder.encode("original"), User.Role.USER));
         String originalHash = user.getPassword();
 
-        userAdminService.updateUser(user.getId(), "after_" + UUID.randomUUID(), "", User.Role.OPERATOR);
+        userAdminService.updateUser(user.getId(), "after_" + UUID.randomUUID(), "", User.Role.OPERATOR, testAdminId());
 
         User reloaded = userRepository.findById(user.getId()).orElseThrow();
         assertTrue(reloaded.getUsername().startsWith("after_"));
@@ -101,7 +106,7 @@ class UserAdminServiceTest {
                 passwordEncoder.encode("original"), User.Role.USER));
         String originalHash = user.getPassword();
 
-        userAdminService.updateUser(user.getId(), user.getUsername(), "brandnewpass", User.Role.USER);
+        userAdminService.updateUser(user.getId(), user.getUsername(), "brandnewpass", User.Role.USER, testAdminId());
 
         User reloaded = userRepository.findById(user.getId()).orElseThrow();
         assertNotEquals(originalHash, reloaded.getPassword());
@@ -116,7 +121,7 @@ class UserAdminServiceTest {
                 passwordEncoder.encode("irrelevant"), User.Role.USER));
 
         assertThrows(IllegalArgumentException.class,
-                () -> userAdminService.updateUser(other.getId(), existing.getUsername(), "", User.Role.USER));
+                () -> userAdminService.updateUser(other.getId(), existing.getUsername(), "", User.Role.USER, testAdminId()));
     }
 
     @Test
@@ -129,7 +134,7 @@ class UserAdminServiceTest {
                 passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
 
         assertThrows(IllegalArgumentException.class,
-                () -> userAdminService.updateUser(onlyAdmin.getId(), onlyAdmin.getUsername(), "", User.Role.USER));
+                () -> userAdminService.updateUser(onlyAdmin.getId(), onlyAdmin.getUsername(), "", User.Role.USER, onlyAdmin.getId()));
     }
 
     @Test

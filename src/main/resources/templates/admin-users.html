@@ -57,7 +57,8 @@
                 <td>
                     <select name="role" th:form="'edit-form-' + ${u.id}" style="width:auto;"
                             th:attr="aria-label=|Роль пользователя ${u.username}|">
-                        <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == u.role}"></option>
+                        <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${r == u.role}"
+                                th:disabled="${u.id == currentAdminId and r.name() != 'ADMIN'}"></option>
                     </select>
                 </td>
                 <td style="white-space:nowrap;">

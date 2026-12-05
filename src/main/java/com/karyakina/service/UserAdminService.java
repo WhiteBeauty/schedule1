@@ -19,6 +19,15 @@ public class UserAdminService {
 
     private static final int MIN_PASSWORD_LENGTH = 6;
 
+    private void requireRoleChangeAllowed(Long targetId, User.Role newRole, Long actorId) {
+        User actor = repository.findById(actorId)
+                .filter(user -> user.getRole() == User.Role.ADMIN)
+                .orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("Требуется роль администратора"));
+        if (actor.getId().equals(targetId) && newRole != User.Role.ADMIN) {
+            throw new IllegalArgumentException("Нельзя снять с самого себя права администратора");
+        }
+    }
+
     private final UserRepository repository;
     private final SupportTaskRepository taskRepository;
     private final RecurringTaskDefinitionRepository recurringRepository;
@@ -63,7 +72,8 @@ public class UserAdminService {
     }
 
     @Transactional
-    public void changeRole(Long userId, User.Role newRole) {
+    public void changeRole(Long userId, User.Role newRole, Long actorId) {
+        requireRoleChangeAllowed(userId, newRole, actorId);
         User user = repository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
 
@@ -80,7 +90,8 @@ public class UserAdminService {
      * опечатку в логине.
      */
     @Transactional
-    public void updateUser(Long userId, String newUsername, String newPassword, User.Role newRole) {
+    public void updateUser(Long userId, String newUsername, String newPassword, User.Role newRole, Long actorId) {
+        requireRoleChangeAllowed(userId, newRole, actorId);
         User user = repository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
 

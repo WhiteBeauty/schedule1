@@ -82,20 +82,8 @@ public class SecurityConfig {
                         .loginPage("/login")
                         .defaultSuccessUrl("/schedule", true)
                         .permitAll())
-                .addFilterBefore(new org.springframework.web.filter.OncePerRequestFilter() {
-                    @Override
-                    protected void doFilterInternal(jakarta.servlet.http.HttpServletRequest request,
-                            jakarta.servlet.http.HttpServletResponse response, jakarta.servlet.FilterChain chain)
-                            throws jakarta.servlet.ServletException, java.io.IOException {
-                        var session = request.getSession(false);
-                        if (session != null && session.getAttribute(LoginPersistence.EXPIRY) instanceof Long expiry
-                                && System.currentTimeMillis() >= expiry) {
-                            session.invalidate();
-                            org.springframework.security.core.context.SecurityContextHolder.clearContext();
-                        }
-                        chain.doFilter(request, response);
-                    }
-                }, org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
+                .addFilterBefore(new CurrentWebUserFilter(users),
+                        org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
                 .rememberMe(remember -> remember.key(LoginPersistence.KEY).rememberMeServices(loginPersistence))
                 .logout(logout -> logout
                         .addLogoutHandler(loginPersistence)
