@@ -18,7 +18,8 @@ public class RecurringLinkService {
     @Transactional(readOnly = true)
     public List<Candidate> candidates() {
         var existing = tasks.findAll();
-        var active = tasks.findActiveRecurringDefinitionIds(List.of(TaskStatus.ASSIGNED, TaskStatus.UNASSIGNED, TaskStatus.PENDING_APPROVAL));
+        var active = tasks.findActiveRecurringDefinitionIds(List.of(TaskStatus.ASSIGNED, TaskStatus.UNASSIGNED, TaskStatus.PENDING_APPROVAL,
+                TaskStatus.PLACEMENT_PENDING));
         return definitions.findAll().stream().filter(def -> !active.contains(def.getId())).map(def -> new Candidate(def.getId(), def.getTitle(),
                 existing.stream().filter(task -> matches(def, task)).toList()))
                 .filter(row -> !row.tasks().isEmpty()).toList();
@@ -39,7 +40,7 @@ public class RecurringLinkService {
         if (!matches(def, task) || task.getStartTime() == null) {
             throw new IllegalArgumentException("Заявка не является доступным кандидатом для этого шаблона");
         }
-        if (tasks.findActiveRecurringDefinitionIds(List.of(TaskStatus.ASSIGNED, TaskStatus.UNASSIGNED, TaskStatus.PENDING_APPROVAL))
+        if (tasks.findActiveRecurringDefinitionIds(List.of(TaskStatus.ASSIGNED, TaskStatus.UNASSIGNED, TaskStatus.PENDING_APPROVAL, TaskStatus.PLACEMENT_PENDING))
                 .contains(definitionId)) throw new IllegalArgumentException("У шаблона уже есть незавершённый экземпляр");
         task.setRecurringOccurrence(definitionId, task.getStartTime());
         history.record(task, TaskHistoryAction.UPDATED, "Администратор подтвердил связь с шаблоном повтора №" + definitionId, admin);

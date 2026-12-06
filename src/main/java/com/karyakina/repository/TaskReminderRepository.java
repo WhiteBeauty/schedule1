@@ -18,6 +18,10 @@ public interface TaskReminderRepository extends JpaRepository<TaskReminder, Long
     @Query("select r.taskId from TaskReminder r where r.id = :id")
     Optional<Long> findTaskId(Long id);
     List<TaskReminder> findAllByTaskIdAndOwnerIdOrderByDueAtAscIdAsc(Long taskId, Long ownerId);
+    List<TaskReminder> findAllByTaskId(Long taskId);
+    @Query("select r.id from TaskReminder r where r.repeatEveryDays is not null and r.repeatsStopped = false"
+            + " and r.nextReminderId is null and r.state in (com.karyakina.domain.TaskReminder.State.SENT, com.karyakina.domain.TaskReminder.State.SKIPPED) order by r.id")
+    List<Long> findRepeatsWithoutNext(Pageable page);
     List<TaskReminder> findAllByTaskIdAndState(Long taskId, TaskReminder.State state);
 
     @Query("select r.id from TaskReminder r where r.state = com.karyakina.domain.TaskReminder.State.PENDING"
@@ -30,8 +34,8 @@ public interface TaskReminderRepository extends JpaRepository<TaskReminder, Long
 
     @Modifying
     @Query(value = "update task_reminder r set state='CANCELLED', processed_at=:now,"
-            + " cancellation_reason='Заявка завершена, отменена или удалена'"
+            + " cancellation_reason='Заявка больше не находится в работе'"
             + " where r.state='PENDING' and not exists (select 1 from support_task t where t.id=r.task_id"
-            + " and t.deleted=false and t.status in ('UNASSIGNED','ASSIGNED'))", nativeQuery = true)
+            + " and t.deleted=false and t.status = 'ASSIGNED')", nativeQuery = true)
     int cancelInactive(LocalDateTime now);
 }

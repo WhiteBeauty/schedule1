@@ -51,8 +51,8 @@ class TaskReminderTest {
     @Test
     void eachUserCanHaveSeveralPrivateRemindersOnOneTask() {
         User author = user(User.Role.USER);
-        User reader = user(User.Role.OPERATOR);
         SupportTask task = task(author);
+        User reader = task.getOperator();
         service.create(task.getId(), author, future(10), "Первое личное");
         service.create(task.getId(), author, future(20), "Второе личное");
         service.create(task.getId(), reader, future(15), "Другое личное");
@@ -130,7 +130,7 @@ class TaskReminderTest {
         SupportTask task = task(owner);
         service.create(task.getId(), owner, future(10), "Уже не нужно");
         Long id = service.forTask(task, owner).getFirst().getId();
-        schedule.claimTask(task.getId(), operator.getId());
+        operator = task.getOperator();
         schedule.completeTask(task.getId(), operator.getId());
         assertEquals(TaskReminder.State.CANCELLED, reminders.findById(id).orElseThrow().getState());
         laterService().deliverDue();
@@ -144,24 +144,25 @@ class TaskReminderTest {
         SupportTask cancelled = task(owner);
         service.create(cancelled.getId(), owner, future(10), "Отмена заявки");
         Long cancelledId = service.forTask(cancelled, owner).getFirst().getId();
-        schedule.claimTask(cancelled.getId(), operator.getId());
+        operator = cancelled.getOperator();
         schedule.cancelTask(cancelled.getId(), owner.getId());
         assertEquals(TaskReminder.State.CANCELLED, reminders.findById(cancelledId).orElseThrow().getState());
         SupportTask deleted = task(owner);
         service.create(deleted.getId(), owner, future(10), "Удаление заявки");
         Long deletedId = service.forTask(deleted, owner).getFirst().getId();
-        schedule.deleteTask(deleted.getId(), owner.getId());
+        schedule.deleteTask(deleted.getId(), user(User.Role.ADMIN).getId());
         assertEquals(TaskReminder.State.CANCELLED, reminders.findById(deletedId).orElseThrow().getState());
     }
 
     @Test
     void deliveryRechecksAccessAfterTaskWasAssignedToSomeoneElse() {
         User owner = user(User.Role.USER);
-        User reader = user(User.Role.USER);
+        User reader = user(User.Role.OPERATOR);
         User operator = user(User.Role.OPERATOR);
         SupportTask task = task(owner);
-        service.create(task.getId(), reader, future(10), "Бывший читатель пула");
-        schedule.claimTask(task.getId(), operator.getId());
+        task.setOperator(reader); task.setAddressedTo(reader);
+        service.create(task.getId(), reader, future(10), "Бывший исполнитель");
+        task.setOperator(operator); task.setAddressedTo(operator);
         laterService().deliverDue();
         entities.flush();
         entities.clear();
@@ -203,12 +204,11 @@ class TaskReminderTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attribute("importMessage", "Личное напоминание добавлено"));
         assertEquals(1, service.forTask(task, owner).size());
-        assertTrue(service.forTask(task, another).isEmpty());
-        mvc.perform(get(card).session(session(another)))
-                .andExpect(content().string(not(containsString("Личное из формы"))));
+        assertThrows(AccessDeniedException.class, () -> service.forTask(task, another));
+        mvc.perform(get(card).session(session(another))).andExpect(status().isForbidden());
         Long id = service.forTask(task, owner).getFirst().getId();
         var foreign = session(another);
-        CsrfToken foreignCsrf = (CsrfToken) mvc.perform(get(card).session(foreign))
+        CsrfToken foreignCsrf = (CsrfToken) mvc.perform(get("/my-tasks").session(foreign))
                 .andReturn().getRequest().getAttribute("_csrf");
         mvc.perform(post(endpoint + "/" + id + "/cancel").session(foreign)
                         .param(foreignCsrf.getParameterName(), foreignCsrf.getToken()))
@@ -257,6 +257,7 @@ class TaskReminderTest {
         request.setTitle("Заявка для личного напоминания");
         request.setDepartment("123");
         request.setDurationMinutes(30);
+        request.setAddressedToId(user(User.Role.OPERATOR).getId());
         return creation.create(request, TaskType.URGENT, author);
     }
 

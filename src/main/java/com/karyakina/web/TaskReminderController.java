@@ -24,10 +24,11 @@ public class TaskReminderController {
     @PostMapping
     public String create(@PathVariable Long taskId,
                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dueAt,
-                          @RequestParam String message, @RequestParam(required = false) String from,
+                          @RequestParam String message, @RequestParam(required = false) Integer repeatEveryDays,
+                          @RequestParam(required = false) String from,
                           Authentication auth, RedirectAttributes flash) {
         try {
-            reminders.create(taskId, users.findByUsername(auth.getName()).orElseThrow(), dueAt, message);
+            reminders.create(taskId, users.findByUsername(auth.getName()).orElseThrow(), dueAt, message, repeatEveryDays);
             flash.addFlashAttribute("importMessage", "Личное напоминание добавлено");
         } catch (IllegalArgumentException exception) {
             flash.addFlashAttribute("importError", exception.getMessage());

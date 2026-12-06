@@ -38,9 +38,14 @@ public class TaskReminderService {
 
     @Transactional
     public void create(Long taskId, User owner, LocalDateTime dueAt, String message) {
+        create(taskId, owner, dueAt, message, null);
+    }
+
+    @Transactional
+    public void create(Long taskId, User owner, LocalDateTime dueAt, String message, Integer repeatEveryDays) {
         SupportTask task = lockTask(taskId);
         requireAccess(task, owner);
-        if (!isActive(task)) throw new IllegalArgumentException("Напоминание доступно только для активной заявки");
+        if (!isActive(task)) throw new IllegalArgumentException("Напоминание можно добавить только для взятой в работу заявки");
         LocalDateTime now = LocalDateTime.now(clock);
         if (dueAt == null || !dueAt.isAfter(now)) {
             throw new IllegalArgumentException("Укажите время напоминания позже текущего");
@@ -48,7 +53,14 @@ public class TaskReminderService {
         if (message == null || message.isBlank() || message.trim().length() > 1000) {
             throw new IllegalArgumentException("Текст напоминания должен содержать от 1 до 1000 символов");
         }
-        reminders.save(new TaskReminder(taskId, owner.getId(), dueAt, message.trim(), now));
+        if (repeatEveryDays != null) {
+            if (repeatEveryDays < 1) throw new IllegalArgumentException("Интервал повторения должен быть не меньше одного дня");
+            try { dueAt.plusDays(repeatEveryDays); }
+            catch (java.time.DateTimeException exception) { throw new IllegalArgumentException("Слишком большой интервал повторения"); }
+        }
+        TaskReminder reminder = new TaskReminder(taskId, owner.getId(), dueAt, message.trim(), now);
+        reminder.setRepeatEveryDays(repeatEveryDays);
+        reminders.save(reminder);
     }
 
     @Transactional(readOnly = true)
@@ -64,14 +76,22 @@ public class TaskReminderService {
         TaskReminder reminder = reminders.findLockedById(reminderId)
                 .filter(item -> item.getTaskId().equals(taskId) && item.getOwnerId().equals(owner.getId()))
                 .orElseThrow(() -> new AccessDeniedException("Это не ваше напоминание"));
-        reminder.cancel(LocalDateTime.now(clock), "Отменено пользователем");
+        Long series = reminder.getSeriesKey();
+        for (TaskReminder item : reminders.findAllByTaskIdAndOwnerIdOrderByDueAtAscIdAsc(taskId, owner.getId())) {
+            if (series.equals(item.getSeriesKey())) {
+                item.stopRepeats();
+                item.cancel(LocalDateTime.now(clock), "Отменено пользователем");
+            }
+        }
     }
 
     @Transactional
     public void cancelForTask(Long taskId) {
         LocalDateTime now = LocalDateTime.now(clock);
-        reminders.findAllByTaskIdAndState(taskId, TaskReminder.State.PENDING)
-                .forEach(item -> item.cancel(now, "Заявка завершена, отменена или удалена"));
+        reminders.findAllByTaskId(taskId).forEach(item -> {
+            item.stopRepeats();
+            item.cancel(now, "Заявка завершена, отменена, возвращена в пул или удалена");
+        });
     }
 
     public void deliverDue() {
@@ -79,6 +99,10 @@ public class TaskReminderService {
         transactions.executeWithoutResult(status -> reminders.cancelInactive(now));
         for (Long id : reminders.findDueIds(now, PageRequest.of(0, 100))) {
             transactions.executeWithoutResult(status -> deliverOne(id, now));
+        }
+        // Сюда попадают и записи, пропущенные при включении уведомлений после простоя.
+        for (Long id : reminders.findRepeatsWithoutNext(PageRequest.of(0, 100))) {
+            transactions.executeWithoutResult(status -> scheduleNext(id, now));
         }
     }
 
@@ -101,8 +125,28 @@ public class TaskReminderService {
         else reminder.skip(now);
     }
 
+    private void scheduleNext(Long id, LocalDateTime now) {
+        Long taskId = reminders.findTaskId(id).orElse(null);
+        if (taskId == null) return;
+        SupportTask task = tasks.findLockedById(taskId).orElse(null);
+        TaskReminder previous = reminders.findLockedById(id).orElse(null);
+        if (previous == null || previous.getRepeatEveryDays() == null || previous.isRepeatsStopped()
+                || previous.getNextReminderId() != null || previous.getState() == TaskReminder.State.PENDING
+                || previous.getState() == TaskReminder.State.CANCELLED) return;
+        User owner = users.findById(previous.getOwnerId()).orElse(null);
+        if (task == null || !isActive(task) || owner == null || !hasAccess(task, owner)) {
+            previous.stopRepeats();
+            return;
+        }
+        TaskReminder next = new TaskReminder(taskId, owner.getId(), previous.nextAfter(now), previous.getMessage(), now);
+        next.setRepeatEveryDays(previous.getRepeatEveryDays());
+        next.setSeriesId(previous.getSeriesKey());
+        reminders.save(next);
+        previous.setNextReminderId(next.getId());
+    }
+
     public boolean isActive(SupportTask task) {
-        return !task.isDeleted() && (task.getStatus() == TaskStatus.UNASSIGNED || task.getStatus() == TaskStatus.ASSIGNED);
+        return !task.isDeleted() && task.getStatus() == TaskStatus.ASSIGNED;
     }
 
     public LocalDateTime suggestedTime() {

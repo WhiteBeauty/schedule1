@@ -50,6 +50,7 @@ class TaskDuplicateTest {
     void confirmedDuplicateLeavesPoolButAuthorsAndHistoryRemain() {
         User admin = user(User.Role.ADMIN), author = user(User.Role.USER), chief = user(User.Role.USER);
         SupportTask main = task(author), copy = task(chief);
+        copy.setStatus(TaskStatus.ASSIGNED); copy.setOperator(user(User.Role.OPERATOR));
         reminders.create(copy.getId(), chief, now().plusHours(2), "Не отправлять после связи");
         duplicates.link(copy.getId(), main.getId(), admin.getId(), "Один компьютер в отделе 123");
         assertEquals(TaskStatus.DUPLICATE, copy.getStatus());

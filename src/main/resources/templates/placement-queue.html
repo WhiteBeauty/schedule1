@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/main :: page('placement', ~{::top}, ~{::right}, ~{::content})}">
+<body>
+<div th:fragment="top" class="topbar-left"><span class="topbar-title">Не удалось разместить</span></div>
+<div th:fragment="right"></div>
+<div th:fragment="content" class="app-content">
+    <div th:if="${queueMessage}" class="message success" th:text="${queueMessage}"></div>
+    <div th:if="${queueError}" class="message error" th:text="${queueError}"></div>
+    <p>Здесь только работы, которые не удалось поставить в расписание. Данные и выбранный исполнитель сохранены. После
+        устранения причины повторите размещение.</p>
+    <section class="card table-scroll">
+        <h2>Заявки</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Заявка</th>
+                <th>Исполнитель</th>
+                <th>Причина</th>
+                <th>Действие</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="task : ${queuedTasks}">
+                <td><a th:href="@{/schedule/{id}/edit(id=${task.id},from='/placement-queue')}"
+                       th:text="|№${task.number} — ${task.title}|"></a></td>
+                <td th:text="${task.addressedToUsername}"></td>
+                <td th:text="${task.placementFailure}"></td>
+                <td>
+                    <form th:action="@{/placement-queue/task/{id}/retry(id=${task.id})}" method="post">
+                        <button>Повторить размещение</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(queuedTasks)}">
+                <td colspan="4">Неразмещённых заявок нет</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+    <section class="card table-scroll"><h2>Ошибки повторяющихся работ</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Работа</th>
+                <th>Причина</th>
+                <th>Действие</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="def : ${failedDefinitions}">
+                <td th:text="${def.title}"></td>
+                <td th:text="${def.placementFailure}"></td>
+                <td>
+                    <form th:action="@{/placement-queue/definition/{id}/retry(id=${def.id})}" method="post">
+                        <button>Повторить размещение</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(failedDefinitions)}">
+                <td colspan="3">Ошибок нет</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+    <section class="card table-scroll"><h2>Ошибки распределения импорта</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Работа</th>
+                <th>Причина</th>
+                <th>Действие</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="draft : ${failedDrafts}">
+                <td th:text="${draft.title}"></td>
+                <td th:text="${draft.placementFailure}"></td>
+                <td>
+                    <form th:action="@{/placement-queue/draft/{id}/retry(id=${draft.id})}" method="post">
+                        <button>Повторить размещение</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(failedDrafts)}">
+                <td colspan="3">Ошибок нет</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>

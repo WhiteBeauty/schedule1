@@ -21,6 +21,18 @@ public class RecurringTaskDefinition {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @jakarta.persistence.Column(columnDefinition = "text")
+    private String placementFailure;
+    private java.time.LocalDateTime placementAttemptAt;
+
+    public String getPlacementFailure() { return placementFailure; }
+    public java.time.LocalDateTime getPlacementAttemptAt() { return placementAttemptAt; }
+    public void placementFailed(String reason, java.time.LocalDateTime now) {
+        placementFailure = reason;
+        placementAttemptAt = now;
+    }
+    public void placementSucceeded() { placementFailure = null; }
+
     private String title;
 
     @jakarta.persistence.Column(columnDefinition = "text")

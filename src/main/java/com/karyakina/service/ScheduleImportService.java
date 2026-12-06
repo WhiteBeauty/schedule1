@@ -18,12 +18,20 @@ import java.util.List;
 @Service
 public class ScheduleImportService {
 
+    private final org.springframework.transaction.support.TransactionTemplate transactions;
+    private final com.karyakina.repository.UserRepository users;
+    private final java.time.Clock clock;
     private final ScheduleService scheduleService;
     private final RecurringTaskDefinitionRepository recurringRepository;
     private final com.karyakina.repository.ImportedTaskDraftRepository drafts;
 
     public ScheduleImportService(ScheduleService scheduleService, RecurringTaskDefinitionRepository recurringRepository,
-                                 com.karyakina.repository.ImportedTaskDraftRepository drafts) {
+                                 com.karyakina.repository.ImportedTaskDraftRepository drafts,
+                                 com.karyakina.repository.UserRepository users,
+                                 org.springframework.transaction.PlatformTransactionManager manager, java.time.Clock clock) {
+        this.transactions = new org.springframework.transaction.support.TransactionTemplate(manager);
+        this.users = users;
+        this.clock = clock;
         this.scheduleService = scheduleService;
         this.recurringRepository = recurringRepository;
         this.drafts = drafts;
@@ -87,19 +95,40 @@ public class ScheduleImportService {
     }
 
     public List<com.karyakina.domain.ImportedTaskDraft> pending(Long ownerId) {
-        return drafts.findAllByOwnerIdAndPublishedTaskIdIsNullOrderByIdAsc(ownerId);
+        return drafts.findAllByOwnerIdAndPublishedTaskIdIsNullOrderByIdAsc(ownerId).stream()
+                .filter(draft -> draft.getPlacementFailure() == null).toList();
     }
 
-    @org.springframework.transaction.annotation.Transactional
     public int distributeFixed(com.karyakina.domain.User owner) {
         int placed = 0;
-        for (var draft : drafts.pendingForUpdate(owner.getId())) {
-            var task = new SupportTask(draft.getTitle(), TaskType.PLANNED, draft.getStartTime(), draft.getDurationMinutes());
-            task.setCreatedBy(owner);
-            scheduleService.addImportedTaskToPool(task);
-            draft.publishedAs(task.getId());
-            placed++;
+        for (var draft : pending(owner.getId())) {
+            if (retryFixed(draft.getId(), owner)) placed++;
         }
         return placed;
+    }
+
+    /** У каждой строки собственная транзакция: ошибка одной не откатывает остальные. */
+    public boolean retryFixed(Long id, com.karyakina.domain.User actor) {
+        var draft = drafts.findById(id).orElseThrow(() -> new IllegalArgumentException("Работа не найдена"));
+        if (actor.getRole() != com.karyakina.domain.User.Role.ADMIN && !actor.getId().equals(draft.getOwnerId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Это не ваш импорт");
+        }
+        try {
+            return Boolean.TRUE.equals(transactions.execute(status -> drafts.lockById(id).map(current -> {
+                if (current.getPublishedTaskId() != null) return false;
+                var task = new SupportTask(current.getTitle(), TaskType.PLANNED, current.getStartTime(), current.getDurationMinutes());
+                task.setCreatedBy(users.findById(current.getOwnerId()).orElseThrow());
+                scheduleService.addImportedTaskToPool(task);
+                current.publishedAs(task.getId());
+                current.placementSucceeded();
+                return true;
+            }).orElse(false)));
+        } catch (RuntimeException exception) {
+            String reason = exception instanceof IllegalArgumentException ? exception.getMessage()
+                    : "Не удалось разместить строку импорта. Проверьте параметры работы";
+            transactions.executeWithoutResult(status -> drafts.lockById(id)
+                    .ifPresent(current -> current.placementFailed(reason, java.time.LocalDateTime.now(clock))));
+            return false;
+        }
     }
 }

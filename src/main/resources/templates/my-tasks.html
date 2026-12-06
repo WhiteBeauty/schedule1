@@ -411,6 +411,7 @@
                         <input type="file" name="file" accept=".csv,.xlsx" required>
                     </label>
                     <p>Колонки: type,title,duration_minutes,date,interval_months</p>
+                    <a class="filter-reset" th:href="@{/my-tasks/import-example.csv}">Скачать пример CSV</a>
                     <button type="submit">Импортировать</button>
                 </form>
             </div>

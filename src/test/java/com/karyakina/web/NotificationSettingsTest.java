@@ -238,6 +238,7 @@ class NotificationSettingsTest {
         request.setTitle("Заявка для настроек");
         request.setDepartment("123");
         request.setDurationMinutes(30);
+        request.setAddressedToId(user(User.Role.OPERATOR).getId());
         return creation.create(request, TaskType.URGENT, owner);
     }
 

@@ -38,9 +38,9 @@ public class TaskCreationService {
         } else if (request.getAddressedToId() == null) {
             schedule.enqueueTask(task);
         } else if (type == TaskType.PLANNED) {
-            schedule.addPlannedTask(task, request.getAddressedToId());
+            schedule.createAddressedOrQueue(task, request.getAddressedToId());
         } else {
-            schedule.addUrgentTask(task, request.getAddressedToId());
+            schedule.createAddressedOrQueue(task, request.getAddressedToId());
         }
         return task;
     }

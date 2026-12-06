@@ -41,14 +41,14 @@ public class RecurringPlacementService {
     private final java.time.Clock clock;
     private static final List<com.karyakina.domain.TaskStatus> ACTIVE_STATUSES = List.of(
             com.karyakina.domain.TaskStatus.ASSIGNED, com.karyakina.domain.TaskStatus.UNASSIGNED,
-            com.karyakina.domain.TaskStatus.PENDING_APPROVAL);
+            com.karyakina.domain.TaskStatus.PENDING_APPROVAL, com.karyakina.domain.TaskStatus.PLACEMENT_PENDING);
 
     @Transactional(readOnly = true)
     public List<RecurringTaskDefinition> pendingDefinitions(Long ownerId, LocalDateTime now) {
         var active = taskRepository.findActiveRecurringDefinitionIds(ACTIVE_STATUSES);
         return definitionRepository.findAll().stream()
                 .filter(def -> def.getCreatedBy() != null && ownerId.equals(def.getCreatedBy().getId()))
-                .filter(def -> def.isDue(now) && !active.contains(def.getId())).toList();
+                .filter(def -> def.getPlacementFailure() == null && def.isDue(now) && !active.contains(def.getId())).toList();
     }
 
     public RecurringPlacementService(RecurringTaskDefinitionRepository definitionRepository,
@@ -138,7 +138,23 @@ public class RecurringPlacementService {
     public record PlacementFailure(Long definitionId, String title, String reason) {}
     public record PlacementResult(int placed, List<PlacementFailure> failures) {}
 
+    public PlacementResult retryDefinition(Long id, User actor) {
+        var definition = definitionRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Шаблон не найден"));
+        boolean owner = definition.getCreatedBy() != null && actor.getId().equals(definition.getCreatedBy().getId());
+        boolean operator = definition.getAddressedTo() != null && actor.getId().equals(definition.getAddressedTo().getId());
+        if (actor.getRole() != User.Role.ADMIN && !owner && !operator) {
+            throw new org.springframework.security.access.AccessDeniedException("Нет доступа к этому шаблону");
+        }
+        return distributeDueRecurringTasks(now(), null, id);
+    }
+
+    private LocalDateTime now() { return LocalDateTime.now(clock); }
+
     public PlacementResult distributeDueRecurringTasks(LocalDateTime now, Long ownerId) {
+        return distributeDueRecurringTasks(now, ownerId, null);
+    }
+
+    private PlacementResult distributeDueRecurringTasks(LocalDateTime now, Long ownerId, Long onlyId) {
         int placedCount = 0;
         var failures = new java.util.ArrayList<PlacementFailure>();
 
@@ -149,6 +165,7 @@ public class RecurringPlacementService {
         // и ни одна из задач в этом запуске не размещалась, даже те, что были в
         // порядке (баг из фидбэка Елизаветы "задачи не распределяются", день 46).
         for (RecurringTaskDefinition definition : definitionRepository.findAll()) {
+            if (onlyId != null && !onlyId.equals(definition.getId())) continue;
             if (!definition.isDue(now)) continue;
             try {
                 Boolean placed = transactions.execute(status -> definitionRepository.lockById(definition.getId())
@@ -161,19 +178,26 @@ public class RecurringPlacementService {
                                 // До входа в сервис размещения можно безопасно проверить старые данные.
                                 validateDefinition(current);
                             } catch (IllegalArgumentException e) {
+                                current.placementFailed(e.getMessage(), now);
                                 failures.add(new PlacementFailure(current.getId(), current.getTitle(), e.getMessage()));
                                 return false;
                             }
                             LocalDateTime scheduled = current.getNextDueAt() != null
                                     ? latestOccurrence(current, now) : (current.isSubdaily() ? now.truncatedTo(ChronoUnit.MINUTES) : null);
-                            return placeOneInstance(current, now.toLocalDate(), scheduled);
+                            boolean instancePlaced = placeOneInstance(current, now.toLocalDate(), scheduled);
+                            if (instancePlaced) current.placementSucceeded();
+                            else current.placementFailed("Не удалось выбрать день размещения", now);
+                            return instancePlaced;
                         }).orElse(false));
                 if (Boolean.TRUE.equals(placed)) {
                     placedCount++;
                 }
             } catch (RuntimeException e) {
-                failures.add(new PlacementFailure(definition.getId(), definition.getTitle(),
-                        "Не удалось распределить. Проверьте данные шаблона и доступность исполнителя"));
+                String reason = e instanceof IllegalArgumentException ? e.getMessage()
+                        : "Не удалось распределить. Проверьте данные шаблона и доступность исполнителя";
+                transactions.executeWithoutResult(status -> definitionRepository.lockById(definition.getId())
+                        .ifPresent(current -> current.placementFailed(reason, now)));
+                failures.add(new PlacementFailure(definition.getId(), definition.getTitle(), reason));
                 log.warn("Не удалось разместить повторяющуюся задачу '{}' (id={}): {}",
                         definition.getTitle(), definition.getId(), e.getMessage());
             }

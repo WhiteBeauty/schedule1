@@ -86,7 +86,8 @@ public class MyTasksController {
                     : target.getStatus() == TaskStatus.DUPLICATE ? "duplicates" : "active";
         }
 
-        var active = filtered.stream().filter(t -> t.getStatus() != TaskStatus.DONE && t.getStatus() != TaskStatus.DUPLICATE).toList();
+        var active = filtered.stream().filter(t -> t.getStatus() != TaskStatus.DONE && t.getStatus() != TaskStatus.DUPLICATE &&
+                t.getStatus() != TaskStatus.PLACEMENT_PENDING).toList();
         model.addAttribute("duplicateTasks", filtered.stream().filter(t -> t.getStatus() == TaskStatus.DUPLICATE).toList());
         var dueSoon = active.stream()
                 .filter(t -> t.getStatus() == TaskStatus.ASSIGNED || t.getStatus() == TaskStatus.UNASSIGNED)
@@ -163,7 +164,7 @@ public class MyTasksController {
                     request.getDepartment(), request.getPriority(), request.getAddressedToId(), author.getId(),
                     request.getIntervalAmount(), request.getRecurrenceUnit(), request.durationMonths(),
                     request.getStartTime(), request.getDescription());
-            return "Повторяющаяся работа назначена выбранному оператору";
+            return "Повторяющаяся работа сохранена; выбранный исполнитель закреплён";
         }
         return createdMessage(taskCreation.create(request, TaskType.PLANNED, author));
     }
@@ -188,6 +189,7 @@ public class MyTasksController {
 
     private String createdMessage(SupportTask task) {
         if (task.getStatus() == TaskStatus.DONE) return "Выполненная работа сохранена";
+        if (task.getStatus() == TaskStatus.PLACEMENT_PENDING) return "Заявка сохранена в очереди неразмещённых: " + task.getPlacementFailure();
         if (task.getStatus() == TaskStatus.ASSIGNED) return "Заявка назначена оператору " + task.getOperator().getUsername();
         return "Заявка добавлена в общий пул";
     }
@@ -211,6 +213,22 @@ public class MyTasksController {
         }
     }
 
+    @GetMapping("/import-example.csv")
+    public org.springframework.http.ResponseEntity<byte[]> importExample(Authentication auth) {
+        if (currentUser(auth).getRole() == User.Role.OPERATOR) {
+            throw new org.springframework.security.access.AccessDeniedException("Импорт доступен автору заявок и администратору");
+        }
+        String date = java.time.LocalDate.now().plusDays(1).atTime(9, 0)
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"));
+        String csv = "type,title,duration_minutes,date,interval_months\n"
+                + "FIXED,Проверка компьютера,30," + date + ",\n"
+                + "RECURRING,Ежемесячная профилактика,60,,1\n";
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=import-example.csv")
+                .contentType(org.springframework.http.MediaType.parseMediaType("text/csv;charset=UTF-8"))
+                .body(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     @PostMapping("/import")
     public String importFile(@RequestParam("file") MultipartFile file, Authentication authentication, RedirectAttributes redirectAttributes) {
         if (file.isEmpty()) {
@@ -219,6 +237,7 @@ public class MyTasksController {
         }
 
         try {
+            requireCanCreateTasks(authentication);
             ImportSummary summary = scheduleImportService.importFile(file, currentUser(authentication));
             redirectAttributes.addFlashAttribute("importMessage",
                     "Импортировано: " + summary.fixedCount() + " плановых, "
@@ -232,6 +251,9 @@ public class MyTasksController {
 
     @PostMapping("/distribute")
     public String distributeRecurringTasks(Authentication authentication, RedirectAttributes redirectAttributes) {
+        if (!hasRole(authentication, "ROLE_USER") && !hasRole(authentication, "ROLE_ADMIN")) {
+            throw new org.springframework.security.access.AccessDeniedException("Распределение импорта недоступно оператору");
+        }
         User owner = currentUser(authentication);
         int fixed = scheduleImportService.distributeFixed(owner);
         var result = recurringPlacementService.distributeDueRecurringTasks(java.time.LocalDateTime.now(), owner.getId());

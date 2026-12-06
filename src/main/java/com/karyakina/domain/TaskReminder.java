@@ -34,6 +34,28 @@ public class TaskReminder {
     private LocalDateTime createdAt;
     private LocalDateTime processedAt;
     private String cancellationReason;
+    private Integer repeatEveryDays;
+    private Long seriesId;
+    private Long nextReminderId;
+    @org.hibernate.annotations.ColumnDefault("false")
+    private boolean repeatsStopped = false;
+
+    public Integer getRepeatEveryDays() { return repeatEveryDays; }
+    public void setRepeatEveryDays(Integer days) { repeatEveryDays = days; }
+    public Long getSeriesKey() { return seriesId == null ? id : seriesId; }
+    public void setSeriesId(Long id) { seriesId = id; }
+    public Long getNextReminderId() { return nextReminderId; }
+    public void setNextReminderId(Long id) { nextReminderId = id; }
+    public boolean isRepeatsStopped() { return repeatsStopped; }
+    public void stopRepeats() { repeatsStopped = true; }
+
+    /** Первый будущий повтор, без пачки пропущенных за время простоя. */
+    public LocalDateTime nextAfter(LocalDateTime now) {
+        long elapsedDays = java.time.temporal.ChronoUnit.DAYS.between(dueAt.toLocalDate(), now.toLocalDate());
+        long periods = Math.max(1, Math.max(0, elapsedDays) / repeatEveryDays);
+        LocalDateTime next = dueAt.plusDays(Math.multiplyExact(periods, (long) repeatEveryDays));
+        return next.isAfter(now) ? next : next.plusDays(repeatEveryDays);
+    }
 
     protected TaskReminder() {}
 

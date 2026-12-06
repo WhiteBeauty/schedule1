@@ -41,7 +41,8 @@
                                                                 th:text="|№${duplicate.number} — ${duplicate.title}|"></a>
                 </p>
             </section>
-            <article class="card task-detail-main">
+            <p th:if="${task.placementFailure != null}" class="message error" th:text="${task.placementFailure}"></p>
+    <article class="card task-detail-main">
                 <div class="task-detail-heading">
             <span class="badge" th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
                   th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
@@ -306,12 +307,12 @@
 
                 <details th:if="${qualityReview == null && canRequestQualityReview == true}">
                     <summary>Запросить проверку качества</summary>
-                    <formP
+                    <form
                             th:action="@{/schedule/{id}/quality/request(id=${task.id}, from=${from}, date=${date})}"
                             method="post">
                         <label>Почему требуется переделка <textarea name="reason" required></textarea></label>
                         <button type="submit">Отправить запрос</button>
-                    </formP>
+                    </form>
                 </details>
                 <div th:if="${qualityReview != null}">
                     <p th:text="|${qualityReview.requestedBy}: ${qualityReview.requestReason}|"></p>
@@ -375,9 +376,12 @@
                                    th:value="${suggestedReminderTime}">
                         </label>
                         <label>Текст <textarea name="message" rows="3" maxlength="1000" required></textarea></label>
+                        <label>Повторять каждые N дней <input type="number" name="repeatEveryDays" min="1" placeholder="Пусто — однократно"></label>
+                        <p class="task-note">Повтор приходит в то же время суток до завершения или отмены заявки. Пропущенные интервалы не накапливаются.</p>
                         <button type="submit">Добавить для себя</button>
                     </form>
                 </details>
+                <p th:unless="${canAddReminder}" class="task-note">Создавать напоминания можно только для взятой в работу заявки.</p>
                 <p th:if="${#lists.isEmpty(personalReminders)}" class="task-note">Личных напоминаний пока нет.</p>
                 <div th:each="reminder : ${personalReminders}" class="reminder-entry">
                     <div class="reminder-heading">
@@ -386,7 +390,9 @@
                     </div>
                     <p class="task-description" th:text="${reminder.message}"></p>
                     <small th:if="${reminder.cancellationReason}" th:text="${reminder.cancellationReason}"></small>
-                    <form th:if="${reminder.state.name() == 'PENDING'}"
+                    <small th:if="${reminder.repeatEveryDays != null}" th:text="|Повтор каждые ${reminder.repeatEveryDays} дн.${reminder.repeatsStopped ?
+                    ' — прекращён' : ''}|"></small>
+                    <form th:if="${reminder.state.name() == 'PENDING' || (reminder.repeatEveryDays != null && !reminder.repeatsStopped)}"
                           th:action="@{/schedule/{taskId}/reminders/{id}/cancel(taskId=${task.id},id=${reminder.id})}"
                           method="post">
                         <input type="hidden" name="from" th:value="${from}">

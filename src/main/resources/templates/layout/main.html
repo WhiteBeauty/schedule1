@@ -12,17 +12,21 @@
     <div class="sidebar-backdrop" onclick="closeSidebar()"></div>
     <aside class="sidebar" id="appSidebar">
         <div class="sidebar-brand">
+            <a class="sidebar-brand-link" th:href="@{/schedule}" aria-label="Техподдержка — общий список">
             <div class="sidebar-brand-mark">Т</div>
             <div>
                 <div class="sidebar-brand-name">Техподдержка</div>
                 <div class="sidebar-brand-sub">Центр заявок</div>
             </div>
+            </a>
             <button type="button" class="sidebar-close" onclick="closeSidebar()" aria-label="Закрыть меню">
                 <span th:replace="~{fragments/icons :: x}"></span>
             </button>
         </div>
 
         <ul class="sidebar-nav">
+            <li><a class="sidebar-link" th:classappend="${activeNav == 'placement'} ? ' active' : ''" th:href="@{/placement-queue}">
+                <span th:replace="~{fragments/icons :: list}"></span>Не удалось разместить</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'list'} ? ' active' : ''" th:href="@{/schedule}">
                 <span th:replace="~{fragments/icons :: list}"></span>Общий список</a></li>
             <li sec:authorize="hasAnyRole('USER','ADMIN')">

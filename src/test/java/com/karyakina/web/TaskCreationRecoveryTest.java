@@ -132,8 +132,10 @@ class TaskCreationRecoveryTest {
         TaskRequest request=request();request.setAddressedToId(operator.getId());request.setPriority(7);
         assertThrows(IllegalArgumentException.class,()->creation.create(request,TaskType.PLANNED,author));
         request.setPriority(1);operator.setWorkWithoutConfirmedShift(false);
-        assertThrows(IllegalArgumentException.class,()->creation.create(request,TaskType.URGENT,author));
-        assertTrue(tasks.findAll().stream().noneMatch(t->request.getTitle().equals(t.getTitle())));
+        SupportTask queued=creation.create(request,TaskType.URGENT,author);
+        assertEquals(TaskStatus.PLACEMENT_PENDING,queued.getStatus());
+        assertEquals(operator.getId(),queued.getAddressedTo().getId());
+        assertFalse(schedule.getUnassignedTasks().contains(queued));
     }
 
     @Test

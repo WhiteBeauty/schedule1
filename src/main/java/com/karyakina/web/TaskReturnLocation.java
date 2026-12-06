@@ -5,7 +5,7 @@ import java.util.Set;
 
 /** Принимает только внутренние страницы списков, сохраняя фильтры в query. */
 public final class TaskReturnLocation {
-    private static final Set<String> LIST_PATHS = Set.of("/schedule", "/my-tasks", "/notifications",
+    private static final Set<String> LIST_PATHS = Set.of("/placement-queue", "/schedule", "/my-tasks", "/notifications",
             "/schedule/calendar/week", "/schedule/calendar/month", "/performance",
             "/admin/approvals", "/admin/approvals/declines");
 

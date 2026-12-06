@@ -53,6 +53,8 @@ public class SupportTask {
     /** Подтверждённый администратором дубль. Связь всегда ведёт прямо на основную заявку. */
     private Long duplicateOfId;
 
+    public String getAddressedToUsername() { return addressedTo == null ? null : addressedTo.getUsername(); }
+
     public Long getDuplicateOfId() { return duplicateOfId; }
     public void setDuplicateOfId(Long duplicateOfId) { this.duplicateOfId = duplicateOfId; }
 
@@ -65,6 +67,18 @@ public class SupportTask {
         this.recurringDefinitionId = definitionId;
         this.recurrenceScheduledAt = scheduledAt;
     }
+
+    @jakarta.persistence.Column(columnDefinition = "text")
+    private String placementFailure;
+    private java.time.LocalDateTime placementAttemptAt;
+
+    public String getPlacementFailure() { return placementFailure; }
+    public java.time.LocalDateTime getPlacementAttemptAt() { return placementAttemptAt; }
+    public void placementFailed(String reason, java.time.LocalDateTime now) {
+        placementFailure = reason;
+        placementAttemptAt = now;
+    }
+    public void placementSucceeded() { placementFailure = null; }
 
     private String title;
 

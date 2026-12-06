@@ -87,7 +87,10 @@ public class ScheduleService {
 
     public List<SupportTask> getTasks(User viewer) {
         return getTasks().stream().filter(task -> task.getStatus() != TaskStatus.UNASSIGNED
-                || viewer.getRole() != User.Role.OPERATOR || task.getPriority() <= viewer.getMaxPriority()).toList();
+                || viewer.getRole() != User.Role.OPERATOR || task.getPriority() <= viewer.getMaxPriority())
+                .filter(task -> task.getStatus() != TaskStatus.PLACEMENT_PENDING || viewer.getRole() == User.Role.ADMIN
+                        || task.getCreatedBy() != null && viewer.getId().equals(task.getCreatedBy().getId())
+                        || task.getAddressedTo() != null && viewer.getId().equals(task.getAddressedTo().getId())).toList();
     }
 
     /** Общий список — пул неадресованных срочных заявок, которые ещё никто не взял. */
@@ -195,8 +198,64 @@ public class ScheduleService {
      * (см. день 25).
      */
     @Transactional
+    public void createAddressedOrQueue(SupportTask task, Long operatorId) {
+        createAddressedOrQueue(task, operatorId, false);
+    }
+
+    private void createAddressedOrQueue(SupportTask task, Long operatorId, boolean recurring) {
+        validateTitle(task.getTitle());
+        validateDepartment(task.getDepartment());
+        validateDuration(task.getDurationMinutes());
+        validatePriority(task.getPriority());
+        User operator = requireOperator(operatorId);
+        requirePriorityAccess(operator, task.getPriority());
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (task.getStartTime() == null) task.setStartTime(now);
+        if (!recurring) validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
+        String reason = workPolicy.unavailableReason(operator);
+        if (task.getType() == TaskType.URGENT) task.setRequestedAt(now);
+        if (reason == null) {
+            addTaskAddressed(task, operatorId, true, now, recurring);
+            return;
+        }
+        task.setAddressedTo(operator);
+        task.setStatus(TaskStatus.PLACEMENT_PENDING);
+        task.setSubmittedAt(now);
+        task.setApprovedAt(now);
+        task.placementFailed(reason, now);
+        task.assignNumber(repository.nextPublicNumber());
+        repository.save(task);
+        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Ожидает размещения. " + reason, task.getCreatedBy());
+    }
+
+    @Transactional
+    public void retryPlacement(Long id) {
+        SupportTask task = lockTask(id);
+        if (task.getStatus() != TaskStatus.PLACEMENT_PENDING) return;
+        User operator = task.getAddressedTo();
+        if (operator == null) throw new IllegalArgumentException("Не указан исполнитель");
+        operator = requireOperator(operator.getId());
+        requirePriorityAccess(operator, task.getPriority());
+        workPolicy.requireCanTakeWork(operator);
+        task.setOperator(operator);
+        task.setStatus(TaskStatus.ASSIGNED);
+        LocalDateTime now = LocalDateTime.now(clock);
+        task.setClaimedAt(now);
+        task.setCompletionDueAt(task.getCompletionDeadline());
+        LocalDateTime planned = task.getStartTime().isBefore(now) ? now : task.getStartTime();
+        task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(planned, task.getDurationMinutes()));
+        task.placementSucceeded();
+        taskHistoryService.record(task, TaskHistoryAction.UPDATED, "Размещена из очереди неразмещённых", null);
+        notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
+                "Вам размещена заявка №" + task.getNumber() + " «" + task.getTitle() + "»", myTasksLink(task));
+        resolveOverlaps();
+        performanceEvidence.onAssigned(task, LocalDateTime.now(clock));
+        notifyAbsenceWarning(operator, task);
+    }
+
+    @Transactional
     public void addRecurringInstance(SupportTask task, Long operatorId) {
-        addTaskAddressed(task, operatorId, true, LocalDateTime.now(clock), true);
+        createAddressedOrQueue(task, operatorId, true);
     }
 
     @Transactional
@@ -416,6 +475,7 @@ public class ScheduleService {
         task.setClaimedAt(null);
         task.setComplexity(null);
         task.setStatus(TaskStatus.UNASSIGNED);
+        reminders.cancelForTask(taskId);
         taskHistoryService.record(task, TaskHistoryAction.DECLINED, comment, decliningOperator);
         String message = "Оператор " + decliningOperator.getUsername() + " отказался от заявки «"
                 + task.getTitle() + "». Причина: " + comment;
@@ -451,6 +511,7 @@ public class ScheduleService {
             task.setClaimedAt(null);
             task.setComplexity(null);
             task.setStatus(TaskStatus.UNASSIGNED);
+            reminders.cancelForTask(task.getId());
             taskHistoryService.record(task, TaskHistoryAction.UPDATED, reason, null);
             String message = "Заявка «" + task.getTitle() + "» возвращена в общий список. " + reason;
             notificationService.notify(operator, NotificationType.ADMIN_MESSAGE, message, "/schedule/" + task.getId() + "/edit");
@@ -827,7 +888,8 @@ public class ScheduleService {
             return true;
         }
         boolean isCreator = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(userId);
-        return isCreator && (task.getStatus() == TaskStatus.UNASSIGNED || task.getStatus() == TaskStatus.PENDING_APPROVAL);
+        return isCreator && (task.getStatus() == TaskStatus.UNASSIGNED || task.getStatus() == TaskStatus.PENDING_APPROVAL ||
+                task.getStatus() == TaskStatus.PLACEMENT_PENDING);
     }
 
     private void requireCanManage(SupportTask task, Long currentUserId) {
