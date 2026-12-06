@@ -211,7 +211,7 @@ class SupportTaskControllerTest {
 
     @Test
     void operatorCanCompleteAssignedTask() throws Exception {
-        Map<String, Object> task = createAndClaimPlannedTask("ЗавершитьTest", weekday(0), operatorId);
+        Map<String, Object> task = createAddressedPlannedTask("ЗавершитьTest", weekday(0), operatorId);
 
         String body = mockMvc.perform(post("/api/tasks/" + task.get("id") + "/complete")
                         .header("Authorization", "Bearer " + operatorToken))
@@ -226,7 +226,7 @@ class SupportTaskControllerTest {
     void creatorCanCancelTheirOwnAssignedTask() throws Exception {
         // Создатель здесь — сам админ (его заявки минуют модерацию), поэтому
         // отменять может adminToken, как и любой другой создатель свою заявку.
-        Map<String, Object> task = createAndClaimPlannedTask("ОтменитьTest", weekday(1), operatorId);
+        Map<String, Object> task = createAddressedPlannedTask("ОтменитьTest", weekday(1), operatorId);
 
         String body = mockMvc.perform(post("/api/tasks/" + task.get("id") + "/cancel")
                         .header("Authorization", "Bearer " + adminToken))
@@ -239,7 +239,7 @@ class SupportTaskControllerTest {
 
     @Test
     void operatorCanDeclineWithReasonAndTaskReturnsToUnassignedList() throws Exception {
-        Map<String, Object> task = createAndClaimPlannedTask("ОтказатьсяTest", weekday(2), operatorId);
+        Map<String, Object> task = createAddressedPlannedTask("ОтказатьсяTest", weekday(2), operatorId);
         Object id = task.get("id");
 
         String body = mockMvc.perform(post("/api/tasks/" + id + "/decline")
@@ -427,7 +427,7 @@ class SupportTaskControllerTest {
 
     @Test
     void qualityReviewRequestAndAdminDecisionGoThroughWebForms() throws Exception {
-        Object id = createAndClaimPlannedTask("Проверка качества", weekday(2), operatorId).get("id");
+        Object id = createAddressedPlannedTask("Проверка качества", weekday(2), operatorId).get("id");
         mockMvc.perform(post("/api/tasks/" + id + "/complete")
                         .header("Authorization", "Bearer " + operatorToken))
                 .andExpect(status().isOk());
@@ -515,7 +515,7 @@ class SupportTaskControllerTest {
 
     @Test
     void declineWithoutReasonIsRejected() throws Exception {
-        Map<String, Object> task = createAndClaimPlannedTask("ОтказБезПричиныTest", weekday(3), operatorId);
+        Map<String, Object> task = createAddressedPlannedTask("ОтказБезПричиныTest", weekday(3), operatorId);
 
         mockMvc.perform(post("/api/tasks/" + task.get("id") + "/decline")
                         .header("Authorization", "Bearer " + operatorToken)
@@ -527,7 +527,7 @@ class SupportTaskControllerTest {
 
     @Test
     void mineReturnsOnlyOperatorsOwnAssignedTasks() throws Exception {
-        Map<String, Object> task = createAndClaimPlannedTask("МоиTest", weekday(4), operatorId);
+        Map<String, Object> task = createAddressedPlannedTask("МоиTest", weekday(4), operatorId);
 
         String body = mockMvc.perform(get("/api/tasks/mine").header("Authorization", "Bearer " + operatorToken))
                 .andExpect(status().isOk())
@@ -562,7 +562,7 @@ class SupportTaskControllerTest {
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> createAndClaimPlannedTask(String title, String startTime, Long addressedToId) throws Exception {
+    private Map<String, Object> createAddressedPlannedTask(String title, String startTime, Long addressedToId) throws Exception {
         String responseBody = mockMvc.perform(post("/api/tasks/planned")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType("application/json")
@@ -573,12 +573,9 @@ class SupportTaskControllerTest {
 
         List<Map<String, Object>> tasks = objectMapper.readValue(responseBody, List.class);
         Map<String, Object> created = tasks.stream().filter(t -> title.equals(t.get("title"))).findFirst().orElseThrow();
-        // По новому правилу создание не назначает исполнителя: он явно берёт работу из пула.
-        org.junit.jupiter.api.Assertions.assertEquals("UNASSIGNED", created.get("status"));
-        String claimed = mockMvc.perform(post("/api/tasks/" + created.get("id") + "/claim")
-                        .header("Authorization", "Bearer " + operatorToken))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        return objectMapper.readValue(claimed, Map.class);
+        // Явно указанный исполнитель получает заявку сразу; повторное взятие не требуется.
+        org.junit.jupiter.api.Assertions.assertEquals("ASSIGNED", created.get("status"));
+        return created;
     }
 
     @SuppressWarnings("unchecked")

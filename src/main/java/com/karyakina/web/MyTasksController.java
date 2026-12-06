@@ -15,6 +15,8 @@ import com.karyakina.service.TaskCreationService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -105,8 +107,10 @@ public class MyTasksController {
         model.addAttribute("operators", userRepository.findByRole(User.Role.OPERATOR));
         model.addAttribute("recurringDefinitions", recurringPlacementService.pendingDefinitions(me.getId(), java.time.LocalDateTime.now()));
         model.addAttribute("importedDrafts", scheduleImportService.pending(me.getId()));
-        model.addAttribute("plannedRequest", new TaskRequest());
-        model.addAttribute("urgentRequest", new TaskRequest());
+        if (!model.containsAttribute("plannedRequest")) model.addAttribute("plannedRequest", new TaskRequest());
+        if (!model.containsAttribute("urgentRequest")) model.addAttribute("urgentRequest", new TaskRequest());
+        model.addAttribute("plannedSubmissionId", java.util.UUID.randomUUID().toString());
+        model.addAttribute("urgentSubmissionId", java.util.UUID.randomUUID().toString());
         model.addAttribute("filterQ", highlighting ? null : q);
         model.addAttribute("filterType", highlighting ? null : type);
         model.addAttribute("filterPriority", highlighting ? null : priority);
@@ -133,40 +137,72 @@ public class MyTasksController {
      * (день 36) — админ сам себя не одобряет, его создание проходит напрямую.
      */
     @PostMapping("/planned")
-    public String addPlanned(@ModelAttribute TaskRequest plannedRequest, Authentication authentication,
-                              RedirectAttributes redirectAttributes) {
+    public String addPlanned(@ModelAttribute("plannedRequest") TaskRequest request, BindingResult binding,
+                             @RequestParam(required = false) String requestId, Authentication auth,
+                             HttpSession session, RedirectAttributes flash) {
         try {
-            requireCanCreateTasks(authentication);
-            if (plannedRequest.isRecurring()) {
-                if (plannedRequest.getCompletedAt() != null) {
-                    throw new IllegalArgumentException("Выполненную работу внесите отдельной заявкой без повторения");
-                }
-                recurringPlacementService.registerRecurringPlanned(
-                        plannedRequest.getTitle(), plannedRequest.durationInMinutes(), plannedRequest.getDepartment(),
-                        plannedRequest.getPriority(), plannedRequest.getAddressedToId(), currentUser(authentication).getId(),
-                        plannedRequest.getIntervalAmount(), plannedRequest.getRecurrenceUnit(),
-                        plannedRequest.durationMonths(), plannedRequest.getStartTime(), plannedRequest.getDescription());
-            } else {
-                SupportTask task = taskCreation.create(plannedRequest, TaskType.PLANNED, currentUser(authentication));
-                redirectAttributes.addFlashAttribute("importMessage", task.getStatus() == TaskStatus.DONE
-                        ? "Выполненная работа сохранена" : "Заявка добавлена в общий пул");
-            }
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+            requireCanCreateTasks(auth);
+            if (binding.hasErrors()) throw new IllegalArgumentException("Проверьте длительность, даты и выбранные значения. Заполненные поля сохранены.");
+            User author = currentUser(auth);
+            String message = TaskSubmissionGuard.execute(session, author.getId(), "planned", requestId, request,
+                    () -> createPlanned(request, author));
+            creationSucceeded(flash, "planned", message);
+        } catch (IllegalArgumentException exception) {
+            preserveDraft(flash, "planned", request, binding, exception.getMessage());
+            if (exception instanceof TaskSubmissionGuard.ReusedFormException) flash.addFlashAttribute("renewSubmissionKind", "planned");
         }
         return "redirect:/my-tasks";
     }
 
+    private String createPlanned(TaskRequest request, User author) {
+        if (request.isRecurring()) {
+            if (request.getCompletedAt() != null) {
+                throw new IllegalArgumentException("Выполненную работу внесите отдельной заявкой без повторения");
+            }
+            recurringPlacementService.registerRecurringPlanned(request.getTitle(), request.durationInMinutes(),
+                    request.getDepartment(), request.getPriority(), request.getAddressedToId(), author.getId(),
+                    request.getIntervalAmount(), request.getRecurrenceUnit(), request.durationMonths(),
+                    request.getStartTime(), request.getDescription());
+            return "Повторяющаяся работа назначена выбранному оператору";
+        }
+        return createdMessage(taskCreation.create(request, TaskType.PLANNED, author));
+    }
+
     @PostMapping("/urgent")
-    public String addUrgent(@ModelAttribute TaskRequest urgentRequest, Authentication authentication,
-                             RedirectAttributes redirectAttributes) {
+    public String addUrgent(@ModelAttribute("urgentRequest") TaskRequest request, BindingResult binding,
+                            @RequestParam(required = false) String requestId, Authentication auth,
+                            HttpSession session, RedirectAttributes flash) {
         try {
-            requireCanCreateTasks(authentication);
-            taskCreation.create(urgentRequest, TaskType.URGENT, currentUser(authentication));
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("importError", e.getMessage());
+            requireCanCreateTasks(auth);
+            if (binding.hasErrors()) throw new IllegalArgumentException("Проверьте длительность, даты и выбранные значения. Заполненные поля сохранены.");
+            User author = currentUser(auth);
+            String message = TaskSubmissionGuard.execute(session, author.getId(), "urgent", requestId, request,
+                    () -> createdMessage(taskCreation.create(request, TaskType.URGENT, author)));
+            creationSucceeded(flash, "urgent", message);
+        } catch (IllegalArgumentException exception) {
+            preserveDraft(flash, "urgent", request, binding, exception.getMessage());
+            if (exception instanceof TaskSubmissionGuard.ReusedFormException) flash.addFlashAttribute("renewSubmissionKind", "urgent");
         }
         return "redirect:/my-tasks";
+    }
+
+    private String createdMessage(SupportTask task) {
+        if (task.getStatus() == TaskStatus.DONE) return "Выполненная работа сохранена";
+        if (task.getStatus() == TaskStatus.ASSIGNED) return "Заявка назначена оператору " + task.getOperator().getUsername();
+        return "Заявка добавлена в общий пул";
+    }
+
+    private void creationSucceeded(RedirectAttributes flash, String kind, String message) {
+        flash.addFlashAttribute("importMessage", message);
+        flash.addFlashAttribute("createdKind", kind);
+    }
+
+    private void preserveDraft(RedirectAttributes flash, String kind, TaskRequest request, BindingResult binding, String error) {
+        String modelName = kind + "Request";
+        flash.addFlashAttribute(modelName, request);
+        flash.addFlashAttribute(BindingResult.MODEL_KEY_PREFIX + modelName, binding);
+        flash.addFlashAttribute("draftKind", kind);
+        flash.addFlashAttribute("importError", error);
     }
 
     private void requireCanCreateTasks(Authentication authentication) {

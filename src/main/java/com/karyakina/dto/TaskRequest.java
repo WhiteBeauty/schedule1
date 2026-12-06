@@ -32,10 +32,16 @@ public class TaskRequest {
     public int durationInMinutes() {
         if (durationMinutes < 1) throw new IllegalArgumentException("Длительность должна быть положительной");
         if (durationUnit == null || durationUnit == RecurrenceUnit.MINUTE) return durationMinutes;
-        if (durationUnit != RecurrenceUnit.DAY && durationUnit != RecurrenceUnit.MONTH) {
-            throw new IllegalArgumentException("Укажите длительность в минутах, днях или месяцах");
+        if (durationUnit != RecurrenceUnit.HOUR && durationUnit != RecurrenceUnit.DAY && durationUnit != RecurrenceUnit.MONTH) {
+            throw new IllegalArgumentException("Укажите длительность в минутах, часах, днях или месяцах");
         }
-        long minutes = (long) durationMinutes * (durationUnit == RecurrenceUnit.DAY ? 1440 : 43200);
+        int multiplier = switch (durationUnit) {
+            case HOUR -> 60;
+            case DAY -> 1440;
+            case MONTH -> 43200;
+            default -> throw new IllegalArgumentException("Неподдерживаемая единица длительности");
+        };
+        long minutes = (long) durationMinutes * multiplier;
         if (minutes > Integer.MAX_VALUE) throw new IllegalArgumentException("Слишком большая длительность");
         return (int) minutes;
     }

@@ -35,8 +35,12 @@ public class TaskCreationService {
 
         if (startsInPast || request.getCompletedAt() != null) {
             historical.create(task, request.getAddressedToId(), false);
-        } else {
+        } else if (request.getAddressedToId() == null) {
             schedule.enqueueTask(task);
+        } else if (type == TaskType.PLANNED) {
+            schedule.addPlannedTask(task, request.getAddressedToId());
+        } else {
+            schedule.addUrgentTask(task, request.getAddressedToId());
         }
         return task;
     }

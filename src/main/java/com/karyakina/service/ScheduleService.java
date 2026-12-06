@@ -196,7 +196,7 @@ public class ScheduleService {
      */
     @Transactional
     public void addRecurringInstance(SupportTask task, Long operatorId) {
-        enqueueTask(task);
+        addTaskAddressed(task, operatorId, true, LocalDateTime.now(clock), true);
     }
 
     @Transactional
@@ -904,6 +904,7 @@ public class ScheduleService {
         if (addressedToId != null) {
             operator = requireOperator(addressedToId);
             requirePriorityAccess(operator, task.getPriority());
+            workPolicy.requireCanTakeWork(operator);
             task.setAddressedTo(operator);
             task.setOperator(operator);
             task.setStatus(TaskStatus.ASSIGNED);

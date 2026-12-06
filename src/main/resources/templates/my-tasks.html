@@ -197,7 +197,9 @@
 
     <script>
         function toggleRecurringFields(checked) {
-            document.getElementById('recurringFields').style.display = checked ? '' : 'none';
+            var fields = document.getElementById('recurringFields');
+            fields.style.display = checked ? '' : 'none';
+            fields.querySelectorAll('input, select').forEach(function (field) { field.disabled = !checked; });
         }
         function showAddKind(kind) {
             document.getElementById('addKindPlanned').style.display = kind === 'planned' ? '' : 'none';
@@ -235,6 +237,7 @@
     </script>
 
     <div th:if="${canCreateTasks}">
+        <script th:src="@{/js/task-drafts.js}" defer></script>
         <h2>Добавить задачу</h2>
 
         <div class="segmented">
@@ -245,30 +248,35 @@
 
         <div class="forms">
             <div class="card form-card" id="addKindPlanned" style="display:none;">
-                <form th:action="@{/my-tasks/planned}" th:object="${plannedRequest}" method="post">
+                <form th:action="@{/my-tasks/planned}" th:object="${plannedRequest}" method="post" data-task-draft="planned"
+                      th:attr="data-owner=${meId},data-created-kind=${createdKind},data-renew-kind=${renewSubmissionKind},data-server-draft=${draftKind == 'planned'}">
+                    <input type="hidden" name="requestId" th:value="${plannedSubmissionId}">
+                    <p class="message error" th:if="${draftKind == 'planned'}" th:text="${importError}" role="alert"></p>
+                    <p class="task-note" data-draft-status role="status"></p>
                     <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                     <strong>Плановая работа</strong>
                     <label>
                         Название
-                        <input type="text" th:field="*{title}" required>
+                        <input type="text" th:field="*{title}" th:id="'plannedTitle'" required>
                     </label>
                     <label>
                         Длительность
-                        <input type="number" th:field="*{durationMinutes}" min="1" required>
-                        <select th:field="*{durationUnit}" aria-label="Единица длительности">
+                        <input type="number" th:field="*{durationMinutes}" th:id="'plannedDurationMinutes'" min="1" required>
+                        <select th:field="*{durationUnit}" th:id="'plannedDurationUnit'" aria-label="Единица длительности">
                             <option value="MINUTE">Минуты</option>
+                            <option value="HOUR">Часы</option>
                             <option value="DAY">Дни</option>
                             <option value="MONTH">Месяцы</option>
                         </select>
                     </label>
                     <label>
                         Начало
-                        <input type="datetime-local" th:field="*{startTime}" onchange="toggleBackdateComment(this, 'plannedBackdateFields')">
+                        <input type="datetime-local" th:field="*{startTime}" th:id="'plannedStartTime'" onchange="toggleBackdateComment(this, 'plannedBackdateFields')">
                     </label>
                     <div id="plannedBackdateFields" style="display:none;">
                         <label>
                             Комментарий — обязателен для даты в прошлом
-                            <textarea th:field="*{backdateComment}" rows="2" data-history-required disabled></textarea>
+                            <textarea th:field="*{backdateComment}" th:id="'plannedBackdateComment'" rows="2" data-history-required disabled></textarea>
                         </label>
                         <label>
                             Фактическое завершение
@@ -279,37 +287,37 @@
                     </div>
                     <label>
                         Отдел
-                        <input type="text" th:field="*{department}" required>
+                        <input type="text" th:field="*{department}" th:id="'plannedDepartment'" required>
                     </label>
                     <label>
                         Описание (необязательно)
-                        <textarea th:field="*{description}" rows="2"></textarea>
+                        <textarea th:field="*{description}" th:id="'plannedDescription'" rows="2"></textarea>
                     </label>
                     <label>
                         Приоритет (0 — низший, 7 — высший)
-                        <select th:field="*{priority}">
+                        <select th:field="*{priority}" th:id="'plannedPriority'">
                             <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
                         </select>
                     </label>
                     <label>
-                        Исполнитель (только для выполненной работы)
-                        <select th:field="*{addressedToId}">
-                            <option value="">— новая заявка попадёт в общий пул —</option>
+                        Исполнитель (необязательно для новой заявки)
+                        <select th:field="*{addressedToId}" th:id="'plannedAddressedToId'">
+                            <option value="">— без исполнителя: общий пул —</option>
                             <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
                         </select>
                     </label>
                     <label style="display:flex; align-items:center; gap:8px; flex-direction:row;">
-                        <input type="checkbox" th:field="*{recurring}" onchange="toggleRecurringFields(this.checked)" style="width:auto;">
+                        <input type="checkbox" th:field="*{recurring}" th:id="'plannedRecurring'" onchange="toggleRecurringFields(this.checked)" style="width:auto;">
                         Цикличная (повторять регулярно)
                     </label>
                     <div id="recurringFields" style="display:none;">
                         <label>
                             Повторять каждые
-                            <input type="number" th:field="*{intervalAmount}" min="1" required>
+                            <input type="number" th:field="*{intervalAmount}" th:id="'plannedIntervalAmount'" min="1" required disabled>
                         </label>
                         <label>
                             Единица периодичности
-                            <select th:field="*{recurrenceUnit}">
+                            <select th:field="*{recurrenceUnit}" th:id="'plannedRecurrenceUnit'" disabled>
                                 <option value="MINUTE">минут</option>
                                 <option value="HOUR">часов</option>
                                 <option value="DAY">дней</option>
@@ -328,41 +336,46 @@
             </div>
 
             <div class="card form-card" id="addKindUrgent" style="display:none;">
-                <form th:action="@{/my-tasks/urgent}" th:object="${urgentRequest}" method="post">
+                <form th:action="@{/my-tasks/urgent}" th:object="${urgentRequest}" method="post" data-task-draft="urgent"
+                      th:attr="data-owner=${meId},data-created-kind=${createdKind},data-renew-kind=${renewSubmissionKind},data-server-draft=${draftKind == 'urgent'}">
+                    <input type="hidden" name="requestId" th:value="${urgentSubmissionId}">
+                    <p class="message error" th:if="${draftKind == 'urgent'}" th:text="${importError}" role="alert"></p>
+                    <p class="task-note" data-draft-status role="status"></p>
                     <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                     <strong>Срочная заявка</strong>
                     <label>
                         Название
-                        <input type="text" th:field="*{title}" required>
+                        <input type="text" th:field="*{title}" th:id="'urgentTitle'" required>
                     </label>
                     <label>
                         Длительность
-                        <input type="number" th:field="*{durationMinutes}" min="1" required>
-                        <select th:field="*{durationUnit}" aria-label="Единица длительности">
+                        <input type="number" th:field="*{durationMinutes}" th:id="'urgentDurationMinutes'" min="1" required>
+                        <select th:field="*{durationUnit}" th:id="'urgentDurationUnit'" aria-label="Единица длительности">
                             <option value="MINUTE">Минуты</option>
+                            <option value="HOUR">Часы</option>
                             <option value="DAY">Дни</option>
                             <option value="MONTH">Месяцы</option>
                         </select>
                     </label>
                     <label>
                         Отдел
-                        <input type="text" th:field="*{department}" required>
+                        <input type="text" th:field="*{department}" th:id="'urgentDepartment'" required>
                     </label>
                     <label>
                         Описание (необязательно)
-                        <textarea th:field="*{description}" rows="2"></textarea>
+                        <textarea th:field="*{description}" th:id="'urgentDescription'" rows="2"></textarea>
                     </label>
                     <label>
                         Приоритет (0 — низший, 7 — высший)
-                        <select th:field="*{priority}">
+                        <select th:field="*{priority}" th:id="'urgentPriority'">
                             <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
                         </select>
                     </label>
                     <div th:replace="~{fragments/priority-legend :: full}"></div>
                     <label>
-                        Исполнитель (только для выполненной работы)
-                        <select th:field="*{addressedToId}">
-                            <option value="">— новая заявка попадёт в общий пул —</option>
+                        Исполнитель (необязательно для новой заявки)
+                        <select th:field="*{addressedToId}" th:id="'urgentAddressedToId'">
+                            <option value="">— без исполнителя: общий пул —</option>
                             <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
                         </select>
                     </label>

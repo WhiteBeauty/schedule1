@@ -62,16 +62,16 @@ class WorkflowFeedbackTest {
     }
 
     @Test
-    void newPlannedAndUrgentAlwaysEnterPoolEvenWhenAddressed() {
+    void newPlannedAndUrgentKeepAnExplicitOperator() {
         for (User creator : List.of(admin, author)) {
             for (TaskType type : TaskType.values()) {
                 TaskRequest request = request("Новая в пул");
                 request.setAddressedToId(operator.getId());
                 SupportTask task = creation.create(request, type, creator);
-                assertEquals(TaskStatus.UNASSIGNED, task.getStatus());
-                assertNull(task.getOperator());
-                assertNull(task.getAddressedTo());
-                assertNull(task.getClaimedAt());
+                assertEquals(TaskStatus.ASSIGNED, task.getStatus());
+                assertEquals(operator.getId(), task.getOperator().getId());
+                assertEquals(operator.getId(), task.getAddressedTo().getId());
+                assertNotNull(task.getClaimedAt());
             }
         }
     }

@@ -150,9 +150,9 @@ class TaskCreationServiceTest {
         request.setStartTime(null);
         SupportTask automatic = creation.create(request, TaskType.URGENT, admin);
 
-        assertEquals(TaskStatus.UNASSIGNED, explicit.getStatus());
+        assertEquals(TaskStatus.ASSIGNED, explicit.getStatus());
         assertFalse(explicit.isHistoricalEntry());
-        assertEquals(TaskStatus.UNASSIGNED, automatic.getStatus());
+        assertEquals(TaskStatus.ASSIGNED, automatic.getStatus());
         assertFalse(automatic.isHistoricalEntry());
         assertNull(explicit.getBackdateComment());
     }
