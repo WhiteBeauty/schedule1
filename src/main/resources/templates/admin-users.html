@@ -14,6 +14,23 @@
     <div class="message success" th:if="${settingsMessage}" th:text="${settingsMessage}"></div>
     <div class="message error" th:if="${settingsError}" th:text="${settingsError}"></div>
 
+    <section class="card" th:if="${!#lists.isEmpty(promotionOffers)}">
+        <h2>Предложения повысить допуск</h2>
+        <p>Коэффициент от 6, минимум 10 завершённых работ текущего максимального приоритета,
+            без подтверждённых переделок. Окно — последние 20 подтверждённых рабочих смен.
+            Без подтверждения администратора допуск не меняется.</p>
+        <div class="promotion-list">
+            <article th:each="offer : ${promotionOffers}" class="promotion-card">
+                <strong th:text="|${offer.username}: ${offer.currentPriority} → ${offer.nextPriority}|"></strong>
+                <p th:text="|Коэффициент: ${offer.coefficient}. Работ максимального приоритета: ${offer.qualifyingTasks}.|"></p>
+                <form th:action="@{/admin/users/{id}/promote-priority(id=${offer.operatorId})}" method="post">
+                    <input type="hidden" name="expectedPriority" th:value="${offer.currentPriority}">
+                    <button type="submit">Подтвердить повышение на один уровень</button>
+                </form>
+            </article>
+        </div>
+    </section>
+
     <!-- Индивидуальные лимиты операторов (день 55) — пересчёт по выработке за N дней
          из настроек, операторов с ручной правкой не трогает. -->
     <form th:action="@{/admin/users/recalculate-limits}" method="post" style="margin-bottom: 16px;">
@@ -44,7 +61,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="u : ${users}">
+            <tr th:each="u : ${users}" th:attr="data-row-key=${u.id}">
                 <td th:text="${u.id}"></td>
                 <td>
                     <input type="text" name="username" th:value="${u.username}" th:form="'edit-form-' + ${u.id}" required style="width:140px;"
@@ -86,6 +103,10 @@
                                     th:selected="${p == u.maxPriority}" th:text="|До ${p}|"></option>
                         </select>
                         <button type="submit">Сохранить</button>
+                    </form>
+                    <form th:if="${u.role.name() == 'OPERATOR'}" th:action="@{/admin/users/{id}/promotion-policy(id=${u.id})}" method="post">
+                        <label><input type="checkbox" name="disabled" value="true" th:checked="${u.priorityPromotionDisabled}">Не предлагать повышение</label>
+                        <button type="submit" class="btn-muted">Сохранить настройку</button>
                     </form>
                     <span th:if="${u.role.name() != 'OPERATOR'}">—</span>
                 </td>

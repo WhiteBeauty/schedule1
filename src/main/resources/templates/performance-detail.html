@@ -145,7 +145,7 @@
                 </td>
                 <td th:text="${task.complexity} ?: '—'"></td>
                 <td th:text="${task.completionDeadline != null ? #temporals.format(task.completionDeadline, 'dd.MM.yyyy HH:mm') : '—'}"></td>
-                <td th:with="slaResult=${performance.sla.results.get(task.id)}">
+                <td th:with="slaResult=${performance.sla.results.get(task.id)}" th:attr="data-sort-value=${slaResult != null ? slaResult.minutes : null}">
                     <span th:if="${slaResult != null}" class="badge"
                           th:classappend="${slaResult.minutes == null ? '' : (slaResult.breached ? 'badge-breach' : 'badge-ok')}"
                           th:text="${slaResult.label}"></span>

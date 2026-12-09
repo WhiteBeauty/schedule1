@@ -7,7 +7,7 @@
     <title>Техподдержка</title>
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
-<body>
+<body th:attr="data-ui-owner=${#authentication.name}">
 <div class="app-shell">
     <div class="sidebar-backdrop" onclick="closeSidebar()"></div>
     <aside class="sidebar" id="appSidebar">

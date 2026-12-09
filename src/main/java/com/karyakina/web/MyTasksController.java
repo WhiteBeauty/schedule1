@@ -39,6 +39,8 @@ public class MyTasksController {
 
     private final ScheduleService scheduleService;
     private final TaskCreationService taskCreation;
+    private final com.karyakina.service.WebTaskSubmissionService submission;
+    private final com.karyakina.service.TaskAttachmentService attachments;
     private final ScheduleImportService scheduleImportService;
     private final RecurringPlacementService recurringPlacementService;
     private final RecurringTaskDefinitionRepository recurringRepository;
@@ -48,9 +50,13 @@ public class MyTasksController {
                               ScheduleImportService scheduleImportService,
                               RecurringPlacementService recurringPlacementService,
                               RecurringTaskDefinitionRepository recurringRepository,
-                              UserRepository userRepository, TaskCreationService taskCreation) {
+                              UserRepository userRepository, TaskCreationService taskCreation,
+                              com.karyakina.service.WebTaskSubmissionService submission,
+                              com.karyakina.service.TaskAttachmentService attachments) {
         this.scheduleService = scheduleService;
         this.taskCreation = taskCreation;
+        this.submission = submission;
+        this.attachments = attachments;
         this.scheduleImportService = scheduleImportService;
         this.recurringPlacementService = recurringPlacementService;
         this.recurringRepository = recurringRepository;
@@ -143,10 +149,13 @@ public class MyTasksController {
                              HttpSession session, RedirectAttributes flash) {
         try {
             requireCanCreateTasks(auth);
-            if (binding.hasErrors()) throw new IllegalArgumentException("Проверьте длительность, даты и выбранные значения. Заполненные поля сохранены.");
+            if (binding.hasErrors()) {
+                attachments.stage(request,currentUser(auth));
+                throw new IllegalArgumentException("Проверьте длительность, даты и выбранные значения. Заполненные поля и принятые вложения сохранены.");
+            }
             User author = currentUser(auth);
             String message = TaskSubmissionGuard.execute(session, author.getId(), "planned", requestId, request,
-                    () -> createPlanned(request, author));
+                    () -> submission.create(request, TaskType.PLANNED, author));
             creationSucceeded(flash, "planned", message);
         } catch (IllegalArgumentException exception) {
             preserveDraft(flash, "planned", request, binding, exception.getMessage());
@@ -155,43 +164,25 @@ public class MyTasksController {
         return "redirect:/my-tasks";
     }
 
-    private String createPlanned(TaskRequest request, User author) {
-        if (request.isRecurring()) {
-            if (request.getCompletedAt() != null) {
-                throw new IllegalArgumentException("Выполненную работу внесите отдельной заявкой без повторения");
-            }
-            recurringPlacementService.registerRecurringPlanned(request.getTitle(), request.durationInMinutes(),
-                    request.getDepartment(), request.getPriority(), request.getAddressedToId(), author.getId(),
-                    request.getIntervalAmount(), request.getRecurrenceUnit(), request.durationMonths(),
-                    request.getStartTime(), request.getDescription());
-            return "Повторяющаяся работа сохранена; выбранный исполнитель закреплён";
-        }
-        return createdMessage(taskCreation.create(request, TaskType.PLANNED, author));
-    }
-
     @PostMapping("/urgent")
     public String addUrgent(@ModelAttribute("urgentRequest") TaskRequest request, BindingResult binding,
                             @RequestParam(required = false) String requestId, Authentication auth,
                             HttpSession session, RedirectAttributes flash) {
         try {
             requireCanCreateTasks(auth);
-            if (binding.hasErrors()) throw new IllegalArgumentException("Проверьте длительность, даты и выбранные значения. Заполненные поля сохранены.");
+            if (binding.hasErrors()) {
+                attachments.stage(request,currentUser(auth));
+                throw new IllegalArgumentException("Проверьте длительность, даты и выбранные значения. Заполненные поля и принятые вложения сохранены.");
+            }
             User author = currentUser(auth);
             String message = TaskSubmissionGuard.execute(session, author.getId(), "urgent", requestId, request,
-                    () -> createdMessage(taskCreation.create(request, TaskType.URGENT, author)));
+                    () -> submission.create(request, TaskType.URGENT, author));
             creationSucceeded(flash, "urgent", message);
         } catch (IllegalArgumentException exception) {
             preserveDraft(flash, "urgent", request, binding, exception.getMessage());
             if (exception instanceof TaskSubmissionGuard.ReusedFormException) flash.addFlashAttribute("renewSubmissionKind", "urgent");
         }
         return "redirect:/my-tasks";
-    }
-
-    private String createdMessage(SupportTask task) {
-        if (task.getStatus() == TaskStatus.DONE) return "Выполненная работа сохранена";
-        if (task.getStatus() == TaskStatus.PLACEMENT_PENDING) return "Заявка сохранена в очереди неразмещённых: " + task.getPlacementFailure();
-        if (task.getStatus() == TaskStatus.ASSIGNED) return "Заявка назначена оператору " + task.getOperator().getUsername();
-        return "Заявка добавлена в общий пул";
     }
 
     private void creationSucceeded(RedirectAttributes flash, String kind, String message) {
@@ -210,6 +201,18 @@ public class MyTasksController {
     private void requireCanCreateTasks(Authentication authentication) {
         if (!hasRole(authentication, "ROLE_USER") && !hasRole(authentication, "ROLE_ADMIN")) {
             throw new IllegalArgumentException("Создавать заявки может пользователь или администратор, не оператор");
+        }
+    }
+
+    @GetMapping("/attachment-drafts")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<?> attachmentDrafts(@RequestParam List<String> ids,Authentication auth) {
+        try {
+            var rows=attachments.drafts(ids,currentUser(auth)).stream()
+                    .map(file->java.util.Map.of("id",file.getId(),"filename",file.getFilename(),"size",file.getSize())).toList();
+            return org.springframework.http.ResponseEntity.ok(rows);
+        } catch(IllegalArgumentException exception) {
+            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("message",exception.getMessage()));
         }
     }
 

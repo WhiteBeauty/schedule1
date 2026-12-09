@@ -109,6 +109,21 @@
                 <h2>Описание</h2>
                 <p class="task-description"
                    th:text="${#strings.isEmpty(task.description) ? 'Описание не указано' : task.description}"></p>
+                <section th:if="${!#lists.isEmpty(attachments)}" class="task-attachments" aria-label="Вложения к описанию">
+                    <h2>Фото и документы</h2>
+                    <div class="attachment-list">
+                        <article th:each="file : ${attachments}" class="attachment-card">
+                            <a th:if="${file.image}" th:href="@{/schedule/{taskId}/attachments/{fileId}(taskId=${task.id},fileId=${file.id},inline=true)}"
+                               target="_blank" rel="noopener">
+                                <img loading="lazy" th:src="@{/schedule/{taskId}/attachments/{fileId}(taskId=${task.id},fileId=${file.id},inline=true)}"
+                                     th:alt="${file.filename}">
+                            </a>
+                            <strong th:text="${file.filename}"></strong>
+                            <small th:text="|${file.size / 1024 + 1} КБ · ${file.contentType}|"></small>
+                            <a class="btn btn-muted" th:href="@{/schedule/{taskId}/attachments/{fileId}(taskId=${task.id},fileId=${file.id})}">Скачать</a>
+                        </article>
+                    </div>
+                </section>
                 <div th:if="${task.rejectionComment}" class="message error">
                     <strong>Причина отклонения</strong>
                     <p class="task-description" th:text="${task.rejectionComment}"></p>
@@ -133,7 +148,7 @@
                         </tr>
                         </thead>
                         <tbody>
-                        <tr th:each="event : ${history}">
+                        <tr th:each="event : ${history}" th:attr="data-row-key=${event.id}">
                             <td th:text="${event.changedAt != null ? #temporals.format(event.changedAt, 'dd.MM.yyyy HH:mm') : '—'}"></td>
                             <td th:text="${event.actorUsername} ?: 'Не указан'"></td>
                             <td th:text="${event.action.label}"></td>
@@ -268,7 +283,10 @@
                             </select>
                         </label>
 
-                        <button type="submit">Сохранить</button>
+                        <label>Пояснение к изменению (необязательно)
+                                <textarea name="changeComment" maxlength="2000" rows="3" placeholder="Что и почему изменили — появится в истории"></textarea>
+                            </label>
+                            <button type="submit">Сохранить</button>
                         <a th:href="${returnUrl}" class="btn"
                            style="background:var(--muted); display:inline-block; text-decoration:none; margin-top:10px; text-align:center;">Отмена</a>
                     </form>

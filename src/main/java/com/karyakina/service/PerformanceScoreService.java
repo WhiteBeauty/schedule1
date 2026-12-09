@@ -44,17 +44,31 @@ public class PerformanceScoreService {
     }
 
     public PerformanceScore compute(Long operatorId, List<SupportTask> completed) {
+        return computeWithin(operatorId, completed, null);
+    }
+
+    /** Для предложения допуска используется явное окно последних подтверждённых смен. */
+    public PerformanceScore computeWithin(
+        Long operatorId, List<SupportTask> completed, LocalDateTime windowStart) {
         LocalDateTime now = LocalDateTime.now(clock);
-        var workDays = shifts.findAllByOperatorIdOrderByWorkDateDesc(operatorId).stream()
+        var workDays =
+            shifts.findAllByOperatorIdOrderByWorkDateDesc(operatorId)
+                .stream()
                 .filter(shift -> shift.getStatus() == OperatorShift.Status.PRESENT)
+                .filter(
+                    shift -> windowStart == null || !shift.getWorkDate().isBefore(windowStart.toLocalDate()))
                 .filter(shift -> shift.getWorkDate().atTime(shift.getStartsAt()).isBefore(now))
                 .toList();
         var work = new ArrayList<>(periods.findAllByOperatorId(operatorId));
         // Подтверждённый дубль не является второй работой и не влияет на оценку.
-        var duplicateIds = tasks.findAllById(work.stream().map(TaskWorkPeriod::getTaskId).toList()).stream()
-                .filter(task -> task.getStatus() == TaskStatus.DUPLICATE)
-                .map(SupportTask::getId).collect(Collectors.toSet());
+        var duplicateIds = tasks.findAllById(work.stream().map(TaskWorkPeriod::getTaskId).toList())
+                               .stream()
+                               .filter(task -> task.getStatus() == TaskStatus.DUPLICATE)
+                               .map(SupportTask::getId)
+                               .collect(Collectors.toSet());
         work.removeIf(period -> duplicateIds.contains(period.getTaskId()));
+        if (windowStart != null)
+            work.removeIf(period -> period.getEndedAt() != null && period.getEndedAt().isBefore(windowStart));
         var tracked = work.stream().map(TaskWorkPeriod::getTaskId).collect(Collectors.toSet());
         var active = tasks.findAllByOperatorIdAndStatus(operatorId, TaskStatus.ASSIGNED);
         for (SupportTask task : active) {
@@ -63,18 +77,22 @@ public class PerformanceScoreService {
             }
         }
         for (SupportTask task : completed) {
-            if (!tracked.contains(task.getId()) && task.getEndTime() != null && task.getCompletedAt() != null) {
+            if (!tracked.contains(task.getId()) && task.getEndTime() != null
+                && task.getCompletedAt() != null) {
                 work.add(legacyPeriod(task, true));
             }
         }
 
         var recentWorkDays = workDays.stream()
-                .filter(shift -> work.stream().anyMatch(period ->
-                        overlaps(shift, period.getStartedAt(), period.getEndedAt() == null ? now : period.getEndedAt())))
-                .limit(20)
-                .toList();
-        LocalDateTime cutoff = recentWorkDays.size() == 20
-                ? recentWorkDays.getLast().getWorkDate().atStartOfDay() : LocalDateTime.MIN;
+                                 .filter(shift
+                                     -> work.stream().anyMatch(period
+                                         -> overlaps(shift, period.getStartedAt(),
+                                             period.getEndedAt() == null ? now : period.getEndedAt())))
+                                 .limit(20)
+                                 .toList();
+        LocalDateTime cutoff = windowStart != null ? windowStart
+            : recentWorkDays.size() == 20          ? recentWorkDays.getLast().getWorkDate().atStartOfDay()
+                                                   : LocalDateTime.MIN;
 
         // Несколько периодов у одного исполнителя дают одну оценку срока на заявку.
         Map<Long, Double> lateHours = new HashMap<>();
@@ -86,12 +104,16 @@ public class PerformanceScoreService {
                     return workingHours(workDays, later(period.getStartedAt(), period.getDueAt()), now) > 0;
                 }
                 return !end.isBefore(cutoff) && (period.isCompleted() || end.isAfter(period.getDueAt()))
-                        && workDays.stream().anyMatch(day -> overlaps(day, period.getStartedAt(), end));
+                    && workDays.stream().anyMatch(day -> overlaps(day, period.getStartedAt(), end));
             });
             if (relevant) {
-                double hours = entry.getValue().stream().mapToDouble(period -> workingHours(workDays,
-                        later(period.getStartedAt(), period.getDueAt()),
-                        period.getEndedAt() == null ? now : period.getEndedAt())).sum();
+                double hours =
+                    entry.getValue()
+                        .stream()
+                        .mapToDouble(period
+                            -> workingHours(workDays, later(period.getStartedAt(), period.getDueAt()),
+                                period.getEndedAt() == null ? now : period.getEndedAt()))
+                        .sum();
                 lateHours.put(entry.getKey(), hours);
             }
         }

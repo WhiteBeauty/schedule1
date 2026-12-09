@@ -105,7 +105,7 @@
                 </td>
                 <td th:text="${task.createdByUsername} ?: '—'"></td>
                 <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
-                <td th:text="${task.durationLabel}"></td>
+                <td th:attr="data-sort-value=${task.durationMinutes}" th:text="${task.durationLabel}"></td>
                 <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id})}">Открыть</a></td>
             </tr>
             <tr th:if="${#lists.isEmpty(tasks)}">

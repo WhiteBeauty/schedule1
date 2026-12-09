@@ -17,20 +17,46 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/admin/users")
 public class AdminUserController {
-
     private final UserAdminService userAdminService;
     private final NotificationService notificationService;
     private final UserRepository userRepository;
+    private final com.karyakina.service.PriorityPromotionService promotions;
 
     public AdminUserController(UserAdminService userAdminService, NotificationService notificationService,
-                                UserRepository userRepository) {
+        UserRepository userRepository, com.karyakina.service.PriorityPromotionService promotions) {
         this.userAdminService = userAdminService;
         this.notificationService = notificationService;
         this.userRepository = userRepository;
+        this.promotions = promotions;
+    }
+
+    @PostMapping("/{id}/promotion-policy")
+    public String promotionPolicy(@PathVariable Long id,
+        @RequestParam(defaultValue = "false") boolean disabled, Authentication auth,
+        RedirectAttributes flash) {
+        try {
+            promotions.setDisabled(id, disabled, currentUser(auth).getId());
+            flash.addFlashAttribute("settingsMessage", "Настройка предложений сохранена");
+        } catch (IllegalArgumentException exception) {
+            flash.addFlashAttribute("settingsError", exception.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+    @PostMapping("/{id}/promote-priority")
+    public String approvePromotion(@PathVariable Long id, @RequestParam int expectedPriority,
+        Authentication auth, RedirectAttributes flash) {
+        try {
+            promotions.approve(id, expectedPriority, currentUser(auth).getId());
+            flash.addFlashAttribute("settingsMessage", "Допуск повышен на один уровень");
+        } catch (IllegalArgumentException ex) {
+            flash.addFlashAttribute("settingsError", ex.getMessage());
+        }
+        return "redirect:/admin/users";
     }
 
     @GetMapping
     public String usersPage(Model model, Authentication authentication) {
+        model.addAttribute("promotionOffers", promotions.offers());
         model.addAttribute("users", userAdminService.getAllUsers());
         model.addAttribute("roles", User.Role.values());
         model.addAttribute("currentAdminId", currentUser(authentication).getId());
@@ -39,8 +65,8 @@ public class AdminUserController {
 
     @PostMapping("/{id}/edit")
     public String editUser(@PathVariable Long id, @RequestParam String username,
-                            @RequestParam(required = false) String password, @RequestParam User.Role role,
-                            Authentication authentication, RedirectAttributes redirectAttributes) {
+        @RequestParam(required = false) String password, @RequestParam User.Role role,
+        Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
             userAdminService.updateUser(id, username, password, role, currentUser(authentication).getId());
             redirectAttributes.addFlashAttribute("settingsMessage", "Пользователь обновлён");
@@ -51,7 +77,8 @@ public class AdminUserController {
     }
 
     @PostMapping("/{id}/delete")
-    public String deleteUser(@PathVariable Long id, Authentication authentication, RedirectAttributes redirectAttributes) {
+    public String deleteUser(
+        @PathVariable Long id, Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
             userAdminService.deleteUser(id, currentUser(authentication).getId());
             redirectAttributes.addFlashAttribute("settingsMessage", "Пользователь удалён");

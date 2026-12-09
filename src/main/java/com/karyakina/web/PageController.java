@@ -34,15 +34,21 @@ public class PageController {
     private final com.karyakina.service.TaskReminderService reminders;
     private final com.karyakina.service.TaskDuplicateService duplicates;
 
+    private final com.karyakina.service.TaskAttachmentService attachments;
+    private final com.karyakina.service.TaskAccessService access;
+
     public PageController(ScheduleService scheduleService,
                            ScheduleExportService scheduleExportService,
                            UserRepository userRepository, com.karyakina.service.TaskReminderService reminders,
-                           com.karyakina.service.TaskDuplicateService duplicates) {
+                           com.karyakina.service.TaskDuplicateService duplicates, com.karyakina.service.TaskAttachmentService attachments,
+                          com.karyakina.service.TaskAccessService access) {
         this.scheduleService = scheduleService;
         this.scheduleExportService = scheduleExportService;
         this.userRepository = userRepository;
         this.reminders = reminders;
         this.duplicates = duplicates;
+        this.attachments = attachments;
+        this.access = access;
     }
 
     /** Общий список — пул неадресованных срочных заявок, доступных "Взять" любому оператору. */
@@ -138,14 +144,7 @@ public class PageController {
             boolean isCreator = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(viewer.getId());
             boolean isOperator = task.getOperator() != null && task.getOperator().getId().equals(viewer.getId());
             boolean isAddressee = task.getAddressedTo() != null && task.getAddressedTo().getId().equals(viewer.getId());
-            if (!isAdmin && !isCreator && !isOperator && !isAddressee && task.getStatus() != TaskStatus.UNASSIGNED) {
-                throw new org.springframework.security.access.AccessDeniedException("Нет доступа к этой заявке");
-            }
-
-            if (viewer.getRole() == User.Role.OPERATOR && task.getStatus() == TaskStatus.UNASSIGNED
-                    && task.getPriority() > viewer.getMaxPriority()) {
-                throw new org.springframework.security.access.AccessDeniedException("Приоритет выше вашего допуска");
-            }
+            access.requireRead(task,viewer);
             TaskRequest editRequest = new TaskRequest();
             editRequest.setTitle(task.getTitle());
             if (task.getDurationMonths() != null) {
@@ -161,6 +160,7 @@ public class PageController {
             editRequest.setBackdateComment(task.getBackdateComment());
 
             model.addAttribute("task", task);
+            model.addAttribute("attachments", attachments.forTask(task,viewer));
             model.addAttribute("duplicateMain", duplicates.mainStatus(task));
             model.addAttribute("canLinkDuplicate", isAdmin && duplicates.canLink(task));
             model.addAttribute("duplicateCandidates", isAdmin ? duplicates.candidates(task) : java.util.List.of());
@@ -256,7 +256,7 @@ public class PageController {
         try {
             scheduleService.updateTask(id, editRequest.getTitle(), editRequest.durationInMinutes(), editRequest.durationMonths(),
                     editRequest.getStartTime(), editRequest.getDepartment(), editRequest.getPriority(),
-                    editRequest.getDescription(), editRequest.getBackdateComment(), currentUser(authentication).getId());
+                    editRequest.getDescription(), editRequest.getBackdateComment(), currentUser(authentication).getId(), editRequest.getChangeComment());
             redirectAttributes.addFlashAttribute("importMessage", "Задача обновлена");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());

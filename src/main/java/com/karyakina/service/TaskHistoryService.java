@@ -37,7 +37,7 @@ public class TaskHistoryService {
     }
 
     public List<TaskHistory> findForTask(Long taskId) {
-        return repository.findAllByTaskIdOrderByChangedAtDesc(taskId);
+        return repository.findAllByTaskIdOrderByChangedAtDescIdDesc(taskId);
     }
 
     public List<TaskHistory> findDeclines() {

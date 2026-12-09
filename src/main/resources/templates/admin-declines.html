@@ -13,13 +13,13 @@
         <table>
             <thead><tr><th>Когда</th><th>Заявка</th><th>Оператор</th><th>Причина</th><th>Карточка</th></tr></thead>
             <tbody>
-            <tr th:each="decline : ${declines}">
+            <tr th:each="decline : ${declines}" class="task-row" tabindex="0" th:attr="data-row-key=${decline.id}">
                 <td th:text="${#temporals.format(decline.changedAt, 'dd.MM.yyyy HH:mm')}"></td>
                 <td th:text="|${decline.taskTitle} №${taskNumbers.get(decline.taskId) ?: '—'}|"></td>
                 <td th:text="${decline.actorUsername}"></td>
                 <td th:text="${decline.details}"></td>
                 <td>
-                    <a th:if="${availableTaskIds.contains(decline.taskId)}"
+                    <a class="task-open-link" th:if="${availableTaskIds.contains(decline.taskId)}"
                        th:href="@{/schedule/{id}/edit(id=${decline.taskId}, from='declines')}">Открыть</a>
                     <span th:unless="${availableTaskIds.contains(decline.taskId)}">Удалена</span>
                 </td>

@@ -48,6 +48,11 @@ public class User {
      */
     private Integer dailyTaskLimit;
     private Integer maxPriority;
+    @ColumnDefault("false") @Column(nullable=false)
+    private boolean priorityPromotionDisabled;
+    public boolean isPriorityPromotionDisabled(){return priorityPromotionDisabled;}
+    public void setPriorityPromotionDisabled(boolean disabled){priorityPromotionDisabled=disabled;}
+
 
     @ColumnDefault("true")
     @Column(nullable = false)

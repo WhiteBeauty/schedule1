@@ -250,7 +250,7 @@
 
         <div class="forms">
             <div class="card form-card" id="addKindPlanned" style="display:none;">
-                <form th:action="@{/my-tasks/planned}" th:object="${plannedRequest}" method="post" data-task-draft="planned"
+                <form th:action="@{/my-tasks/planned}" th:object="${plannedRequest}" method="post" enctype="multipart/form-data" data-task-draft="planned"
                       th:attr="data-owner=${meId},data-created-kind=${createdKind},data-renew-kind=${renewSubmissionKind},data-server-draft=${draftKind == 'planned'}">
                     <input type="hidden" name="requestId" th:value="${plannedSubmissionId}">
                     <p class="message error" th:if="${draftKind == 'planned'}" th:text="${importError}" role="alert"></p>
@@ -295,6 +295,17 @@
                         Описание (необязательно)
                         <textarea th:field="*{description}" th:id="'plannedDescription'" rows="2"></textarea>
                     </label>
+                    <div class="attachment-input">
+                        <label for="plannedAttachments">Фото и PDF к описанию
+                            <input id="plannedAttachments" type="file" name="attachments" multiple accept="image/jpeg,image/png,application/pdf">
+                        </label>
+                        <p class="task-note">JPEG, PNG, PDF. До 10 файлов, по 10 МБ, вместе до 20 МБ. Принятые вложения черновика хранятся 24 часа.</p>
+                        <input th:each="fileId : ${plannedRequest.attachmentIds}" type="hidden" name="attachmentIds" th:value="${fileId}">
+                        <p data-attachment-draft-count class="task-note"></p>
+                        <ul data-attachment-draft-list></ul>
+                        <button type="button" class="btn-muted" data-clear-attachment-drafts>Убрать сохранённые вложения</button>
+                        <p data-attachment-error class="message error" hidden></p>
+                    </div>
                     <label>
                         Приоритет (0 — низший, 7 — высший)
                         <select th:field="*{priority}" th:id="'plannedPriority'">
@@ -338,7 +349,7 @@
             </div>
 
             <div class="card form-card" id="addKindUrgent" style="display:none;">
-                <form th:action="@{/my-tasks/urgent}" th:object="${urgentRequest}" method="post" data-task-draft="urgent"
+                <form th:action="@{/my-tasks/urgent}" th:object="${urgentRequest}" method="post" enctype="multipart/form-data" data-task-draft="urgent"
                       th:attr="data-owner=${meId},data-created-kind=${createdKind},data-renew-kind=${renewSubmissionKind},data-server-draft=${draftKind == 'urgent'}">
                     <input type="hidden" name="requestId" th:value="${urgentSubmissionId}">
                     <p class="message error" th:if="${draftKind == 'urgent'}" th:text="${importError}" role="alert"></p>
@@ -367,6 +378,17 @@
                         Описание (необязательно)
                         <textarea th:field="*{description}" th:id="'urgentDescription'" rows="2"></textarea>
                     </label>
+                    <div class="attachment-input">
+                        <label for="urgentAttachments">Фото и PDF к описанию
+                            <input id="urgentAttachments" type="file" name="attachments" multiple accept="image/jpeg,image/png,application/pdf">
+                        </label>
+                        <p class="task-note">JPEG, PNG, PDF. До 10 файлов, по 10 МБ, вместе до 20 МБ. Принятые вложения черновика хранятся 24 часа.</p>
+                        <input th:each="fileId : ${urgentRequest.attachmentIds}" type="hidden" name="attachmentIds" th:value="${fileId}">
+                        <p data-attachment-draft-count class="task-note"></p>
+                        <ul data-attachment-draft-list></ul>
+                        <button type="button" class="btn-muted" data-clear-attachment-drafts>Убрать сохранённые вложения</button>
+                        <p data-attachment-error class="message error" hidden></p>
+                    </div>
                     <label>
                         Приоритет (0 — низший, 7 — высший)
                         <select th:field="*{priority}" th:id="'urgentPriority'">

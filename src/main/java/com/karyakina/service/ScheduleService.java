@@ -539,9 +539,19 @@ public class ScheduleService {
     }
 
     @Transactional
-    public void updateTask(Long id, String title, int durationMinutes, Integer durationMonths, LocalDateTime newStartTime,
-                            String department, int priority, String description, String backdateComment,
-                            Long currentUserId) {
+    public void updateTask(Long id, String title, int durationMinutes, Integer durationMonths,
+        LocalDateTime newStartTime, String department, int priority, String description,
+        String backdateComment, Long currentUserId) {
+        updateTask(id, title, durationMinutes, durationMonths, newStartTime, department, priority,
+            description, backdateComment, currentUserId, null);
+    }
+
+    @Transactional
+    public void updateTask(Long id, String title, int durationMinutes, Integer durationMonths,
+        LocalDateTime newStartTime, String department, int priority, String description,
+        String backdateComment, Long currentUserId, String changeComment) {
+        if (changeComment != null && changeComment.length() > 2000)
+            throw new IllegalArgumentException("Пояснение — не больше 2000 символов");
         SupportTask task = getTask(id);
         requireCanManage(task, currentUserId);
 
@@ -562,9 +572,8 @@ public class ScheduleService {
         task.setDescription(description);
 
         LocalDateTime originalStart = task.getStartTime();
-        LocalDateTime targetStart = (task.getType() == TaskType.PLANNED && newStartTime != null)
-                ? newStartTime
-                : originalStart;
+        LocalDateTime targetStart =
+            (task.getType() == TaskType.PLANNED && newStartTime != null) ? newStartTime : originalStart;
         // Только для плановых, и только если дату реально ДВИГАЮТ — у срочных
         // startTime всегда "сейчас" на момент создания и со временем неизбежно
         // оказывается в прошлом просто от течения времени; и если плановую
@@ -577,10 +586,13 @@ public class ScheduleService {
         }
         task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(targetStart, durationMinutes));
 
-        if (!previousContent.equals(TaskContent.of(task))) {
+        boolean contentChanged = !previousContent.equals(TaskContent.of(task));
+        if (contentChanged || changeComment != null && !changeComment.isBlank()) {
             User actor = actorOrNull(currentUserId);
-            task.markContentEdited(LocalDateTime.now(clock), actor == null ? null : actor.getUsername());
-            taskHistoryService.record(task, TaskHistoryAction.UPDATED, null, actor);
+            if (contentChanged)
+                task.markContentEdited(LocalDateTime.now(clock), actor == null ? null : actor.getUsername());
+            taskHistoryService.record(
+                task, TaskHistoryAction.UPDATED, changeComment == null ? null : changeComment.trim(), actor);
         }
         resolveOverlaps();
     }
