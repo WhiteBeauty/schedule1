@@ -12,7 +12,7 @@
 <div th:fragment="pageContent" class="app-content">
 
     <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
-    <a th:href="@{/performance(clock=${slaClock.name()})}">← Назад к статистике</a>
+    <a class="task-back" th:href="@{/performance}">← Назад к статистике</a>
 
     <section th:replace="~{fragments/sla-summary :: summary}"></section>
 
@@ -54,7 +54,7 @@
         <p>−0,25 за подтверждённую переделку. +0,10 за максимальный доступный приоритет, выполнение в срок
             и зачтённое качество. Начисления проверяются раз в минуту.</p>
         <p th:if="${#lists.isEmpty(performance.adjustments.entries)}">Начислений пока нет.</p>
-        <div class="table-scroll" th:if="${!#lists.isEmpty(performance.adjustments.entries)}">
+        <div class="table-scroll" data-searchable-table th:if="${!#lists.isEmpty(performance.adjustments.entries)}">
             <table>
                 <thead><tr><th>Дата</th><th>Заявка</th><th>Баллы</th><th>Основание</th><th>Состояние</th><th th:if="${isAdmin}">Действие</th></tr></thead>
                 <tbody><tr th:each="entry : ${performance.adjustments.entries}" th:with="record=${entry.adjustment}">
@@ -78,14 +78,14 @@
         </div>
     </details>
 
-    <details class="statistics-section" open>
+    <details class="statistics-section">
     <summary>Какие заявки вошли в коэффициент</summary>
     <p>Для новых назначений приоритет и допуск сохранены на момент взятия.
         У старых записей использован текущий приоритет заявки и исходный допуск 7.
         Для недоступной старой заявки без снимка применяется вес 1.</p>
     <p>Просрочка считается в часах подтверждённых смен. Открытая просроченная заявка также влияет на оценку сроков.
         Оценка срока одной заявки равна 2 в степени −h/16, где h — рабочие часы просрочки.</p>
-    <div class="card table-scroll">
+    <div class="card table-scroll" data-searchable-table>
         <table>
             <thead><tr><th>№</th><th>Заявка</th><th>Приоритет / допуск</th><th>Вес</th><th>Просрочка, рабочих часов</th>
                 <th>Оценка срока</th><th>Оценка качества</th><th>Учёт качества</th><th>Поощрение</th></tr></thead>
@@ -111,9 +111,9 @@
 
     </details>
 
-    <details class="statistics-section" open>
+    <details class="statistics-section">
     <summary>Что сделано</summary>
-    <div class="card table-scroll">
+    <div class="card table-scroll" data-searchable-table>
         <table>
             <thead>
             <tr>
@@ -128,14 +128,14 @@
             </tr>
             </thead>
             <tbody>
-            <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.title}|">
+            <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.displayTitle}|">
                 <td class="task-number" th:text="${task.number} ?: '—'"></td>
                 <td>
                     <span class="badge"
                           th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
                           th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                 </td>
-                <td><span th:text="${task.title}"></span> <span th:if="${task.completedOutsideShift == true}" class="badge badge-breach">Вне смены</span>
+                <td><span th:text="${task.displayTitle}"></span> <span th:if="${task.completedOutsideShift == true}" class="badge badge-breach">Вне смены</span>
                     <a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='performance')}">Открыть</a></td>
                 <td>
                     <span class="priority-badge">

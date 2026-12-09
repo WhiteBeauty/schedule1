@@ -69,7 +69,7 @@
             <thead><tr><th>Заявка</th><th>Отдел</th><th>Действие</th></tr></thead>
             <tbody>
             <tr th:each="task : ${duplicateTasks}" class="task-row" tabindex="0">
-                <td th:text="${task.title}"></td><td th:text="${task.department}"></td>
+                <td th:text="${task.displayTitle}"></td><td th:text="${task.department}"></td>
                 <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='/my-tasks?tab=duplicates')}">Открыть</a></td>
             </tr>
             <tr th:if="${#lists.isEmpty(duplicateTasks)}"><td colspan="3">Дублей нет</td></tr>
@@ -97,7 +97,7 @@
                 </thead>
                 <tbody>
                 <tr class="task-row" tabindex="0" th:each="task, iter : ${activeTasks}" th:id="'task-row-' + ${task.id}"
-                    th:attr="aria-label=|Открыть заявку ${task.title}|">
+                    th:attr="aria-label=|Открыть заявку ${task.displayTitle}|">
                     <td class="task-number" th:text="${task.number} ?: '—'"></td>
                     <td>
                         <span class="badge"
@@ -105,7 +105,7 @@
                               th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                     </td>
                     <td>
-                        <span th:text="${task.title}"></span>
+                        <span th:text="${task.displayTitle}"></span>
                         <span th:if="${task.status.name() == 'ASSIGNED' and task.completionDeadline != null and task.completionDeadline.isBefore(scheduleNow)}"
                               class="badge badge-breach">Просрочена</span>
                         <div th:if="${task.description}" style="font-size:12px;color:var(--muted);margin-top:2px;" th:text="${task.description}"></div>
@@ -137,7 +137,8 @@
                     <td th:if="${!isOperator}" th:text="${task.operatorUsername} ?: '—'"></td>
                     <td th:if="${isOperator}" th:text="${task.createdByUsername} ?: '—'"></td>
                     <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
-                    <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td><span th:text="${task.completionDeadline != null ? #temporals.format(task.completionDeadline, 'dd.MM.yyyy HH:mm') : '—'}"></span><br>
+                        <span th:replace="~{fragments/deadline-countdown :: countdown(${task})}"></span></td>
                     <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from=${activeTab == 'due-soon' ?
                      'mytasks-due-soon' : 'mytasks'})}">Открыть</a></td>
                 </tr>
@@ -168,20 +169,21 @@
                 </thead>
                 <tbody>
                 <tr class="task-row" tabindex="0" th:each="task, iter : ${completedTasks}"
-                    th:id="'task-row-' + ${task.id}" th:attr="aria-label=|Открыть заявку ${task.title}|">
+                    th:id="'task-row-' + ${task.id}" th:attr="aria-label=|Открыть заявку ${task.displayTitle}|">
                     <td class="task-number" th:text="${task.number} ?: '—'"></td>
                     <td>
                         <span class="badge"
                               th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
                               th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                     </td>
-                    <td><span th:text="${task.title}"></span>
+                    <td><span th:text="${task.displayTitle}"></span>
                         <span th:if="${task.completedOutsideShift == true}" class="badge badge-breach">Вне смены</span></td>
                     <td th:text="${task.department} ?: '—'"></td>
                     <td th:text="${task.priority}"></td>
                     <td th:if="${isOperator}" th:text="${task.complexity} ?: '—'"></td>
                     <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
-                    <td th:text="${#temporals.format(task.endTime, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td><span th:text="${task.completionDeadline != null ? #temporals.format(task.completionDeadline, 'dd.MM.yyyy HH:mm') : '—'}"></span><br>
+                        <span th:replace="~{fragments/deadline-countdown :: countdown(${task})}"></span></td>
                     <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></td>
                     <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='mytasks-completed')}">Открыть</a></td>
                 </tr>

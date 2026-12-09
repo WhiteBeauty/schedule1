@@ -18,7 +18,7 @@
         <div class="table-scroll"><table>
             <thead><tr><th>Заявка</th><th>Начало</th><th>Исполнитель</th><th>Проверка</th><th>Действие</th></tr></thead>
             <tbody><tr th:each="task : ${row.tasks}">
-                <td th:text="|${task.title} №${task.number ?: '—'}|"></td>
+                <td th:text="|${task.displayTitle} №${task.number ?: '—'}|"></td>
                 <td class="score-number" th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                 <td th:text="${task.operatorUsername ?: 'В общем списке'}"></td>
                 <td><a th:href="@{/schedule/{id}/edit(id=${task.id})}">Открыть карточку</a></td>

@@ -39,21 +39,9 @@
 
     <div class="card form-card">
         <strong>SLA завершения</strong>
-        <p>Отклонение считается от планового окончания заявки до её фактического завершения.
-            Режим смен учитывает только часы подтверждённых смен. Для дней без отметок результат не выводится.
-            Любое положительное отклонение в выбранном режиме считается просрочкой. Допуска нет.
-            Настройка задаёт исходный режим статистики; оператор и администратор могут переключить его для просмотра.</p>
-        <form th:action="@{/admin/settings/sla}" method="post">
-            <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-            <label>
-                Время для расчёта
-                <select name="slaClock" required>
-                    <option th:each="clock : ${slaClocks}" th:value="${clock.name()}"
-                            th:text="${clock.label}" th:selected="${clock == slaClock}"></option>
-                </select>
-            </label>
-            <button type="submit">Сохранить</button>
-        </form>
+        <p>SLA считается по календарному времени от срока заявки до её завершения либо текущего момента.
+            Без допустимой просрочки. Отметки смен не меняют SLA.</p>
+        <a th:href="@{/performance}" class="btn btn-muted">Открыть статистику SLA</a>
     </div>
 
     </div>

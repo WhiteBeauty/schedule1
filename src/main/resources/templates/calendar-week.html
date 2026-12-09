@@ -35,7 +35,7 @@
                 <div class="time"
                      th:text="${task.durationMonths != null or task.durationMinutes >= 1440 ? task.durationLabel :
                          #temporals.format(task.startTime, 'HH:mm') + '–' + #temporals.format(task.endTime, 'HH:mm')}"></div>
-                <div th:text="|№${task.number} · ${task.title}|"></div>
+                <div th:text="|№${task.number} · ${task.displayTitle}|"></div>
                 <span class="badge badge-breach" th:if="${task.status.name() == 'ASSIGNED' and task.completionDeadline.isBefore(calendarNow)}">Просрочена</span>
                 <div style="opacity:.7;" th:text="${task.operatorUsername}"></div>
             </a>

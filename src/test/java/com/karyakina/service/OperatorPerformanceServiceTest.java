@@ -408,7 +408,7 @@ class OperatorPerformanceServiceTest {
     }
 
     @Test
-    void completionSlaSwitchesFromCalendarToConfirmedHoursAndRequiresAttendanceMarks() {
+    void legacyShiftModeUsesCalendarRegardlessOfAttendance() {
         User operator = newOperator("sla");
         LocalDateTime due = baseTime.toLocalDate().atTime(15, 0);
         SupportTask task = new SupportTask("Расчёт SLA", TaskType.PLANNED, due.minusHours(1), 60);
@@ -430,12 +430,12 @@ class OperatorPerformanceServiceTest {
         evidence.setShift(operator.getId(), due.plusDays(2).toLocalDate(), OperatorShift.Status.PRESENT,
                 LocalTime.of(8, 0), LocalTime.of(12, 0));
         var incomplete = performanceService.computeFor(operator.getId());
-        assertEquals(0, incomplete.measuredCount());
-        assertNull(incomplete.sla().results().get(task.getId()).minutes());
+        assertEquals(1, incomplete.measuredCount());
+        assertEquals(44 * 60L, incomplete.sla().results().get(task.getId()).minutes());
 
         evidence.setShift(operator.getId(), due.plusDays(1).toLocalDate(), OperatorShift.Status.SICK, null, null);
         var shifts = performanceService.computeFor(operator.getId());
-        assertEquals(240L, shifts.sla().results().get(task.getId()).minutes());
+        assertEquals(44 * 60L, shifts.sla().results().get(task.getId()).minutes());
         assertEquals(1, shifts.overdueCount());
 
         settings.setCompletionSla(SlaClock.OPERATOR_SHIFTS);

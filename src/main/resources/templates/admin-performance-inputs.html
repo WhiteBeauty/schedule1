@@ -21,7 +21,7 @@
         <form th:if="${!#lists.isEmpty(freeTasks)}" th:action="@{/admin/performance-inputs/assign}" method="post">
             <input type="hidden" name="operatorId" th:value="${selected.id}">
             <label>Свободная заявка <select name="taskId">
-                <option th:each="task : ${freeTasks}" th:value="${task.id}" th:text="|${task.number ?: '—'} · ${task.title}|"></option>
+                <option th:each="task : ${freeTasks}" th:value="${task.id}" th:text="|${task.number ?: '—'} · ${task.displayTitle}|"></option>
             </select></label>
             <button type="submit">Назначить</button>
         </form>

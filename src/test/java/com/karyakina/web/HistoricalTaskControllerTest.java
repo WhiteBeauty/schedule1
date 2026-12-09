@@ -103,7 +103,7 @@ class HistoricalTaskControllerTest {
                         .param("slaClock", "OPERATOR_SHIFTS")
                         .param("stageCompletionDeviationTargetHours", "1000"))
                 .andExpect(redirectedUrl("/admin/settings"));
-        assertEquals(SlaClock.OPERATOR_SHIFTS, settings.slaSettings(null).clock());
+        assertEquals(SlaClock.CALENDAR, settings.slaSettings(null).clock());
         mvc.perform(get("/admin/settings").session(session))
                 .andExpect(content().string(not(containsString("name=\"stageCompletionDeviationTargetHours\""))));
         mvc.perform(get("/performance").session(session))

@@ -85,7 +85,7 @@
             </tr>
             </thead>
             <tbody id="taskListBody">
-            <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.title}|">
+            <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.displayTitle}|">
                 <td class="task-number" th:text="${task.number} ?: '—'"></td>
                 <td>
                     <span class="badge"
@@ -93,7 +93,7 @@
                           th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                 </td>
                 <td>
-                    <span th:text="${task.title}"></span>
+                    <span th:text="${task.displayTitle}"></span>
                     <div th:if="${task.description}" style="font-size:12px;color:var(--muted);margin-top:2px;" th:text="${task.description}"></div>
                 </td>
                 <td th:text="${task.department} ?: '—'"></td>

@@ -296,7 +296,7 @@ class SupportTaskControllerTest {
     }
 
     @Test
-    void adminAssignsFreeTaskWithoutResponseDeadlineAndCanChangeSlaClock() throws Exception {
+    void adminAssignsFreeTaskWithoutResponseDeadlineAndLegacySlaLinkUsesCalendar() throws Exception {
         String title = "Срочная для назначения";
         String body = mockMvc.perform(post("/api/tasks/urgent")
                         .header("Authorization", "Bearer " + token).contentType("application/json")
@@ -336,14 +336,14 @@ class SupportTaskControllerTest {
                         .header("Authorization", "Bearer " + operatorToken)).andExpect(status().isOk());
         mockMvc.perform(get("/performance/" + operatorId).session(operator))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Отмеченные смены оператора")))
-                .andExpect(content().string(containsString("Нет данных")));
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Отмеченные смены оператора"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">Нет данных</span>"))));
         mockMvc.perform(get("/performance/" + operatorId).param("clock", "CALENDAR").session(operator))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("clock=CALENDAR")))
+                .andExpect(content().string(containsString("Календарное время")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">Нет данных</span>"))));
         mockMvc.perform(get("/performance/" + operatorId).session(operator))
-                .andExpect(content().string(containsString(">Нет данных</span>")));
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(">Нет данных</span>"))));
     }
 
     @Test

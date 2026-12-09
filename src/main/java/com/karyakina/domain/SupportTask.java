@@ -81,6 +81,18 @@ public class SupportTask {
     public void placementSucceeded() { placementFailure = null; }
 
     private String title;
+    private LocalDateTime contentEditedAt;
+    private String contentEditedBy;
+
+    public LocalDateTime getContentEditedAt() { return contentEditedAt; }
+    public String getContentEditedBy() { return contentEditedBy; }
+    @Transient
+    public String getDisplayTitle() { return title + (contentEditedAt == null ? "" : " (изм.)"); }
+    public void markContentEdited(LocalDateTime at, String username) {
+        contentEditedAt = at;
+        contentEditedBy = username;
+    }
+
 
     @Enumerated(EnumType.STRING)
     private TaskType type;

@@ -1,0 +1,54 @@
+T<section xmlns:th="http://www.thymeleaf.org" th:fragment="overview" class="card sla-panel">
+    <h2>Общий SLA по всем заявкам</h2>
+    <p>Без допустимой просрочки. Учитывается календарный срок, независимо от исполнителя.
+        Отменённые, отклонённые, удалённые и подтверждённые дубли исключены.</p>
+    <p th:if="${overallSla.total() == 0}">Заявок для расчёта пока нет.</p>
+    <div class="sla-bar" aria-hidden="true" th:if="${overallSla.total() > 0}">
+        <span class="sla-within" th:if="${!#lists.isEmpty(overallSla.completedOnTime)}"
+              th:style="|flex-grow:${#lists.size(overallSla.completedOnTime)}|"></span>
+        <span class="sla-late" th:if="${!#lists.isEmpty(overallSla.completedLate)}"
+              th:style="|flex-grow:${#lists.size(overallSla.completedLate)}|"></span>
+        <span class="sla-open-overdue" th:if="${!#lists.isEmpty(overallSla.openOverdue)}"
+              th:style="|flex-grow:${#lists.size(overallSla.openOverdue)}|"></span>
+        <span class="sla-open-within" th:if="${!#lists.isEmpty(overallSla.openWithinDeadline)}"
+              th:style="|flex-grow:${#lists.size(overallSla.openWithinDeadline)}|"></span>
+        <span class="sla-unknown" th:if="${!#lists.isEmpty(overallSla.unknown)}"
+              th:style="|flex-grow:${#lists.size(overallSla.unknown)}|"></span>
+    </div>
+    <div class="sla-groups">
+        <div th:replace="~{fragments/overall-sla :: group('Завершены в срок', ${overallSla.completedOnTime}, 'sla-within')}"></div>
+        <div th:replace="~{fragments/overall-sla :: group('Завершены с просрочкой', ${overallSla.completedLate}, 'sla-late')}"></div>
+        <div th:replace="~{fragments/overall-sla :: group('Открытые просроченные', ${overallSla.openOverdue}, 'sla-open-overdue')}"></div>
+        <div th:replace="~{fragments/overall-sla :: group('Открытые в пределах срока', ${overallSla.openWithinDeadline}, 'sla-open-within')}"></div>
+        <div th:replace="~{fragments/overall-sla :: group('Нет данных о сроке или завершении', ${overallSla.unknown}, 'sla-unknown')}"></div>
+    </div>
+</section>
+<details xmlns:th="http://www.thymeleaf.org" th:fragment="group(title, rows, color)" class="sla-group"
+         data-searchable-table>
+    <summary><span class="sla-dot" th:classappend="${color}"></span><span th:text="${title}"></span>
+        <strong th:text="${#lists.size(rows)}"></strong></summary>
+    <div th:if="${!#lists.isEmpty(rows)}" class="table-scroll">
+        <table>
+            <thead>
+            <tr>
+                <th>Заявка</th>
+                <th>Состояние</th>
+                <th>Срок</th>
+                <th>Завершена</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="task : ${rows}" class="task-row" tabindex="0">
+                <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from='/performance')}"
+                       th:text="${task.displayTitle}"></a></td>
+                <td th:text="${task.status.label}"></td>
+                <td th:attr="data-sort-value=${task.completionDeadline}"
+                    th:text="${task.completionDeadline != null ? #temporals.format(task.completionDeadline, 'dd.MM.yyyy HH:mm') : '—'}"></td>
+                <td th:attr="data-sort-value=${task.completedAt}"
+                    th:text="${task.completedAt != null ? #temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm') : '—'}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <p th:if="${#lists.isEmpty(rows)}">В этой группе нет заявок.</p>
+</details>

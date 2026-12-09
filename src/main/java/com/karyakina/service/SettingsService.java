@@ -69,24 +69,19 @@ public class SettingsService {
         setInt(OPERATOR_LIMIT_LOOKBACK_DAYS_KEY, days);
     }
 
-    public SlaClock getSlaClock() {
-        return repository.findById(SLA_CLOCK_KEY).map(AppSetting::getValue)
-                .filter(SlaClock.OPERATOR_SHIFTS.name()::equals).map(value -> SlaClock.OPERATOR_SHIFTS)
-                .orElse(SlaClock.CALENDAR);
-    }
+    // Старое значение sla.clock сохраняется в БД для совместимости, но не влияет на расчёт.
+    public SlaClock getSlaClock() { return SlaClock.CALENDAR; }
 
     public SlaSettings slaSettings(SlaClock requestedClock) {
-        return new SlaSettings(requestedClock != null ? requestedClock : getSlaClock());
+        return new SlaSettings(SlaClock.CALENDAR);
     }
 
     public record SlaSettings(SlaClock clock) {}
 
     @Transactional
     public void setCompletionSla(SlaClock clock) {
-        if (clock == null) {
-            throw new IllegalArgumentException("Выберите время для расчёта SLA");
-        }
-        setValue(SLA_CLOCK_KEY, clock.name());
+        if (clock == null) throw new IllegalArgumentException("Выберите время для расчёта SLA");
+        setValue(SLA_CLOCK_KEY, SlaClock.CALENDAR.name());
     }
 
     private int parseOrDefault(String value, int defaultValue) {

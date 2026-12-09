@@ -1,0 +1,4 @@
+<span xmlns:th="http://www.thymeleaf.org" th:fragment="countdown(task)"
+      th:with="countdown=${@deadlineView.forTask(task)}" class="deadline-countdown"
+      th:attr="data-deadline-seconds=${countdown.seconds},data-deadline-running=${countdown.running},data-state=${countdown.state}"
+      th:text="${countdown.label}"></span>

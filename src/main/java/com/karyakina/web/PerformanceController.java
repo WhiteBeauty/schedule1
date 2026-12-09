@@ -29,14 +29,17 @@ public class PerformanceController {
     private final OperatorPerformanceService performanceService;
     private final UserRepository userRepository;
     private final SettingsService settings;
+    private final com.karyakina.service.OverallSlaService overallSla;
     private final com.karyakina.service.PerformanceAdjustmentService adjustments;
 
     public PerformanceController(OperatorPerformanceService performanceService, UserRepository userRepository, SettingsService settings,
-                                 com.karyakina.service.PerformanceAdjustmentService adjustments) {
+                                 com.karyakina.service.PerformanceAdjustmentService adjustments,
+                                 com.karyakina.service.OverallSlaService overallSla) {
         this.performanceService = performanceService;
         this.userRepository = userRepository;
         this.settings = settings;
         this.adjustments = adjustments;
+        this.overallSla = overallSla;
     }
 
     @GetMapping
@@ -47,6 +50,7 @@ public class PerformanceController {
         model.addAttribute("isAdmin", isAdmin);
 
         if (isAdmin) {
+            model.addAttribute("overallSla", overallSla.forAdministrator());
             var operators = performanceService.computeAll(slaOptions);
             model.addAttribute("operators", operators);
             model.addAttribute("slaSummary", CompletionSla.Summary.of(operators.stream()
@@ -106,7 +110,7 @@ public class PerformanceController {
     private SettingsService.SlaSettings addSlaOptions(Model model, SlaClock clock, String path) {
         var options = settings.slaSettings(clock);
         model.addAttribute("slaClock", options.clock());
-        model.addAttribute("slaClocks", SlaClock.values());
+        model.addAttribute("slaClocks", new SlaClock[]{SlaClock.CALENDAR});
         model.addAttribute("slaPath", path);
         return options;
     }

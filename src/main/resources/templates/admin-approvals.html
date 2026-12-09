@@ -32,14 +32,14 @@
             </tr>
             </thead>
             <tbody>
-            <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.title}|">
+            <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.displayTitle}|">
                 <td class="task-number" th:text="${task.number} ?: '—'"></td>
                 <td>
                     <span class="badge"
                           th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
                           th:text="${task.type.name() == 'URGENT'} ? 'Срочная' : 'Плановая'"></span>
                 </td>
-                <td th:text="${task.title}"></td>
+                <td th:text="${task.displayTitle}"></td>
                 <td th:text="${task.department} ?: '—'"></td>
                 <td>
                     <span class="priority-badge">

@@ -23,7 +23,7 @@
             <tbody>
             <tr th:each="task : ${queuedTasks}">
                 <td><a th:href="@{/schedule/{id}/edit(id=${task.id},from='/placement-queue')}"
-                       th:text="|№${task.number} — ${task.title}|"></a></td>
+                       th:text="|№${task.number} — ${task.displayTitle}|"></a></td>
                 <td th:text="${task.addressedToUsername}"></td>
                 <td th:text="${task.placementFailure}"></td>
                 <td>

@@ -46,7 +46,7 @@
                        th:classappend="(${task.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${task.status.name() == 'DONE'} ? ' task-done' : '')
                        + (${task.status.name() == 'ASSIGNED' and task.completionDeadline.isBefore(calendarNow)} ? ' task-overdue' : '')"
                        th:href="@{/schedule/{id}/edit(id=${task.id}, from='month', date=${monthAnchor})}"
-                       th:text="${#temporals.format(task.startTime, 'HH:mm')} + ' ' + ${task.title}"></a>
+                       th:text="${#temporals.format(task.startTime, 'HH:mm')} + ' ' + ${task.displayTitle}"></a>
                 </td>
             </tr>
             </tbody>

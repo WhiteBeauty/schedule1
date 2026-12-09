@@ -550,6 +550,7 @@ public class ScheduleService {
         validatePriority(priority);
         validateDepartment(department);
 
+        TaskContent previousContent = TaskContent.of(task);
         task.setTitle(title);
         task.setDurationMinutes(durationMinutes);
         task.setDurationMonths(durationMonths);
@@ -576,7 +577,11 @@ public class ScheduleService {
         }
         task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(targetStart, durationMinutes));
 
-        taskHistoryService.record(task, TaskHistoryAction.UPDATED, null, actorOrNull(currentUserId));
+        if (!previousContent.equals(TaskContent.of(task))) {
+            User actor = actorOrNull(currentUserId);
+            task.markContentEdited(LocalDateTime.now(clock), actor == null ? null : actor.getUsername());
+            taskHistoryService.record(task, TaskHistoryAction.UPDATED, null, actor);
+        }
         resolveOverlaps();
     }
 
@@ -695,6 +700,7 @@ public class ScheduleService {
             throw new IllegalArgumentException("Повысить срочность можно для активной плановой заявки с близким сроком");
         }
         task.setType(TaskType.URGENT);
+        task.markContentEdited(LocalDateTime.now(clock), actor.getUsername());
         task.setRequestedAt(LocalDateTime.now(clock));
         taskHistoryService.record(task, TaskHistoryAction.UPDATED, "Заявка переведена в срочные", actor);
     }
@@ -1118,4 +1124,12 @@ public class ScheduleService {
             }
         }
     }
+    private record TaskContent(String title, int durationMinutes, Integer durationMonths,
+                               LocalDateTime start, String department, int priority, String description) {
+        static TaskContent of(SupportTask task) {
+            return new TaskContent(task.getTitle(), task.getDurationMinutes(), task.getDurationMonths(),
+                    task.getStartTime(), task.getDepartment(), task.getPriority(), task.getDescription());
+        }
+    }
+
 }

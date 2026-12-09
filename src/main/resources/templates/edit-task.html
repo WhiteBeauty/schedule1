@@ -54,7 +54,11 @@
                     <strong th:text="${#temporals.format(task.reportedCompletedAt, 'dd.MM.yyyy HH:mm')}"></strong>.
                     Для статистики используются указанные даты работы.
                 </p>
-                <h1 class="task-title" th:text="${task.title}"></h1>
+                <h1 class="task-title" th:text="${task.displayTitle}"></h1>
+                <p class="task-note" th:if="${task.contentEditedAt != null}">
+                    Изменена <time th:text="${#temporals.format(task.contentEditedAt, 'dd.MM.yyyy HH:mm')}"></time>
+                    <span th:if="${task.contentEditedBy != null}" th:text="| · ${task.contentEditedBy}|"></span>
+                </p>
                 <dl class="task-detail-meta">
                     <div>
                         <dt>Автор</dt>

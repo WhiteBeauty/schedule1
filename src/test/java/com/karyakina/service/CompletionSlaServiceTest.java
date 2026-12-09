@@ -16,7 +16,7 @@ import static org.mockito.Mockito.*;
 
 class CompletionSlaServiceTest {
     private final OperatorShiftRepository shifts = mock(OperatorShiftRepository.class);
-    private final CompletionSlaService sla = new CompletionSlaService(shifts);
+    private final CompletionSlaService sla = new CompletionSlaService();
     private final LocalDateTime due = LocalDateTime.of(2026, 11, 21, 12, 0);
 
     @Test
@@ -32,17 +32,10 @@ class CompletionSlaServiceTest {
     }
 
     @Test
-    void shiftClockCountsOnlyRecordedWorkingTimeWithoutGracePeriod() {
-        OperatorShift shift = new OperatorShift(1L, due.toLocalDate());
-        shift.update(OperatorShift.Status.PRESENT, LocalTime.of(8, 0), LocalTime.of(16, 0));
-        when(shifts.findAllByOperatorIdOrderByWorkDateDesc(1L)).thenReturn(List.of(shift));
+    void oldShiftModeAlwaysUsesCalendarTimeWithoutAttendance() {
         assertTrue(result(due.plusSeconds(1), SlaClock.OPERATOR_SHIFTS).breached());
-        assertFalse(result(due, SlaClock.OPERATOR_SHIFTS).breached());
-
-        shift.update(OperatorShift.Status.DAY_OFF, null, null);
-        assertFalse(result(due.plusHours(1), SlaClock.OPERATOR_SHIFTS).breached());
-        when(shifts.findAllByOperatorIdOrderByWorkDateDesc(1L)).thenReturn(List.of());
-        assertNull(result(due.plusHours(1), SlaClock.OPERATOR_SHIFTS).minutes());
+        assertEquals(60L, result(due.plusHours(1), SlaClock.OPERATOR_SHIFTS).minutes());
+        verifyNoInteractions(shifts);
     }
 
     private com.karyakina.dto.CompletionSla.Result result(LocalDateTime finished, SlaClock clock) {

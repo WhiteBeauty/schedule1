@@ -16,9 +16,10 @@
     <p>Коэффициент от 0 до 8 учитывает сроки и качество закрытия. При малой выборке оценка предварительная.</p>
     <p th:if="${isAdmin}"><a th:href="@{/admin/performance-inputs}">Назначения и проверки качества</a></p>
 
-    <section th:replace="~{fragments/sla-summary :: summary}"></section>
+    <section th:if="${isAdmin}"><div th:replace="~{fragments/overall-sla :: overview}"></div></section>
+    <section th:unless="${isAdmin}"><div th:replace="~{fragments/sla-summary :: summary}"></div></section>
 
-    <div th:if="${isAdmin}" class="card table-scroll">
+    <div th:if="${isAdmin}" class="card table-scroll" data-searchable-table>
         <table>
             <thead>
             <tr>
