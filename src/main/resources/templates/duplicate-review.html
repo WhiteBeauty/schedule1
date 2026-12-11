@@ -1,0 +1,7 @@
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/main :: page('duplicates',~{::top},~{::right},~{::content})}"><body>
+<div th:fragment="top" class="topbar-left"><span>Проверка совпадений</span></div><div th:fragment="right"></div>
+<div th:fragment="content" class="app-content"><p>Здесь собраны заявки одного отдела для ручной сверки. Один отдел не означает одну проблему. Подтверждение и выбор основной — в карточке заявки.</p>
+<p th:if="${#maps.isEmpty(duplicateGroups)}">Отделов с несколькими заявками пока нет.</p>
+<details class="card duplicate-group" th:each="group : ${duplicateGroups}" open><summary th:text="|${group.key} · ${#lists.size(group.value)} заявок|"></summary>
+<table><thead><tr><th>Заявка</th><th>Отдел</th><th>Состояние</th><th>Исполнитель</th></tr></thead><tbody><tr class="task-row" tabindex="0" th:each="task : ${group.value}">
+<td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id},from='/admin/duplicates')}" th:text="|№${task.number ?: '—'} ${task.displayTitle}|"></a></td><td th:text="${task.department}"></td><td th:text="${task.status.label}"></td><td th:text="${task.operatorUsername ?: '—'}"></td></tr></tbody></table></details></div></body></html>

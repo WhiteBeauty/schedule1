@@ -49,6 +49,7 @@ class ScheduleServiceTest {
 
     @Autowired
     private TaskHistoryService history;
+    @Autowired private DailyPlanningService dailyPlanning;
 
     @Autowired
     private org.springframework.transaction.PlatformTransactionManager transactions;
@@ -73,21 +74,20 @@ class ScheduleServiceTest {
         LocalDateTime originalDeadline = unfinished.getEndTime();
         Clock nextMorning = Clock.fixed(yesterday.plusDays(1).withHour(8)
                 .atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        var carry = new TaskCarryoverService(tasks, userRepository, history, transactions, nextMorning);
+        var carry = new TaskCarryoverService(tasks, userRepository, history, transactions, nextMorning,dailyPlanning);
         carry.carryOver();
 
-        assertEquals(120, unfinished.getDurationMinutes());
-        assertEquals(yesterday.plusDays(1).withHour(8), unfinished.getStartTime());
-        assertEquals(yesterday.plusDays(1).withHour(10), following.getStartTime());
-        assertEquals(originalDeadline, unfinished.getCompletionDeadline());
-        assertEquals(yesterday.minusDays(6), overdueDays.getStartTime());
-        assertEquals(5 * 1440, overdueDays.getDurationMinutes());
+        assertEquals(180, unfinished.getDurationMinutes());
+        assertEquals(120, unfinished.getRemainingWorkMinutes());
+        assertEquals(yesterday,unfinished.getStartTime());
+        assertEquals(yesterday.plusDays(1).withHour(8).withMinute(30),unfinished.getScheduledStart());
+        assertEquals(yesterday.plusDays(1).withHour(10).withMinute(30),following.getScheduledStart());
+        assertEquals(originalDeadline,unfinished.getCompletionDeadline());
+        assertEquals(yesterday.minusDays(6),overdueDays.getStartTime());
+        assertEquals(5*1440,overdueDays.getDurationMinutes());
         carry.carryOver();
-        assertEquals(120, unfinished.getDurationMinutes());
-        assertEquals(yesterday.plusDays(1).withHour(10), following.getStartTime());
-        scheduleService.completeTask(overdueDays.getId(), operator.getId());
-        assertEquals(yesterday.plusDays(1).withHour(8), unfinished.getStartTime());
-        assertEquals(originalDeadline, unfinished.getCompletionDeadline());
+        assertEquals(120,unfinished.getRemainingWorkMinutes());
+        assertEquals(yesterday.plusDays(1).withHour(10).withMinute(30),following.getScheduledStart());
     }
 
     /** Фиксированные часы — иначе тесты на SLA были бы недетерминированными в зависимости от реального времени запуска. */

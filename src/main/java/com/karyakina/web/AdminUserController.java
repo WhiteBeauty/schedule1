@@ -54,6 +54,13 @@ public class AdminUserController {
         return "redirect:/admin/users";
     }
 
+    @PostMapping("/{id}/work-schedule")
+    public String workSchedule(@PathVariable Long id,@RequestParam(defaultValue="false") boolean partTime,
+            @RequestParam java.time.LocalTime start,@RequestParam java.time.LocalTime end,RedirectAttributes flash){
+        try{userAdminService.setWorkSchedule(id,partTime,start,end);flash.addFlashAttribute("settingsMessage","Рабочее время сохранено");}
+        catch(IllegalArgumentException ex){flash.addFlashAttribute("settingsError",ex.getMessage());}
+        return "redirect:/admin/users";
+    }
     @GetMapping
     public String usersPage(Model model, Authentication authentication) {
         model.addAttribute("promotionOffers", promotions.offers());

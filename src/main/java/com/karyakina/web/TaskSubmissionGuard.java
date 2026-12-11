@@ -20,13 +20,13 @@ final class TaskSubmissionGuard {
     private record Snapshot(String title, String department, String description, int duration,
         RecurrenceUnit durationUnit, LocalDateTime start, LocalDateTime completed, String backdateComment,
         int priority, Long operator, boolean recurring, int interval, RecurrenceUnit recurrenceUnit,
-        String attachments) implements Serializable {
+        String attachments,Integer estimate,LocalDateTime due) implements Serializable {
         static Snapshot of(TaskRequest request) {
             return new Snapshot(request.getTitle(), request.getDepartment(), request.getDescription(),
                 request.getDurationMinutes(), request.getDurationUnit(), request.getStartTime(),
                 request.getCompletedAt(), request.getBackdateComment(), request.getPriority(),
                 request.getAddressedToId(), request.isRecurring(), request.getIntervalAmount(),
-                request.getRecurrenceUnit(), fingerprint(request));
+                request.getRecurrenceUnit(), fingerprint(request),request.getEstimatedWorkMinutes(),request.getCompletionDueAt());
         }
     }
     private static String fingerprint(TaskRequest request) {

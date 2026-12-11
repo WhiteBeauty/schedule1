@@ -19,6 +19,7 @@ import java.time.LocalTime;
 public class PerformanceEvidenceController {
     private final PerformanceEvidenceService evidence;
     private final ScheduleService schedule;
+    private final com.karyakina.service.AbsenceReturnService returns;
     private final com.karyakina.service.ShiftQueryService shiftQuery;
     private final UserRepository users;
     private final java.time.Clock clock;
@@ -26,13 +27,14 @@ public class PerformanceEvidenceController {
 
     public PerformanceEvidenceController(PerformanceEvidenceService evidence, ScheduleService schedule,
                                          UserRepository users, java.time.Clock clock, com.karyakina.service.OperatorAbsenceService absences,
-                                         com.karyakina.service.ShiftQueryService shiftQuery) {
+                                         com.karyakina.service.ShiftQueryService shiftQuery,com.karyakina.service.AbsenceReturnService returns) {
         this.evidence = evidence;
         this.schedule = schedule;
         this.users = users;
         this.clock = clock;
         this.absences = absences;
         this.shiftQuery = shiftQuery;
+        this.returns=returns;
     }
 
     @GetMapping("/admin/performance-inputs")
@@ -71,6 +73,8 @@ public class PerformanceEvidenceController {
         addShiftList(model,selected!=null?selected.getId():null,q,status,from,to,order,false);
         model.addAttribute("absenceWarning", selected != null ? schedule.absenceWarning(selected.getId()) : null);
         model.addAttribute("today", LocalDate.now(clock));
+        model.addAttribute("returnRequests",returns.pending());
+        model.addAttribute("returnAdmin",true);
         return "admin-shifts";
     }
 
@@ -81,6 +85,7 @@ public class PerformanceEvidenceController {
             @RequestParam(defaultValue="desc") String order,Model model,Authentication auth){
         User me=currentUser(auth);
         if(me.getRole()!=User.Role.OPERATOR) throw new org.springframework.security.access.AccessDeniedException("Доступно оператору");
+        model.addAttribute("returnRequests",returns.own(me.getId()));model.addAttribute("returnAdmin",false);model.addAttribute("today",LocalDate.now(clock));
         model.addAttribute("selected",me);model.addAttribute("shiftStatuses",OperatorShift.Status.values());
         addShiftList(model,me.getId(),q,status,from,to,order,true);return "my-shifts";
     }

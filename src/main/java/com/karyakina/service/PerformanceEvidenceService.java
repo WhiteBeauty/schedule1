@@ -89,6 +89,9 @@ public class PerformanceEvidenceService {
         }
     }
 
+    public void reviseActiveDeadline(SupportTask task){
+        if(task.getStatus()==TaskStatus.ASSIGNED)periods.findByTaskIdAndEndedAtIsNull(task.getId()).ifPresent(period->period.reviseDueAt(task.getCompletionDeadline()));
+    }
     public void onReleased(SupportTask task, LocalDateTime now, boolean completed) {
         if (task.getOperator() == null || task.getEndTime() == null) {
             return;
@@ -96,9 +99,10 @@ public class PerformanceEvidenceService {
         TaskWorkPeriod period = periods.findByTaskIdAndEndedAtIsNull(task.getId())
                 .orElseGet(() -> new TaskWorkPeriod(task.getId(), task.getOperator().getId(),
                         task.getClaimedAt() != null ? task.getClaimedAt() : task.getStartTime(),
-                        task.getEndTime(), null, false));
+                        task.getCompletionDeadline(), null, false));
         period.finish(now, completed);
         periods.save(period);
+        if(completed)adjustments.refresh(task.getOperator().getId());
     }
 
     public void onDeleted(SupportTask task, LocalDateTime now) {

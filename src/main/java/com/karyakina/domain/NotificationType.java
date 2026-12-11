@@ -20,5 +20,6 @@ public enum NotificationType {
     QUALITY_REVIEW_DECIDED,
     TASK_REMINDER,
     TASK_LINKED,
+    SHIFT_RETURN,
     TASK_COMPLETED
 }

@@ -83,6 +83,15 @@ public class ScheduleExportService {
     }
     public byte[] exportMonthGrid(String monthLabel,List<List<LocalDate>> weeks,
                                   Map<LocalDate,List<SupportTask>> tasksByDay,Map<LocalDate,String> dayLabels) {
+        return exportMonthGridInternal(monthLabel,weeks,tasksByDay,dayLabels,Map.of());
+    }
+    public byte[] exportCalendarEntries(String monthLabel,List<List<LocalDate>> weeks,Map<LocalDate,List<com.karyakina.dto.CalendarEntry>> entries,Map<LocalDate,String> labels){
+        var rows=new java.util.LinkedHashMap<LocalDate,List<String>>();
+        entries.forEach((day,list)->rows.put(day,list.stream().map(entry->entry.getTimeLabel()+" "+entry.title()+(entry.history()?" (история начала)":"")).toList()));
+        return exportMonthGridInternal(monthLabel,weeks,Map.of(),labels,rows);
+    }
+    private byte[] exportMonthGridInternal(String monthLabel,List<List<LocalDate>> weeks,Map<LocalDate,List<SupportTask>> tasksByDay,Map<LocalDate,String> dayLabels,Map<LocalDate,List<String>> entryLines){
+
         try (Workbook workbook = new XSSFWorkbook()) {
             var sheet = workbook.createSheet("Месяц");
             CellStyle headerStyle = headerStyle(workbook);
@@ -113,6 +122,7 @@ public class ScheduleExportService {
 
                     StringBuilder text = new StringBuilder(day.format(DAY_FORMAT));
                     if(dayLabels.containsKey(day)) text.append('\n').append(dayLabels.get(day));
+                    if(entryLines.containsKey(day))entryLines.get(day).forEach(line->text.append('\n').append(line));
                     for (SupportTask task : dayTasks) {
                         text.append('\n').append(task.getStartTime().format(TIME_FORMAT)).append(' ').append(task.getTitle());
                         if (task.getStatus() == TaskStatus.DONE) {
@@ -123,7 +133,7 @@ public class ScheduleExportService {
                     Cell cell = row.createCell(i);
                     cell.setCellValue(text.toString());
                     cell.setCellStyle(dayStyle);
-                    maxLines = Math.max(maxLines, dayTasks.size() + 1 + (dayLabels.containsKey(day)?2:0));
+                    maxLines = Math.max(maxLines, (entryLines.containsKey(day)?entryLines.get(day).size():dayTasks.size()) + 1 + (dayLabels.containsKey(day)?2:0));
                 }
                 row.setHeightInPoints(Math.max(20f, maxLines * 15f));
             }

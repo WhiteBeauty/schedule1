@@ -48,6 +48,7 @@ public class PerformanceController {
         var slaOptions = addSlaOptions(model, clock, "/performance");
         boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
         model.addAttribute("isAdmin", isAdmin);
+        model.addAttribute("rankingVisible",isAdmin || settings.isOperatorRankingVisible());
 
         if (isAdmin) {
             model.addAttribute("overallSla", overallSla.forAdministrator());
@@ -63,6 +64,21 @@ public class PerformanceController {
         }
 
         return "performance";
+    }
+
+    public record RankingRow(int place,String username,double coefficient,boolean own){}
+    @GetMapping("/ranking")
+    public String ranking(Model model,Authentication auth){
+        User viewer=currentUser(auth);
+        if(viewer.getRole()!=User.Role.ADMIN && !settings.isOperatorRankingVisible())throw new org.springframework.security.access.AccessDeniedException("Рейтинг скрыт администратором");
+        var scores=performanceService.computeAll(settings.slaSettings(null)).stream()
+                .sorted(java.util.Comparator.comparingDouble(com.karyakina.dto.OperatorPerformance::coefficient).reversed().thenComparing(com.karyakina.dto.OperatorPerformance::username)).toList();
+        var rows=new java.util.ArrayList<RankingRow>();int place=0;Double previous=null;
+        for(int i=0;i<scores.size();i++){
+            var score=scores.get(i);if(previous==null || Double.compare(previous,score.coefficient())!=0)place=i+1;
+            rows.add(new RankingRow(place,score.username(),score.coefficient(),score.operatorId().equals(viewer.getId())));previous=score.coefficient();
+        }
+        model.addAttribute("ranking",rows);return "operator-ranking";
     }
 
     @GetMapping("/{operatorId}")

@@ -26,9 +26,9 @@
 
         <ul class="sidebar-nav">
             <li><a class="sidebar-link" th:classappend="${activeNav == 'placement'} ? ' active' : ''" th:href="@{/placement-queue}">
-                <span th:replace="~{fragments/icons :: list}"></span>Не удалось разместить</a></li>
+                <span th:replace="~{fragments/icons :: calendar}"></span>Не удалось разместить</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'list'} ? ' active' : ''" th:href="@{/schedule}">
-                <span th:replace="~{fragments/icons :: list}"></span>Общий список</a></li>
+                <span th:replace="~{fragments/icons :: calendar}"></span>Общий список</a></li>
             <li sec:authorize="hasAnyRole('USER','ADMIN')">
                 <a class="sidebar-link" th:classappend="${activeNav == 'mytasks'} ? ' active' : ''" th:href="@{/my-tasks}">
                     <span th:replace="~{fragments/icons :: users}"></span>Мои задачи</a></li>
@@ -51,6 +51,7 @@
                 <span th:if="${unreadNotifications != null and unreadNotifications > 0}" class="nav-badge" th:text="${unreadNotifications}"></span></a></li>
 
             <li class="sidebar-divider" sec:authorize="hasRole('ADMIN')"></li>
+            <li sec:authorize="hasRole('ADMIN')"><a class="sidebar-link" th:classappend="${activeNav == 'duplicates'} ? ' active' : ''" th:href="@{/admin/duplicates}"><span th:replace="~{fragments/icons :: calendar}"></span>Проверка совпадений</a></li>
             <li sec:authorize="hasRole('ADMIN')">
                 <a class="sidebar-link" th:classappend="${activeNav == 'admin-users'} ? ' active' : ''" th:href="@{/admin/users}">
                     <span th:replace="~{fragments/icons :: users}"></span>Пользователи</a></li>

@@ -16,6 +16,16 @@
 
     <a th:href="@{/notifications/settings}" class="btn btn-muted">Мои настройки уведомлений</a>
     <div class="settings-grid">
+    <section class="card form-card"><h2>Планирование и оценка</h2>
+        <form th:action="@{/admin/settings/planning}" method="post">
+            <label>Стандартные трудозатраты, минут <input type="number" name="defaultWorkMinutes" min="1" max="525600" th:value="${defaultWorkMinutes}" required></label>
+            <label>Ожидание качества, рабочих дней <input type="number" name="qualityWaitDays" min="0" max="365" th:value="${qualityWaitDays}" required></label>
+            <p>0 — учитывать качество сразу. При открытом запросе переделки ожидается решение администратора.</p>
+            <label class="checkbox-label"><input type="checkbox" name="rankingVisible" value="true" th:checked="${rankingVisible}">Показывать рейтинг операторам</label>
+            <button type="submit">Сохранить настройки оценки</button>
+        </form>
+    </section>
+
     <div class="card form-card">
         <strong>Дневной лимит заявок на оператора</strong>
         <p>Общий лимит используется, если оператору не задан индивидуальный.

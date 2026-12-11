@@ -24,6 +24,8 @@ public class PlacementQueueController {
     @GetMapping
     public String page(Model model,Authentication auth) {
         var viewer=users.findByUsername(auth.getName()).orElseThrow();
+        model.addAttribute("queueAdmin",viewer.getRole()==com.karyakina.domain.User.Role.ADMIN);
+        model.addAttribute("planningConflicts",queue.conflictsFor(viewer));
         model.addAttribute("queuedTasks",queue.tasksFor(viewer));
         model.addAttribute("failedDefinitions",queue.definitionsFor(viewer));
         model.addAttribute("failedDrafts",queue.draftsFor(viewer));
@@ -35,6 +37,7 @@ public class PlacementQueueController {
         var viewer=users.findByUsername(auth.getName()).orElseThrow();
         try {
             switch(kind) {
+                case "orphan" -> queue.recoverOrphan(id,viewer);
                 case "task" -> queue.retryTask(id,viewer);
                 case "draft" -> imports.retryFixed(id,viewer);
                 case "definition" -> recurrence.retryDefinition(id,viewer);

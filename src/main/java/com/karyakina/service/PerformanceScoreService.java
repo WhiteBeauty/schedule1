@@ -32,15 +32,17 @@ public class PerformanceScoreService {
     private final TaskQualityReviewRepository reviews;
     private final SupportTaskRepository tasks;
     private final Clock clock;
+    private final SettingsService settings;
 
     public PerformanceScoreService(OperatorShiftRepository shifts,
                                    TaskWorkPeriodRepository periods, TaskQualityReviewRepository reviews,
-                                   SupportTaskRepository tasks, Clock clock) {
+                                   SupportTaskRepository tasks, Clock clock,SettingsService settings) {
         this.shifts = shifts;
         this.periods = periods;
         this.reviews = reviews;
         this.tasks = tasks;
         this.clock = clock;
+        this.settings=settings;
     }
 
     public PerformanceScore compute(Long operatorId, List<SupportTask> completed) {
@@ -140,13 +142,13 @@ public class PerformanceScoreService {
                     && !operatorId.equals(review.getEvaluatedOperatorId())) {
                 review = null;
             }
-            LocalDateTime maturity = review == null ? qualityMaturity(closing.getValue()) : review.getReviewedAt();
+            LocalDateTime maturity = review == null ? configuredQualityMaturity(closing.getValue()) : review.getReviewedAt();
             if (review != null && review.getReviewedAt() != null && maturity != null) {
                 maturity = later(maturity, review.getReviewedAt());
             }
             if (maturity == null || maturity.isAfter(now)) {
                 qualityStatuses.put(closing.getKey(), review != null && review.getOperatorFault() == null
-                        ? "Ожидает решения по переделке" : "Ожидает пяти рабочих дней после закрытия");
+                        ? "Ожидает решения по переделке" : "Ожидает " + settings.getQualityWaitDays() + " рабочих дней после закрытия");
                 continue;
             }
             if (maturity.isBefore(cutoff)) {
@@ -223,6 +225,12 @@ public class PerformanceScoreService {
         return first.isAfter(second) ? first : second;
     }
 
+    public LocalDateTime configuredQualityMaturity(LocalDateTime completedAt){return qualityMaturity(completedAt,settings.getQualityWaitDays());}
+    private static LocalDateTime qualityMaturity(LocalDateTime completedAt,int days){
+        var result=completedAt;
+        for(int count=0;count<days;){result=result.plusDays(1);if(WorkCalendar.isWorkingDay(result))count++;}
+        return result;
+    }
     static LocalDateTime qualityMaturity(LocalDateTime completedAt) {
         LocalDateTime day = completedAt;
         for (int workDays = 0; workDays < 5; ) {

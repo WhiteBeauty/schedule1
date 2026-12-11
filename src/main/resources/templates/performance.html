@@ -13,6 +13,7 @@
 
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
+    <p th:if="${rankingVisible}"><a class="btn btn-muted" th:href="@{/performance/ranking}">Рейтинг операторов</a></p>
     <p>Коэффициент от 0 до 8 учитывает сроки и качество закрытия. При малой выборке оценка предварительная.</p>
     <p th:if="${isAdmin}"><a th:href="@{/admin/performance-inputs}">Назначения и проверки качества</a></p>
 

@@ -1,7 +1,8 @@
 <!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"
  th:replace="~{layout/main :: page('my-shifts',~{::top},~{::right},~{::content})}"><body>
 <div th:fragment="top" class="topbar-left"><span class="topbar-title">Мои смены</span></div><div th:fragment="right"></div>
-<div th:fragment="content" class="app-content">
+<div th:fragment="content" class="app-content"><div class="message" th:if="${importMessage}" th:text="${importMessage}"></div><div class="message error" th:if="${importError}" th:text="${importError}"></div>
     <div class="card"><p>Здесь показаны ваши смены, отпуск, больничный и выходные. Исправления вносит администратор.</p></div>
+    <div th:replace="~{fragments/absence-return :: panel}"></div>
     <div th:replace="~{fragments/shift-list :: list}"></div>
 </div></body></html>

@@ -93,23 +93,84 @@ public class SupportTask {
         contentEditedBy = username;
     }
 
-
-    @Enumerated(EnumType.STRING)
-    private TaskType type;
+    @Enumerated(EnumType.STRING) private TaskType type;
 
     private LocalDateTime startTime;
 
+    private Integer estimatedWorkMinutes;
+    private Integer remainingWorkMinutes;
+    private java.time.LocalDate scheduledDay;
+    private LocalDateTime scheduledStart;
+    private LocalDateTime scheduledEnd;
+    private String planningConflict;
+    public Integer getEstimatedWorkMinutes() {
+        return estimatedWorkMinutes;
+    }
+    public Integer getRemainingWorkMinutes() {
+        return remainingWorkMinutes;
+    }
+    public java.time.LocalDate getScheduledDay() {
+        return scheduledDay;
+    }
+    public LocalDateTime getScheduledStart() {
+        return scheduledStart;
+    }
+    public LocalDateTime getScheduledEnd() {
+        return scheduledEnd;
+    }
+    public String getPlanningConflict() {
+        if (planningConflict != null)
+            return planningConflict;
+        if (status == TaskStatus.ASSIGNED && operator == null)
+            return "У заявки в работе не указан исполнитель. Требуется исправление администратором";
+        if (status == TaskStatus.ASSIGNED && startTime == null)
+            return "Не задано исходное начало. Укажите дату в карточке";
+        return null;
+    }
+    public void setPlanningConflict(String reason) {
+        planningConflict = reason;
+    }
+    public void setEstimatedWorkMinutes(Integer minutes) {
+        if (minutes != null && minutes < 1)
+            throw new IllegalArgumentException("Трудозатраты должны быть положительными");
+        if (!java.util.Objects.equals(estimatedWorkMinutes, minutes))
+            remainingWorkMinutes = minutes;
+        estimatedWorkMinutes = minutes;
+    }
+    public void plan(LocalDateTime start, LocalDateTime end, int remaining) {
+        scheduledDay = start.toLocalDate();
+        scheduledStart = start;
+        scheduledEnd = end;
+        remainingWorkMinutes = remaining;
+    }
+    public String getEstimatedWorkLabel() {
+        return estimatedWorkMinutes == null ? "Не заданы" : estimatedWorkMinutes + " мин";
+    }
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING) private RecurrenceUnit requestedDurationUnit;
+    public RecurrenceUnit getRequestedDurationUnit(){
+        if(durationMonths!=null)return RecurrenceUnit.MONTH;
+        if(requestedDurationUnit!=null && requestedDurationUnit!=RecurrenceUnit.MONTH)return requestedDurationUnit;
+        return durationMinutes>=1440&&durationMinutes%1440==0?RecurrenceUnit.DAY:RecurrenceUnit.MINUTE;
+    }
+    public void setRequestedDurationUnit(RecurrenceUnit unit){requestedDurationUnit=unit;}
     private int durationMinutes;
     private Integer durationMonths;
 
-    public Integer getDurationMonths() { return durationMonths; }
-    public void setDurationMonths(Integer durationMonths) { this.durationMonths = durationMonths; }
+    public Integer getDurationMonths() {
+        return durationMonths;
+    }
+    public void setDurationMonths(Integer durationMonths) {
+        this.durationMonths = durationMonths;
+    }
 
     @Transient
     public String getDurationLabel() {
-        if (durationMonths != null) return durationMonths + " мес.";
-        if (durationMinutes >= 1440 && durationMinutes % 1440 == 0) return durationMinutes / 1440 + " дн.";
-        return durationMinutes + " мин";
+        return switch(getRequestedDurationUnit()){
+            case MONTH -> durationMonths+" мес.";
+            case DAY -> durationMinutes/1440+" дн.";
+            case HOUR -> durationMinutes/60+" ч";
+            default -> durationMinutes+" мин";
+        };
     }
 
     /** Момент поступления срочной заявки. */
@@ -136,7 +197,10 @@ public class SupportTask {
     /** Необязательное описание — подробности, которые не поместились в название. */
     private String description;
 
-    /** Приоритет 0 (низший) — 7 (высший), у каждого своя цветовая легенда в интерфейсе (день 25). Ставит создатель. */
+    /**
+     * Приоритет 0 (низший) — 7 (высший), у каждого своя цветовая легенда в интерфейсе (день 25). Ставит
+     * создатель.
+     */
     private int priority;
 
     /**
@@ -374,7 +438,11 @@ public class SupportTask {
     }
 
     public void setStatus(TaskStatus status) {
-        this.status = status;
+        TaskStatus previous=this.status;
+        this.status=status;
+        if(status!=TaskStatus.ASSIGNED && status!=TaskStatus.DONE){scheduledDay=null;scheduledStart=null;scheduledEnd=null;planningConflict=null;}
+        if(status==TaskStatus.DONE)remainingWorkMinutes=0;
+        if(status==TaskStatus.ASSIGNED && previous==TaskStatus.DONE){scheduledDay=null;scheduledStart=null;scheduledEnd=null;remainingWorkMinutes=estimatedWorkMinutes;}
     }
 
     public User getCreatedBy() {

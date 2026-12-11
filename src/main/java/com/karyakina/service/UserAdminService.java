@@ -52,6 +52,12 @@ public class UserAdminService {
     }
 
     @Transactional
+    public void setWorkSchedule(Long id,boolean partTime,java.time.LocalTime start,java.time.LocalTime end){
+        var operator=repository.findLockedById(id).filter(user->user.getRole()==User.Role.OPERATOR)
+                .orElseThrow(()->new IllegalArgumentException("Оператор не найден"));
+        operator.setWorkSchedule(partTime,start,end);
+    }
+    @Transactional
     public void setWorkWithoutConfirmedShift(Long id, boolean allowed) {
         User operator = repository.findById(id).filter(user -> user.getRole() == User.Role.OPERATOR)
                 .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));

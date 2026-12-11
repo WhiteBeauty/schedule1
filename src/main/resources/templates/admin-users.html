@@ -117,6 +117,15 @@
                                       th:checked="${u.workWithoutConfirmedShift}">Можно без смены</label>
                         <button type="submit" class="btn-muted">Сохранить</button>
                     </form>
+                    <details th:if="${u.role.name() == 'OPERATOR'}"><summary>Рабочее время</summary>
+                        <form th:action="@{/admin/users/{id}/work-schedule(id=${u.id})}" method="post">
+                            <label><input type="checkbox" name="partTime" value="true" th:checked="${u.partTime}"
+                                onchange="this.form.elements.end.value=this.checked?'12:00':'16:00'">Неполный день / практикант</label>
+                            <label>Начало <input type="time" name="start" th:value="${u.workStartsAt}" required></label>
+                            <label>Конец <input type="time" name="end" th:value="${u.workEndsAt}" required></label>
+                            <button type="submit">Сохранить рабочее время</button>
+                        </form>
+                    </details>
                     <span th:unless="${u.role.name() == 'OPERATOR'}">—</span>
                 </td>
                 <td>

@@ -12,6 +12,9 @@ public class TaskWorkPeriod {
     private Long operatorId;
     private LocalDateTime startedAt;
     private LocalDateTime dueAt;
+    private LocalDateTime originalDueAt;
+    public LocalDateTime getOriginalDueAt(){return originalDueAt==null?dueAt:originalDueAt;}
+    public void reviseDueAt(LocalDateTime due){if(originalDueAt==null)originalDueAt=dueAt;dueAt=due;}
     private LocalDateTime endedAt;
     private boolean completed;
     private Integer priorityAtAssignment;

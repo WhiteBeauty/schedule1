@@ -22,7 +22,7 @@ import static org.mockito.Mockito.*;
 class PageControllerDetailTest {
     private final ScheduleService schedules = mock(ScheduleService.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final PageController controller = new PageController(schedules, mock(ScheduleExportService.class), users, mock(com.karyakina.service.TaskReminderService.class), mock(com.karyakina.service.TaskDuplicateService.class), mock(com.karyakina.service.TaskAttachmentService.class), new com.karyakina.service.TaskAccessService());
+    private final PageController controller = new PageController(schedules, mock(ScheduleExportService.class), users, mock(com.karyakina.service.TaskReminderService.class), mock(com.karyakina.service.TaskDuplicateService.class), mock(com.karyakina.service.TaskAttachmentService.class), new com.karyakina.service.TaskAccessService(), mock(com.karyakina.service.DailyPlanningService.class));
     private final User viewer = mock(User.class);
     private final ExtendedModelMap model = new ExtendedModelMap();
     private final SupportTask task = new SupportTask("Проверка", TaskType.PLANNED,

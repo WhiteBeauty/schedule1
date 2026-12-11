@@ -36,6 +36,7 @@ public class RecurringPlacementService {
     private final RecurringTaskDefinitionRepository definitionRepository;
     private final SupportTaskRepository taskRepository;
     private final ScheduleService scheduleService;
+    private final SettingsService settings;
     private final UserRepository userRepository;
     private final org.springframework.transaction.support.TransactionTemplate transactions;
     private final java.time.Clock clock;
@@ -56,10 +57,11 @@ public class RecurringPlacementService {
                                       ScheduleService scheduleService,
                                       UserRepository userRepository,
                                       org.springframework.transaction.PlatformTransactionManager transactionManager,
-                                      java.time.Clock clock) {
+                                      java.time.Clock clock,SettingsService settings) {
         this.definitionRepository = definitionRepository;
         this.taskRepository = taskRepository;
         this.scheduleService = scheduleService;
+        this.settings=settings;
         this.userRepository = userRepository;
         this.transactions = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
         this.clock = clock;
@@ -91,6 +93,13 @@ public class RecurringPlacementService {
     public RecurringTaskDefinition registerRecurringPlanned(String title, int durationMinutes, String department,
             int priority, Long addressedToId, Long createdById, int intervalAmount, RecurrenceUnit recurrenceUnit,
             Integer durationMonths, LocalDateTime start, String description) {
+        return registerRecurringPlanned(title,durationMinutes,department,priority,addressedToId,createdById,intervalAmount,recurrenceUnit,durationMonths,start,description,null,null,null);
+    }
+    @Transactional
+    public RecurringTaskDefinition registerRecurringPlanned(String title,int durationMinutes,String department,
+            int priority,Long addressedToId,Long createdById,int intervalAmount,RecurrenceUnit recurrenceUnit,
+            Integer durationMonths,LocalDateTime start,String description,Integer estimatedMinutes,LocalDateTime firstDue,RecurrenceUnit deadlineUnit){
+
         if (recurrenceUnit == null) throw new IllegalArgumentException("Укажите периодичность повторения");
         scheduleService.validateTitle(title);
         scheduleService.validateDuration(durationMinutes);
@@ -98,13 +107,16 @@ public class RecurringPlacementService {
         scheduleService.validateDepartment(department);
         validateIntervalAmount(intervalAmount);
 
-        User operator = scheduleService.requireOperator(addressedToId);
+        User operator = addressedToId==null?null:scheduleService.requireOperator(addressedToId);
         User createdBy = createdById != null
                 ? userRepository.findById(createdById).orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"))
                 : null;
 
         RecurringTaskDefinition definition = new RecurringTaskDefinition(title, durationMinutes, intervalAmount, recurrenceUnit);
         definition.setDescription(description);
+        definition.setEstimatedWorkMinutes(estimatedMinutes==null?settings.getDefaultWorkMinutes():estimatedMinutes);
+        definition.setFirstCompletionDueAt(firstDue);
+        definition.setDeadlineUnit(deadlineUnit);
         definition.setDurationMonths(durationMonths);
         definition.setDepartment(department);
         definition.setPriority(priority);
@@ -238,6 +250,10 @@ public class RecurringPlacementService {
         task.setRecurringOccurrence(definition.getId(), occurrence);
         task.setDescription(definition.getDescription());
         task.setDurationMonths(definition.getDurationMonths());
+        task.setRequestedDurationUnit(definition.getDeadlineUnit()==null?(definition.getDurationMonths()!=null?RecurrenceUnit.MONTH:RecurrenceUnit.MINUTE):definition.getDeadlineUnit());
+        task.setEstimatedWorkMinutes(definition.getEstimatedWorkMinutes()==null?settings.getDefaultWorkMinutes():definition.getEstimatedWorkMinutes());
+        task.setCompletionDueAt(definition.getFirstCompletionDueAt()!=null && definition.getNextDueAt()==null && definition.getNextDueDate()==null
+                ?definition.getFirstCompletionDueAt():TaskTiming.relativeDeadline(task.getStartTime(),task.getDurationMinutes(),task.getDurationMonths(),definition.getDeadlineUnit()));
         task.setDepartment(definition.getDepartment());
         task.setPriority(definition.getPriority());
         task.setCreatedBy(definition.getCreatedBy());

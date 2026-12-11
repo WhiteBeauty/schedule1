@@ -11,7 +11,7 @@ forms.forEach(function(form) {
     const names = [
         'title', 'department', 'description', 'durationMinutes', 'durationUnit', 'startTime', 'completedAt',
         'backdateComment', 'priority', 'addressedToId', 'recurring', 'intervalAmount', 'recurrenceUnit',
-        'requestId'
+        'estimatedWorkMinutes', 'completionDueAt', 'requestId'
     ];
     const serverDraft = form.dataset.serverDraft === 'true';
     const created = form.dataset.createdKind === kind;

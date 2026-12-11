@@ -84,6 +84,16 @@ public class SettingsService {
         setValue(SLA_CLOCK_KEY, SlaClock.CALENDAR.name());
     }
 
+    public int getDefaultWorkMinutes(){return getInt("planning.default.minutes",30);}
+    public int getQualityWaitDays(){return getInt("quality.wait.days",5);}
+    public boolean isOperatorRankingVisible(){return getInt("ranking.operator.visible",0)==1;}
+    @Transactional
+    public void setPlanningOptions(int defaultWorkMinutes,int qualityWaitDays,boolean rankingVisible){
+        if(defaultWorkMinutes<1 || defaultWorkMinutes>525600)throw new IllegalArgumentException("Трудозатраты: от 1 минуты до года");
+        if(qualityWaitDays<0 || qualityWaitDays>365)throw new IllegalArgumentException("Ожидание качества: от 0 до 365 рабочих дней");
+        setInt("planning.default.minutes",defaultWorkMinutes);setInt("quality.wait.days",qualityWaitDays);
+        setInt("ranking.operator.visible",rankingVisible?1:0);
+    }
     private int parseOrDefault(String value, int defaultValue) {
         try {
             return Integer.parseInt(value);

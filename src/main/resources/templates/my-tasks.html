@@ -136,7 +136,7 @@
                     </td>
                     <td th:if="${!isOperator}" th:text="${task.operatorUsername} ?: '—'"></td>
                     <td th:if="${isOperator}" th:text="${task.createdByUsername} ?: '—'"></td>
-                    <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td th:text="${#temporals.format(task.scheduledStart ?: task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                     <td><span th:text="${task.completionDeadline != null ? #temporals.format(task.completionDeadline, 'dd.MM.yyyy HH:mm') : '—'}"></span><br>
                         <span th:replace="~{fragments/deadline-countdown :: countdown(${task})}"></span></td>
                     <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id}, from=${activeTab == 'due-soon' ?
@@ -181,7 +181,7 @@
                     <td th:text="${task.department} ?: '—'"></td>
                     <td th:text="${task.priority}"></td>
                     <td th:if="${isOperator}" th:text="${task.complexity} ?: '—'"></td>
-                    <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td th:text="${#temporals.format(task.scheduledStart ?: task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                     <td><span th:text="${task.completionDeadline != null ? #temporals.format(task.completionDeadline, 'dd.MM.yyyy HH:mm') : '—'}"></span><br>
                         <span th:replace="~{fragments/deadline-countdown :: countdown(${task})}"></span></td>
                     <td th:text="${#temporals.format(task.completedAt, 'dd.MM.yyyy HH:mm')}"></td>
@@ -262,7 +262,7 @@
                         <input type="text" th:field="*{title}" th:id="'plannedTitle'" required>
                     </label>
                     <label>
-                        Длительность
+                        Срок выполнения
                         <input type="number" th:field="*{durationMinutes}" th:id="'plannedDurationMinutes'" min="1" required>
                         <select th:field="*{durationUnit}" th:id="'plannedDurationUnit'" aria-label="Единица длительности">
                             <option value="MINUTE">Минуты</option>
@@ -295,6 +295,14 @@
                         Описание (необязательно)
                         <textarea th:field="*{description}" th:id="'plannedDescription'" rows="2"></textarea>
                     </label>
+                    <label>Предполагаемая работа, минут (необязательно)
+                        <input type="number" name="estimatedWorkMinutes" min="1" th:value="${plannedRequest.estimatedWorkMinutes}" th:placeholder="${@settingsService.defaultWorkMinutes}">
+                    </label>
+                    <label>Теоретическое завершение (необязательно)
+                        <input type="datetime-local" name="completionDueAt" th:value="${plannedRequest.completionDueAt}">
+                    </label>
+                    <p class="task-note">Без отдельной даты срок считается из длительности: сегодня — первый день, окончание периода в днях и месяцах — в 16:00. Закрыть раньше можно.</p>
+
                     <div class="attachment-input">
                         <label for="plannedAttachments">Фото и PDF к описанию
                             <input id="plannedAttachments" type="file" name="attachments" multiple accept="image/jpeg,image/png,application/pdf">
@@ -361,7 +369,7 @@
                         <input type="text" th:field="*{title}" th:id="'urgentTitle'" required>
                     </label>
                     <label>
-                        Длительность
+                        Срок выполнения
                         <input type="number" th:field="*{durationMinutes}" th:id="'urgentDurationMinutes'" min="1" required>
                         <select th:field="*{durationUnit}" th:id="'urgentDurationUnit'" aria-label="Единица длительности">
                             <option value="MINUTE">Минуты</option>
@@ -378,6 +386,14 @@
                         Описание (необязательно)
                         <textarea th:field="*{description}" th:id="'urgentDescription'" rows="2"></textarea>
                     </label>
+                    <label>Предполагаемая работа, минут (необязательно)
+                        <input type="number" name="estimatedWorkMinutes" min="1" th:value="${urgentRequest.estimatedWorkMinutes}" th:placeholder="${@settingsService.defaultWorkMinutes}">
+                    </label>
+                    <label>Теоретическое завершение (необязательно)
+                        <input type="datetime-local" name="completionDueAt" th:value="${urgentRequest.completionDueAt}">
+                    </label>
+                    <p class="task-note">Без отдельной даты срок считается из длительности: сегодня — первый день, окончание периода в днях и месяцах — в 16:00. Закрыть раньше можно.</p>
+
                     <div class="attachment-input">
                         <label for="urgentAttachments">Фото и PDF к описанию
                             <input id="urgentAttachments" type="file" name="attachments" multiple accept="image/jpeg,image/png,application/pdf">

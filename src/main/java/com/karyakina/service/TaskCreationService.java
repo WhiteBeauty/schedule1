@@ -17,11 +17,13 @@ public class TaskCreationService {
     private final ScheduleService schedule;
     private final HistoricalTaskService historical;
     private final Clock clock;
+    private final TaskTiming timing;
 
-    public TaskCreationService(ScheduleService schedule, HistoricalTaskService historical, Clock clock) {
+    public TaskCreationService(ScheduleService schedule, HistoricalTaskService historical, Clock clock,TaskTiming timing) {
         this.schedule = schedule;
         this.historical = historical;
         this.clock = clock;
+        this.timing=timing;
     }
 
     @Transactional
@@ -55,12 +57,14 @@ public class TaskCreationService {
         schedule.validatePriority(request.getPriority());
         SupportTask task = new SupportTask(request.getTitle(), type, request.getStartTime(), request.durationInMinutes());
         task.setDurationMonths(request.durationMonths());
+        task.setRequestedDurationUnit(request.getDurationUnit());
         task.setDepartment(request.getDepartment());
         task.setDescription(request.getDescription());
         task.setPriority(request.getPriority());
         task.setBackdateComment(request.getBackdateComment());
         task.setReportedCompletedAt(request.getCompletedAt());
         task.setCreatedBy(author);
+        timing.initialize(task,request);
         return task;
     }
 }

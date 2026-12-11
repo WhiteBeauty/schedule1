@@ -36,12 +36,13 @@ public class PageController {
 
     private final com.karyakina.service.TaskAttachmentService attachments;
     private final com.karyakina.service.TaskAccessService access;
+    private final com.karyakina.service.DailyPlanningService dailyPlanning;
 
     public PageController(ScheduleService scheduleService,
                            ScheduleExportService scheduleExportService,
                            UserRepository userRepository, com.karyakina.service.TaskReminderService reminders,
                            com.karyakina.service.TaskDuplicateService duplicates, com.karyakina.service.TaskAttachmentService attachments,
-                          com.karyakina.service.TaskAccessService access) {
+                          com.karyakina.service.TaskAccessService access,com.karyakina.service.DailyPlanningService dailyPlanning) {
         this.scheduleService = scheduleService;
         this.scheduleExportService = scheduleExportService;
         this.userRepository = userRepository;
@@ -49,6 +50,7 @@ public class PageController {
         this.duplicates = duplicates;
         this.attachments = attachments;
         this.access = access;
+        this.dailyPlanning=dailyPlanning;
     }
 
     /** Общий список — пул неадресованных срочных заявок, доступных "Взять" любому оператору. */
@@ -147,11 +149,14 @@ public class PageController {
             access.requireRead(task,viewer);
             TaskRequest editRequest = new TaskRequest();
             editRequest.setTitle(task.getTitle());
-            if (task.getDurationMonths() != null) {
-                editRequest.setDurationUnit(com.karyakina.domain.RecurrenceUnit.MONTH);
-                editRequest.setDurationMinutes(task.getDurationMonths());
-            } else {
-                editRequest.setDurationMinutes(task.getDurationMinutes());
+            editRequest.setEstimatedWorkMinutes(task.getEstimatedWorkMinutes());
+            editRequest.setCompletionDueAt(task.getCompletionDeadline()==null?null:task.getCompletionDeadline().truncatedTo(java.time.temporal.ChronoUnit.MINUTES));
+            editRequest.setDurationUnit(task.getRequestedDurationUnit());
+            switch(task.getRequestedDurationUnit()){
+                case MONTH -> editRequest.setDurationMinutes(task.getDurationMonths());
+                case DAY -> editRequest.setDurationMinutes(task.getDurationMinutes()/1440);
+                case HOUR -> editRequest.setDurationMinutes(task.getDurationMinutes()/60);
+                default -> editRequest.setDurationMinutes(task.getDurationMinutes());
             }
             editRequest.setStartTime(task.getStartTime());
             editRequest.setDepartment(task.getDepartment());
@@ -160,6 +165,9 @@ public class PageController {
             editRequest.setBackdateComment(task.getBackdateComment());
 
             model.addAttribute("task", task);
+            model.addAttribute("startedToday",dailyPlanning.isStartedToday(task));
+            model.addAttribute("canStart",task.getStatus()==TaskStatus.ASSIGNED && task.getOperator()!=null && (isAdmin || isOperator));
+            model.addAttribute("dailyWorkHistory",dailyPlanning.history(task.getId()));
             model.addAttribute("attachments", attachments.forTask(task,viewer));
             model.addAttribute("duplicateMain", duplicates.mainStatus(task));
             model.addAttribute("canLinkDuplicate", isAdmin && duplicates.canLink(task));
@@ -248,15 +256,23 @@ public class PageController {
         return "redirect:" + returnUrl(from, date);
     }
 
+    @PostMapping("/schedule/{id}/start-today")
+    public String startToday(@PathVariable Long id,@RequestParam(required=false) String from,Authentication auth,RedirectAttributes flash){
+        try{dailyPlanning.startedToday(id,currentUser(auth));flash.addFlashAttribute("importMessage","Начало работы сегодня отмечено");}
+        catch(IllegalArgumentException ex){flash.addFlashAttribute("importError",ex.getMessage());}
+        return "redirect:/schedule/"+id+"/edit?from="+org.springframework.web.util.UriUtils.encodeQueryParam(returnUrl(from,null),java.nio.charset.StandardCharsets.UTF_8);
+    }
     @PostMapping("/schedule/{id}/edit")
     public String editTask(@PathVariable Long id, @ModelAttribute TaskRequest editRequest,
                             @RequestParam(required = false) String from,
                             @RequestParam(required = false) String date,
                             Authentication authentication, RedirectAttributes redirectAttributes) {
         try {
+            var due=editRequest.getCompletionDueAt();
+            if(due==null && editRequest.getStartTime()!=null)due=com.karyakina.service.TaskTiming.relativeDeadline(editRequest.getStartTime(),editRequest.durationInMinutes(),editRequest.durationMonths(),editRequest.getDurationUnit());
             scheduleService.updateTask(id, editRequest.getTitle(), editRequest.durationInMinutes(), editRequest.durationMonths(),
                     editRequest.getStartTime(), editRequest.getDepartment(), editRequest.getPriority(),
-                    editRequest.getDescription(), editRequest.getBackdateComment(), currentUser(authentication).getId(), editRequest.getChangeComment());
+                    editRequest.getDescription(), editRequest.getBackdateComment(), currentUser(authentication).getId(), editRequest.getChangeComment(),editRequest.getEstimatedWorkMinutes(),due,editRequest.getDurationUnit());
             redirectAttributes.addFlashAttribute("importMessage", "Задача обновлена");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("importError", e.getMessage());

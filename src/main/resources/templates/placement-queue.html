@@ -88,6 +88,14 @@
             </tbody>
         </table>
     </section>
+    <section class="card table-scroll"><h2>Конфликты дневного расписания</h2>
+        <p>Назначенные работы сохраняются у исполнителя. Начало приоритетов 6–7 автоматически не сдвигается.</p>
+        <table><thead><tr><th>Заявка</th><th>Исполнитель</th><th>Причина</th></tr></thead><tbody>
+            <tr th:each="task : ${planningConflicts}" class="task-row" tabindex="0"><td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id},from='/placement-queue')}" th:text="${task.displayTitle}"></a></td><td th:text="${task.operatorUsername}"></td><td><span th:text="${task.planningConflict}"></span>
+                <form th:if="${queueAdmin and task.operatorUsername == null}" th:action="@{/placement-queue/orphan/{id}/retry(id=${task.id})}" method="post"><button type="submit">Вернуть в общий пул</button></form></td></tr>
+            <tr th:if="${#lists.isEmpty(planningConflicts)}"><td colspan="3">Конфликтов нет</td></tr>
+        </tbody></table>
+    </section>
 </div>
 </body>
 </html>

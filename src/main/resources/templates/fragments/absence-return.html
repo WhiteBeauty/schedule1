@@ -1,0 +1,23 @@
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="panel" class="card form-card" th:if="${selected != null}">
+<h2>Досрочный выход</h2><p>День выхода становится рабочей сменой. Последующие отметки этого периода отсутствия снимаются; прошедшие дни сохраняются.</p>
+<form th:action="${returnAdmin ? '/admin/shifts/return' : '/my-shifts/return'}" method="post">
+<input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+<input th:if="${returnAdmin}" type="hidden" name="operatorId" th:value="${selected.id}">
+<label>Дата выхода <input type="date" name="workDate" th:value="${today}" required></label>
+<label>Начало <input type="time" name="start" th:value="${selected.workStartsAt}" required></label>
+<label>Конец <input type="time" name="end" th:value="${selected.workEndsAt}" required></label>
+<button type="submit" th:text="${returnAdmin ? 'Оформить досрочный выход' : 'Запросить досрочный выход'}"></button>
+</form>
+<details class="return-request" th:each="request : ${returnRequests}">
+<summary th:text="|${request.operatorName} · ${request.workDate} · ${request.state.name() == 'PENDING' ? 'Ожидает решения' : (request.state.name() == 'APPROVED' ? 'Подтверждён' : 'Отклонён')}|"></summary>
+<p th:if="${request.reason != null}" th:text="${request.reason}"></p>
+<p th:if="${request.effectiveDate != null}" th:text="|Выход: ${request.effectiveDate}, ${request.effectiveStart}–${request.effectiveEnd}|"></p>
+<form th:if="${returnAdmin and request.state.name() == 'PENDING'}" th:action="@{/admin/shifts/returns/{id}(id=${request.id})}" method="post">
+<input type="hidden" name="operatorId" th:value="${selected.id}">
+<label>Дата <input type="date" name="workDate" th:value="${request.workDate}" required></label>
+<label>Начало <input type="time" name="start" th:value="${request.startsAt}" required></label>
+<label>Конец <input type="time" name="end" th:value="${request.endsAt}" required></label>
+<label>Основание решения <textarea name="reason" maxlength="2000" required></textarea></label>
+<button type="submit" name="approve" value="true">Подтвердить выход</button>
+<button type="submit" name="approve" value="false" class="btn-muted">Отклонить запрос</button>
+</form></details></section>

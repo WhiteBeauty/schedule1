@@ -729,7 +729,8 @@ button:disabled, .btn:disabled {
 /* ===== Неделя / месяц ===== */
 
 .week-grid {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 10px;
 }
 
@@ -1552,3 +1553,28 @@ tr[hidden] { display:none !important; }
 .admin-users-table button { white-space:normal; min-height:38px; }
 .promotion-list { display:grid; gap:12px; margin-block:18px; }
 .promotion-card { padding:16px; border:1px solid var(--border); border-radius:10px; }
+
+/* Единые размеры полей, флажков и доступная раскладка экранов. */
+input[type="checkbox"], input[type="radio"] { width:18px; height:18px; min-height:18px; margin:0; flex:0 0 18px; accent-color:var(--primary); }
+.checkbox-label, .remember-login { display:flex; flex-direction:row; align-items:center; gap:10px; }
+.form-card form { display:grid; gap:12px; }
+.form-card label { display:grid; gap:6px; }
+.form-card label:has(> input[type="checkbox"]) { display:flex; flex-direction:row; align-items:center; }
+.form-card input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), .form-card select, .form-card textarea { width:100%; min-width:0; box-sizing:border-box; }
+.form-card input[type="hidden"] { display:none; }
+.card table { width:100%; }
+.task-history { opacity:.75; border-style:dashed !important; }
+.task-due-soon { border-color:#c87917 !important; background:#fff4db !important; }
+.task-overdue { border-color:#a12235 !important; background:#ffe9ed !important; }
+.task-card, .task-chip { overflow-wrap:anywhere; min-width:0; }
+.return-request, .formula-reference, .duplicate-group { margin-block:14px; }
+.return-request summary, .formula-reference summary, .duplicate-group summary { font-weight:600; cursor:pointer; padding:8px 0; }
+.ranking-own { background:#e6f4f3; font-weight:600; }
+.task-detail-actions .task-action button { width:100%; }
+@media(max-width:900px){.week-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.shift-forms{grid-template-columns:1fr;}.filter-form{align-items:stretch;}}
+@media(max-width:560px){.week-grid{grid-template-columns:1fr;}.app-content{padding:12px;}.card{padding:16px;}.table-tools label{max-width:none;}.task-detail-meta{grid-template-columns:1fr;}}
+
+/* Keep week cards readable beside the sidebar on laptop screens. */
+@media (min-width: 901px) and (max-width: 1400px) {
+    .week-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

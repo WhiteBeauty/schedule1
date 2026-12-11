@@ -21,14 +21,16 @@ public class TaskCarryoverService {
     private final TaskHistoryService history;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    private final DailyPlanningService planner;
 
     public TaskCarryoverService(SupportTaskRepository tasks, UserRepository users,
-                                TaskHistoryService history, PlatformTransactionManager transactionManager, Clock clock) {
+                                TaskHistoryService history, PlatformTransactionManager transactionManager, Clock clock,DailyPlanningService planner) {
         this.tasks = tasks;
         this.users = users;
         this.history = history;
         this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
+        this.planner=planner;
     }
 
     public void carryOver() {
@@ -43,40 +45,6 @@ public class TaskCarryoverService {
     }
 
     private void carryOperator(Long operatorId, LocalDate today) {
-        var assigned = tasks.findAssignedForUpdate(operatorId);
-        var carried = new ArrayList<SupportTask>();
-        for (SupportTask task : assigned) {
-            if (task.getStartTime() == null || !task.getStartTime().toLocalDate().isBefore(today)
-                    || task.getDurationMonths() != null || task.getDurationMinutes() >= 1440) {
-                continue;
-            }
-            long elapsed = WorkCalendar.workingMinutesBetween(task.getStartTime(), today.atStartOfDay());
-            int remaining = (int) Math.max(0, task.getDurationMinutes() - elapsed);
-            if (remaining > 0) {
-                task.setCompletionDueAt(task.getCompletionDeadline());
-                task.setDurationMinutes(remaining);
-                carried.add(task);
-            }
-        }
-        if (carried.isEmpty()) {
-            return;
-        }
-        LocalDateTime cursor = today.atTime(WorkCalendar.WORK_START);
-        for (SupportTask task : carried) {
-            task.setStartTime(cursor);
-            cursor = WorkCalendar.fitIntoWorkingWindowAnyDay(task.getEndTime(), 1);
-            history.record(task, TaskHistoryAction.UPDATED,
-                    "Остаток перенесён на " + today + ": " + task.getDurationMinutes() + " мин", null);
-        }
-        for (SupportTask task : assigned) {
-            if (carried.contains(task) || task.getStartTime() == null || !task.getEndTime().isAfter(today.atStartOfDay())) {
-                continue;
-            }
-            if (task.getStartTime().isBefore(cursor)) {
-                task.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(cursor, task.getDurationMinutes()));
-                cursor = WorkCalendar.fitIntoWorkingWindowAnyDay(task.getEndTime(), 1);
-                history.record(task, TaskHistoryAction.UPDATED, "Сдвиг после перенесённого остатка работы", null);
-            }
-        }
+        planner.plan(tasks.findAssignedForUpdate(operatorId),today);
     }
 }

@@ -21,8 +21,8 @@ public class CompletionShiftService {
         }
         boolean confirmed = shift != null && shift.getStatus() == OperatorShift.Status.PRESENT && shift.getStartsAt() != null && shift.getEndsAt() != null
                 && shift.getStartsAt().isBefore(shift.getEndsAt());
-        LocalDateTime start = day.atTime(confirmed ? shift.getStartsAt() : WorkCalendar.WORK_START);
-        LocalDateTime end = day.atTime(confirmed ? shift.getEndsAt() : WorkCalendar.WORK_END);
+        LocalDateTime start = day.atTime(confirmed ? shift.getStartsAt() : java.util.Objects.requireNonNullElse(task.getOperator().getWorkStartsAt(),WorkCalendar.WORK_START));
+        LocalDateTime end = day.atTime(confirmed ? shift.getEndsAt() : java.util.Objects.requireNonNullElse(task.getOperator().getWorkEndsAt(),WorkCalendar.WORK_END));
         task.recordCompletionShift(completedAt.isBefore(start) || completedAt.isAfter(end),
                 start, end, confirmed ? "CONFIRMED" : "DEFAULT");
     }

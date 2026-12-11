@@ -44,10 +44,18 @@ public class TaskDuplicateService {
         String department = normalizedDepartment(task);
         if (department.isEmpty() || !canLink(task)) return List.of();
         return tasks.findDuplicateCandidates(task.getId(),
-                List.of(TaskStatus.UNASSIGNED, TaskStatus.ASSIGNED, TaskStatus.DONE)).stream()
+                List.of(TaskStatus.UNASSIGNED, TaskStatus.ASSIGNED, TaskStatus.DONE,TaskStatus.PLACEMENT_PENDING)).stream()
                 .filter(candidate -> department.equals(normalizedDepartment(candidate))).toList();
     }
 
+    public java.util.Map<String,List<SupportTask>> groupsForReview(){
+        var groups=tasks.findAll().stream().filter(task->canLink(task) || task.getStatus()==TaskStatus.DONE)
+                .filter(task->!normalizedDepartment(task).isBlank())
+                .collect(java.util.stream.Collectors.groupingBy(this::normalizedDepartment,java.util.TreeMap::new,java.util.stream.Collectors.toList()));
+        groups.entrySet().removeIf(entry->entry.getValue().size()<2);
+        groups.values().forEach(list->list.sort(java.util.Comparator.comparing(SupportTask::getId)));
+        return groups;
+    }
     /** Только краткий статус: связь не даёт автору доступ к полному чужому описанию. */
     public record MainStatus(Long number, TaskStatus status, LocalDateTime deadline, LocalDateTime completedAt) {}
 
@@ -111,10 +119,10 @@ public class TaskDuplicateService {
 
     private boolean isOpen(SupportTask task) {
         return task.getStatus() == TaskStatus.UNASSIGNED || task.getStatus() == TaskStatus.ASSIGNED
-                || task.getStatus() == TaskStatus.PENDING_APPROVAL;
+                || task.getStatus() == TaskStatus.PENDING_APPROVAL || task.getStatus()==TaskStatus.PLACEMENT_PENDING;
     }
 
-    private String normalizedDepartment(SupportTask task) {
-        return task.getDepartment() == null ? "" : task.getDepartment().trim().toLowerCase(Locale.ROOT);
+    public String normalizedDepartment(SupportTask task) {
+        return task.getDepartment() == null ? "" : java.text.Normalizer.normalize(task.getDepartment(),java.text.Normalizer.Form.NFKC).trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");
     }
 }

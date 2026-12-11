@@ -1,0 +1,5 @@
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/main :: page('performance',~{::top},~{::right},~{::content})}"><body>
+<div th:fragment="top" class="topbar-left"><span>Рейтинг операторов</span></div><div th:fragment="right"></div>
+<div th:fragment="content" class="app-content"><a class="task-back" th:href="@{/performance}">← Назад к статистике</a>
+<section class="card"><p>Итоговый коэффициент 0–8 по текущему расчётному окну. Равный коэффициент — одинаковое место; количество заявок не даёт преимущества.</p>
+<table><thead><tr><th>Место</th><th>Оператор</th><th>Коэффициент</th></tr></thead><tbody><tr th:each="row : ${ranking}" th:classappend="${row.own ? 'ranking-own' : ''}"><td th:text="${row.place}"></td><td th:text="${row.username}"></td><td th:text="${#numbers.formatDecimal(row.coefficient,1,2)}"></td></tr></tbody></table></section></div></body></html>

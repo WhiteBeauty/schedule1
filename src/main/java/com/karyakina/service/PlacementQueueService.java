@@ -48,6 +48,14 @@ public class PlacementQueueService {
                 .filter(draft -> viewer.getRole()==User.Role.ADMIN || viewer.getId().equals(draft.getOwnerId())).toList();
     }
 
+    @Transactional(readOnly=true)
+    public List<SupportTask> conflictsFor(User viewer){
+        return tasks.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.ASSIGNED).stream()
+                .filter(task->task.getPlanningConflict()!=null)
+                .filter(task->viewer.getRole()==User.Role.ADMIN || task.getOperator()!=null&&viewer.getId().equals(task.getOperator().getId())
+                    || task.getCreatedBy()!=null&&viewer.getId().equals(task.getCreatedBy().getId())).toList();
+    }
+    public void recoverOrphan(Long id,User viewer){schedule.recoverOrphanToPool(id,viewer);}
     public void retryTask(Long id, User viewer) {
         SupportTask task=tasks.findById(id).orElseThrow(() -> new IllegalArgumentException("Заявка не найдена"));
         if (!canSee(task,viewer)) throw new AccessDeniedException("Нет доступа к этой заявке");

@@ -26,7 +26,7 @@ public class WebTaskSubmissionService {
                 recurring.registerRecurringPlanned(request.getTitle(), request.durationInMinutes(),
                     request.getDepartment(), request.getPriority(), request.getAddressedToId(),
                     author.getId(), request.getIntervalAmount(), request.getRecurrenceUnit(),
-                    request.durationMonths(), request.getStartTime(), request.getDescription());
+                    request.durationMonths(), request.getStartTime(), request.getDescription(),request.getEstimatedWorkMinutes(),request.getCompletionDueAt(),request.getDurationUnit());
             attachments.bind(request, author, null, definition.getId());
             return "Повторяющаяся работа сохранена; выбранный исполнитель закреплён";
         }

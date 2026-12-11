@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
  */
 @ControllerAdvice(assignableTypes = {
         PageController.class,
+        DuplicateReviewController.class,
         PlacementQueueController.class,
         MyTasksController.class,
         RecurringLinkController.class,

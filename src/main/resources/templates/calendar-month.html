@@ -42,11 +42,10 @@
                     ' calendar-shortened' : '') + (${holidayDays.contains(day)} ? ' calendar-holiday' : '') + (${day.monthValue != currentMonth} ? ' outside' : '')">
                     <div class="day-number" th:text="${day.dayOfMonth}"></div>
                     <span class="calendar-day-label" th:if="${calendarDayLabels.containsKey(day)}" th:text="${calendarDayLabels.get(day)}"></span>
-                    <a class="task-chip" th:each="task : ${tasksByDay.get(day)}"
-                       th:classappend="(${task.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${task.status.name() == 'DONE'} ? ' task-done' : '')
-                       + (${task.status.name() == 'ASSIGNED' and task.completionDeadline.isBefore(calendarNow)} ? ' task-overdue' : '')"
-                       th:href="@{/schedule/{id}/edit(id=${task.id}, from='month', date=${monthAnchor})}"
-                       th:text="${#temporals.format(task.startTime, 'HH:mm')} + ' ' + ${task.displayTitle}"></a>
+                    <a class="task-chip" th:each="entry : ${tasksByDay.get(day)}"
+                       th:classappend="(${entry.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${entry.done} ? ' task-done' : '') + (${entry.overdue} ? ' task-overdue' : '') + (${entry.dueSoon} ? ' task-due-soon' : '') + (${entry.history} ? ' task-history' : '')"
+                       th:href="${entry.canOpen ? '/schedule/' + entry.id + '/edit?from=month&amp;date=' + monthAnchor : null}"
+                       th:text="${entry.timeLabel + ' · ' + entry.title + (entry.history ? ' · история' : '')}"></a>
                 </td>
             </tr>
             </tbody>

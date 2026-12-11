@@ -101,13 +101,14 @@ public class PerformanceAdjustmentService {
     }
 
     public String bonusExplanation(PerformanceTaskScore detail, AdjustmentSummary summary) {
+        if(detail.qualityScore()==null)return "";
         var bonus = summary.entries().stream().filter(entry -> entry.adjustment().getTaskId().equals(detail.taskId())
                 && entry.adjustment().getKind() == PerformanceAdjustment.Kind.BONUS).findFirst().orElse(null);
         if (bonus != null && bonus.adjustment().getCancelledAt() != null) return "Поощрение отменено администратором";
         if (detail.priority() == null || !detail.priority().equals(detail.maximumPriority())) {
             return "Приоритет ниже максимального допуска исполнителя";
         }
-        if (detail.qualityScore() == null) return detail.qualityStatus();
+        if (detail.qualityScore() == null) return "";
         if (detail.qualityScore() == 0) return "Подтверждена переделка; применяется штраф";
         if (detail.deadlineScore() == null) return "Недостаточно отметок смен для оценки срока";
         if (detail.deadlineScore() < 1) return "Работа завершена с рабочей просрочкой";

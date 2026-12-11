@@ -28,16 +28,18 @@
             <div class="day-header" th:text="${dayLabels.get(day)}"></div>
                     <span class="calendar-day-label" th:if="${calendarDayLabels.containsKey(day)}" th:text="${calendarDayLabels.get(day)}"></span>
 
-            <a class="task-card" th:each="task : ${tasksByDay.get(day)}"
-               th:classappend="(${task.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${task.status.name() == 'DONE'} ? ' task-done' : '')
-               + (${task.status.name() == 'ASSIGNED' and task.completionDeadline.isBefore(calendarNow)} ? ' task-overdue' : '')"
-               th:href="@{/schedule/{id}/edit(id=${task.id}, from='week', date=${weekStart})}">
-                <div class="time"
-                     th:text="${task.durationMonths != null or task.durationMinutes >= 1440 ? task.durationLabel :
-                         #temporals.format(task.startTime, 'HH:mm') + '–' + #temporals.format(task.endTime, 'HH:mm')}"></div>
-                <div th:text="|№${task.number} · ${task.displayTitle}|"></div>
-                <span class="badge badge-breach" th:if="${task.status.name() == 'ASSIGNED' and task.completionDeadline.isBefore(calendarNow)}">Просрочена</span>
-                <div style="opacity:.7;" th:text="${task.operatorUsername}"></div>
+            <a class="task-card" th:each="entry : ${tasksByDay.get(day)}"
+               th:classappend="(${entry.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${entry.done} ? ' task-done' : '') + (${entry.overdue} ? ' task-overdue' : '') + (${entry.dueSoon} ? ' task-due-soon' : '') + (${entry.history} ? ' task-history' : '')"
+               th:href="${entry.canOpen ? '/schedule/' + entry.id + '/edit?from=week&amp;date=' + weekStart : null}">
+                <div class="time" th:text="${entry.timeLabel}"></div>
+                <div th:text="|№${entry.number ?: '—'} · ${entry.title}|"></div>
+                <span class="badge" th:if="${entry.history}">История начала</span>
+                <span class="badge" th:if="${entry.started and !entry.history and !entry.done}">Начата сегодня</span>
+                <span class="badge badge-breach" th:if="${entry.overdue}">Просрочена</span>
+                <span class="badge" th:if="${entry.dueSoon}">Подгорает</span>
+                <div th:text="${entry.operatorName}"></div>
+                <small th:if="${entry.deadline != null}" th:text="|Срок: ${#temporals.format(entry.deadline,'dd.MM.yyyy HH:mm')}|"></small>
+                <p class="message error" th:if="${entry.conflict != null}" th:text="${entry.conflict}"></p>
             </a>
 
             <div class="empty" th:if="${#lists.isEmpty(tasksByDay.get(day))}">—</div>

@@ -10,7 +10,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.ColumnDefault;
 
-/** Таблица названа app_user, а не user — "user" зарезервированное слово в PostgreSQL. */
+/**
+ * Таблица названа app_user, а не user — "user" зарезервированное слово в PostgreSQL.
+ */
 @Entity
 @Table(name = "app_user")
 public class User {
@@ -30,7 +32,9 @@ public class User {
     @Column(unique = true, nullable = false)
     private String username;
 
-    /** Хэш пароля (BCrypt), не сам пароль. */
+    /**
+     * Хэш пароля (BCrypt), не сам пароль.
+     */
     @Column(nullable = false)
     private String password;
 
@@ -48,10 +52,43 @@ public class User {
      */
     private Integer dailyTaskLimit;
     private Integer maxPriority;
-    @ColumnDefault("false") @Column(nullable=false)
+    private java.time.LocalTime workStartsAt;
+    private java.time.LocalTime workEndsAt;
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean partTime;
+
+    public java.time.LocalTime getWorkStartsAt() {
+        return workStartsAt == null ? java.time.LocalTime.of(8, 0) : workStartsAt;
+    }
+
+    public java.time.LocalTime getWorkEndsAt() {
+        return workEndsAt == null ? (partTime ? java.time.LocalTime.of(12, 0) : java.time.LocalTime.of(16, 0)) : workEndsAt;
+    }
+
+    public boolean isPartTime() {
+        return partTime;
+    }
+
+    public void setWorkSchedule(boolean partTime, java.time.LocalTime start, java.time.LocalTime end) {
+        if (start == null || end == null || !start.isBefore(end))
+            throw new IllegalArgumentException("Укажите начало и конец рабочего дня");
+        this.partTime = partTime;
+        this.workStartsAt = start;
+        this.workEndsAt = end;
+    }
+
+    @ColumnDefault("false")
+    @Column(nullable = false)
     private boolean priorityPromotionDisabled;
-    public boolean isPriorityPromotionDisabled(){return priorityPromotionDisabled;}
-    public void setPriorityPromotionDisabled(boolean disabled){priorityPromotionDisabled=disabled;}
+
+    public boolean isPriorityPromotionDisabled() {
+        return priorityPromotionDisabled;
+    }
+
+    public void setPriorityPromotionDisabled(boolean disabled) {
+        priorityPromotionDisabled = disabled;
+    }
 
 
     @ColumnDefault("true")
@@ -72,9 +109,11 @@ public class User {
     protected User() {
     }
 
-    /** Старый двухаргументный конструктор по умолчанию заводит оператора — так исторически было
+    /**
+     * Старый двухаргументный конструктор по умолчанию заводит оператора — так исторически было
      * у всех зарегистрированных пользователей, пока не появились роли; используется там, где роль
-     * не важна (сидеры задач, тесты расписания). Для регистрации с явным выбором роли — см. ниже. */
+     * не важна (сидеры задач, тесты расписания). Для регистрации с явным выбором роли — см. ниже.
+     */
     public User(String username, String password) {
         this(username, password, Role.OPERATOR);
     }

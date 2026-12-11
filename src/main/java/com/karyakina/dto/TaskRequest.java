@@ -5,6 +5,13 @@ import java.time.LocalDateTime;
 import org.springframework.format.annotation.DateTimeFormat;
 
 public class TaskRequest {
+    private Integer estimatedWorkMinutes;
+    @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
+    private java.time.LocalDateTime completionDueAt;
+    public Integer getEstimatedWorkMinutes(){return estimatedWorkMinutes;}
+    public void setEstimatedWorkMinutes(Integer minutes){estimatedWorkMinutes=minutes;}
+    public java.time.LocalDateTime getCompletionDueAt(){return completionDueAt;}
+    public void setCompletionDueAt(java.time.LocalDateTime due){completionDueAt=due;}
     private String changeComment;
     public String getChangeComment() {
         return changeComment;

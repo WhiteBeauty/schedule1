@@ -27,8 +27,8 @@
                 <option th:each="status : ${shiftStatuses}" th:value="${status}" th:text="${status.label}"></option>
             </select></label>
             <div data-shift-hours>
-                <label>Начало смены <input type="time" name="start" value="08:00"></label>
-                <label>Конец смены <input type="time" name="end" value="16:00"></label>
+                <label>Начало смены <input type="time" name="start" th:value="${selected.workStartsAt}"></label>
+                <label>Конец смены <input type="time" name="end" th:value="${selected.workEndsAt}"></label>
             </div>
             <div data-absence-period hidden>
                 <label>По включительно <input type="date" name="absenceTo" th:value="${today}"></label>
@@ -40,6 +40,7 @@
     </section>
     <script th:src="@{/js/shift-form.js}" defer></script>
     </div>
+    <div th:replace="~{fragments/absence-return :: panel}"></div>
     <div th:replace="~{fragments/shift-list :: list}"></div>
 
 

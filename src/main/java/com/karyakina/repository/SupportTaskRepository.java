@@ -25,12 +25,15 @@ public interface SupportTaskRepository extends JpaRepository<SupportTask, Long> 
     @Query(value = "select nextval('task_public_number_seq')", nativeQuery = true)
     Long nextPublicNumber();
 
+    @Query("select t.operator.id from SupportTask t where t.id=:id")
+    Optional<Long> findOperatorId(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from SupportTask t where t.id = :id")
     Optional<SupportTask> findLockedById(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select t from SupportTask t where t.operator.id = :operatorId and t.status = com.karyakina.domain.TaskStatus.ASSIGNED order by t.startTime, t.id")
+    @Query("select t from SupportTask t where t.operator.id = :operatorId and t.status = com.karyakina.domain.TaskStatus.ASSIGNED order by t.id")
     List<SupportTask> findAssignedForUpdate(@Param("operatorId") Long operatorId);
 
     List<SupportTask> findAllByDuplicateOfIdOrderByIdAsc(Long mainId);

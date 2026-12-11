@@ -39,6 +39,7 @@ public class MyTasksController {
 
     private final ScheduleService scheduleService;
     private final TaskCreationService taskCreation;
+    private final com.karyakina.service.TaskCarryoverService carryover;
     private final com.karyakina.service.WebTaskSubmissionService submission;
     private final com.karyakina.service.TaskAttachmentService attachments;
     private final ScheduleImportService scheduleImportService;
@@ -52,11 +53,12 @@ public class MyTasksController {
                               RecurringTaskDefinitionRepository recurringRepository,
                               UserRepository userRepository, TaskCreationService taskCreation,
                               com.karyakina.service.WebTaskSubmissionService submission,
-                              com.karyakina.service.TaskAttachmentService attachments) {
+                              com.karyakina.service.TaskAttachmentService attachments,com.karyakina.service.TaskCarryoverService carryover) {
         this.scheduleService = scheduleService;
         this.taskCreation = taskCreation;
         this.submission = submission;
         this.attachments = attachments;
+        this.carryover=carryover;
         this.scheduleImportService = scheduleImportService;
         this.recurringPlacementService = recurringPlacementService;
         this.recurringRepository = recurringRepository;
@@ -70,6 +72,7 @@ public class MyTasksController {
                                @RequestParam(required = false, defaultValue = "active") String tab,
                                @RequestParam(required = false) Long highlight,
                                Model model, Authentication authentication) {
+        carryover.carryOver();
         User me = currentUser(authentication);
         boolean isOperator = hasRole(authentication, "ROLE_OPERATOR");
         boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");

@@ -106,6 +106,9 @@
                         <dd th:text="${task.completedByUsername} ?: '—'"></dd>
                     </div>
                 </dl>
+                <p th:if="${task.estimatedWorkMinutes != null}" th:text="|Предполагаемая работа: ${task.estimatedWorkMinutes} мин. Остаток для планирования: ${task.remainingWorkMinutes ?: task.estimatedWorkMinutes} мин.|"></p>
+                <p th:if="${task.scheduledStart != null}" th:text="|В расписании: ${#temporals.format(task.scheduledStart,'dd.MM.yyyy HH:mm')}–${#temporals.format(task.scheduledEnd,'HH:mm')}|"></p>
+                <p class="message error" th:if="${task.planningConflict != null}" th:text="${task.planningConflict}"></p>
                 <h2>Описание</h2>
                 <p class="task-description"
                    th:text="${#strings.isEmpty(task.description) ? 'Описание не указано' : task.description}"></p>
@@ -135,6 +138,11 @@
                 <div th:replace="~{fragments/task-timing :: timing(${task})}"></div>
             </article>
 
+            <details class="card task-detail-main" th:if="${!#lists.isEmpty(dailyWorkHistory)}"><summary>Дни фактического начала</summary>
+                <div class="table-scroll"><table><thead><tr><th>Дата и время</th><th>Исполнитель</th></tr></thead><tbody>
+                    <tr th:each="mark : ${dailyWorkHistory}"><td th:text="${#temporals.format(mark.startedAt,'dd.MM.yyyy HH:mm')}"></td><td th:text="${mark.operatorName}"></td></tr>
+                </tbody></table></div>
+            </details>
             <details class="card task-detail-main">
                 <summary>История изменений</summary>
                 <div class="table-scroll">
@@ -167,6 +175,11 @@
 
             <div class="card form-card" th:if="${task.status.name() != 'DUPLICATE'}">
                 <h2 th:text="${canManage} ? 'Редактирование и действия' : 'Действия с заявкой'"></h2>
+                <form th:if="${canStart}" th:action="@{/schedule/{id}/start-today(id=${task.id})}" method="post">
+                    <input type="hidden" name="from" th:value="${returnUrl}">
+                    <button type="submit" th:disabled="${startedToday}" th:text="${startedToday ? 'Начало сегодня отмечено' : 'Начал выполнять сегодня'}"></button>
+                </form>
+
                 <form th:if="${canComplete}"
                       th:action="@{/schedule/{id}/complete(id=${task.id}, from=${from}, date=${date})}" method="post"
                       class="task-action"
@@ -283,7 +296,9 @@
                             </select>
                         </label>
 
-                        <label>Пояснение к изменению (необязательно)
+                        <label>Предполагаемая работа, минут <input type="number" name="estimatedWorkMinutes" min="1" th:value="${editRequest.estimatedWorkMinutes}"></label>
+                            <label>Теоретическое завершение <input type="datetime-local" name="completionDueAt" th:value="${editRequest.completionDueAt}"></label>
+                            <label>Пояснение к изменению (необязательно)
                                 <textarea name="changeComment" maxlength="2000" rows="3" placeholder="Что и почему изменили — появится в истории"></textarea>
                             </label>
                             <button type="submit">Сохранить</button>
