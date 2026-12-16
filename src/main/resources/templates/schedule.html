@@ -25,10 +25,7 @@
         Вы набрали дневной лимит заявок (<span th:text="${dailyLimit}"></span> в день) — новые пока недоступны.
     </div>
 
-    <nav class="segmented" aria-label="Списки заявок">
-     <a th:href="@{/schedule(type=${filterType},from=${filterFrom},to=${filterTo},priority=${filterPriority},department=${filterDepartment})}">Все заявки</a>
-     <a th:href="@{/schedule(dueSoon=true,type=${filterType},from=${filterFrom},to=${filterTo},priority=${filterPriority},department=${filterDepartment})}">Подгорает</a>
-    </nav>
+
     <p th:if="${dueSoon}">Заявки, чей расчётный срок истёк или наступит в течение 24 часов.</p>
     <div class="card">
         <form method="get" th:action="@{/schedule}" class="filter-form">
@@ -80,13 +77,13 @@
                 <th>Приоритет</th>
                 <th>Создал</th>
                 <th>Начало (ориентировочно)</th>
-                <th>Длительность</th>
+                <th>Срок выполнения</th><th>До срока / просрочка</th>
                 <th>Действия</th>
             </tr>
             </thead>
             <tbody id="taskListBody">
             <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.displayTitle}|">
-                <td class="task-number" th:text="${task.number} ?: '—'"></td>
+                <td class="task-number" th:text="${iter.count}"></td>
                 <td>
                     <span class="badge"
                           th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
@@ -106,10 +103,11 @@
                 <td th:text="${task.createdByUsername} ?: '—'"></td>
                 <td th:text="${#temporals.format(task.startTime, 'dd.MM.yyyy HH:mm')}"></td>
                 <td th:attr="data-sort-value=${task.durationMinutes}" th:text="${task.durationLabel}"></td>
+                <td><span th:replace="~{fragments/deadline-countdown :: countdown(${task})}"></span></td>
                 <td><a class="task-open-link" th:href="@{/schedule/{id}/edit(id=${task.id})}">Открыть</a></td>
             </tr>
             <tr th:if="${#lists.isEmpty(tasks)}">
-                <td colspan="9">Пусто — все срочные заявки либо адресованы, либо уже взяты.</td>
+                <td colspan="10">Пусто — все срочные заявки либо адресованы, либо уже взяты.</td>
             </tr>
             </tbody>
         </table>

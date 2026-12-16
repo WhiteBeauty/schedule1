@@ -1,4 +1,4 @@
-<section xmlns:th="http://www.thymeleaf.org" th:fragment="panel" class="card form-card" th:if="${selected != null}">
+<section xmlns:th="http://www.thymeleaf.org" th:fragment="panel" class="card form-card" th:if="${selected != null and (returnAdmin == true or canReturnFromAbsence == true)}">
 <h2>Досрочный выход</h2><p>День выхода становится рабочей сменой. Последующие отметки этого периода отсутствия снимаются; прошедшие дни сохраняются.</p>
 <form th:action="${returnAdmin ? '/admin/shifts/return' : '/my-shifts/return'}" method="post">
 <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">

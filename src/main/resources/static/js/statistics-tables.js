@@ -102,7 +102,11 @@ document.querySelectorAll('.app-content table').forEach((table, index) => {
         const query = state.query.toLocaleLowerCase('ru').trim();
         list.forEach(row => {
             row.hidden = !Array.from(row.cells).map(text).join(' ').toLocaleLowerCase('ru').includes(query);
-            if (!row.hidden) visible++;
+            if (!row.hidden) {
+                visible++;
+                const number = row.querySelector('.task-number');
+                if (number) number.textContent = String(visible);
+            }
         });
         // Сообщение сервера «Пусто» остаётся видимым; оно не является строкой данных.
         status.textContent = visible ? `Показано ${visible} из ${list.length}` :
@@ -116,7 +120,7 @@ document.querySelectorAll('.app-content table').forEach((table, index) => {
         observer?.observe(body, {childList: true});
     }
     headers.forEach((header, column) => {
-        if (/действия|карточка|сообщение|пароль/i.test(header.textContent))
+        if (header.textContent.trim() === "№" || /действия|карточка|сообщение|пароль/i.test(header.textContent))
             return;
         const button = document.createElement('button');
         button.type = 'button';

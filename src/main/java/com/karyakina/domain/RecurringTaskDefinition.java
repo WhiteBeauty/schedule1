@@ -11,18 +11,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Transient;
-
 import java.time.LocalDate;
 
 @Entity
 public class RecurringTaskDefinition {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @jakarta.persistence.Column(columnDefinition = "text")
-    private String placementFailure;
+    @jakarta.persistence.Column(columnDefinition = "text") private String placementFailure;
     private java.time.LocalDateTime placementAttemptAt;
 
     public String getPlacementFailure() {
@@ -44,8 +39,7 @@ public class RecurringTaskDefinition {
 
     private String title;
 
-    @jakarta.persistence.Column(columnDefinition = "text")
-    private String description;
+    @jakarta.persistence.Column(columnDefinition = "text") private String description;
 
     public String getDescription() {
         return description;
@@ -68,8 +62,7 @@ public class RecurringTaskDefinition {
 
     private int intervalAmount;
 
-    @Enumerated(EnumType.STRING)
-    private RecurrenceUnit recurrenceUnit;
+    @Enumerated(EnumType.STRING) private RecurrenceUnit recurrenceUnit;
 
     /**
      * Отдел и приоритет — как у обычной заявки (день 24), чтобы размещаемые экземпляры их наследовали.
@@ -89,17 +82,13 @@ public class RecurringTaskDefinition {
     /**
      * Кто завёл или импортировал цикл. У старых системных записей может быть null.
      */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by_id")
-    @JsonIgnore
-    private User createdBy;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "created_by_id") @JsonIgnore private User createdBy;
 
     /**
      * Дата, начиная с которой в следующий раз нужно искать место для этой
      * задачи. Null означает "ещё ни разу не распределялась".
      */
-    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
-    private RecurrenceUnit deadlineUnit;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING) private RecurrenceUnit deadlineUnit;
 
     public RecurrenceUnit getDeadlineUnit() {
         return deadlineUnit;
@@ -145,15 +134,28 @@ public class RecurringTaskDefinition {
         return recurrenceUnit == RecurrenceUnit.MINUTE || recurrenceUnit == RecurrenceUnit.HOUR;
     }
 
+    @org.hibernate.annotations.ColumnDefault("false")
+    @jakarta.persistence.Column(nullable = false)
+    private boolean paused;
+    public boolean isPaused() {
+        return paused;
+    }
+    public void setPaused(boolean paused) {
+        this.paused = paused;
+    }
+
     public boolean isDue(java.time.LocalDateTime now) {
-        if (nextDueAt != null) return !nextDueAt.isAfter(now);
+        if (paused)
+            return false;
+        if (nextDueAt != null)
+            return !nextDueAt.isAfter(now);
         return nextDueDate == null || !nextDueDate.isAfter(now.toLocalDate());
     }
 
-    protected RecurringTaskDefinition() {
-    }
+    protected RecurringTaskDefinition() {}
 
-    public RecurringTaskDefinition(String title, int durationMinutes, int intervalAmount, RecurrenceUnit recurrenceUnit) {
+    public RecurringTaskDefinition(
+        String title, int durationMinutes, int intervalAmount, RecurrenceUnit recurrenceUnit) {
         this.title = title;
         this.durationMinutes = durationMinutes;
         this.intervalAmount = intervalAmount;

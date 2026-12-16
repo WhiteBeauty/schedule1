@@ -19,10 +19,15 @@ public class TaskDuplicateController {
 
     @PostMapping("/admin/tasks/{id}/duplicate")
     public String link(@PathVariable Long id, @RequestParam Long mainId, @RequestParam String reason,
-                       @RequestParam(required = false) String from, Authentication auth, RedirectAttributes flash) {
+        @RequestParam(required = false) String from,
+        @RequestParam(defaultValue = "false") boolean confirmMain, Authentication auth,
+        RedirectAttributes flash) {
         try {
+            if (!confirmMain)
+                throw new IllegalArgumentException("Подтвердите, какая заявка основная, а какая дубль");
             duplicates.link(id, mainId, users.findByUsername(auth.getName()).orElseThrow().getId(), reason);
-            flash.addFlashAttribute("importMessage", "Дубль связан с основной заявкой и убран из рабочей очереди");
+            flash.addFlashAttribute(
+                "importMessage", "Дубль связан с основной заявкой и убран из рабочей очереди");
         } catch (IllegalArgumentException exception) {
             flash.addFlashAttribute("importError", exception.getMessage());
         }

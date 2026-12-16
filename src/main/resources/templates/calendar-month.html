@@ -15,6 +15,11 @@
     <p class="message" th:if="${!#sets.isEmpty(calendarMissingYears)}"
        th:text="|Не загружен календарь за годы: ${calendarMissingYears}. Показаны обычные выходные и сохранённые ручные исправления.|"></p>
     <p th:if="${calendarAdmin}"><a class="btn btn-muted" th:href="@{/admin/calendar}">Настроить производственный календарь</a></p>
+    <form action="/schedule/calendar/month" method="get" class="filter-form card">
+        <label>Месяц<select name="date" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+            <option th:each="option : ${monthOptions}" th:value="${#temporals.format(option,'yyyy-MM-dd')}" th:selected="${option == monthAnchor}" th:text="${#temporals.format(option,'MM.yyyy')}"></option>
+        </select></label><button>Перейти</button>
+    </form>
     <div class="period-nav">
         <a th:href="@{/schedule/calendar/month(date=${prevDate})}">← Пред. месяц</a>
         <strong th:text="${monthLabel}"></strong>
@@ -44,7 +49,7 @@
                     <span class="calendar-day-label" th:if="${calendarDayLabels.containsKey(day)}" th:text="${calendarDayLabels.get(day)}"></span>
                     <a class="task-chip" th:each="entry : ${tasksByDay.get(day)}"
                        th:classappend="(${entry.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${entry.done} ? ' task-done' : '') + (${entry.overdue} ? ' task-overdue' : '') + (${entry.dueSoon} ? ' task-due-soon' : '') + (${entry.history} ? ' task-history' : '')"
-                       th:href="${entry.canOpen ? '/schedule/' + entry.id + '/edit?from=month&amp;date=' + monthAnchor : null}"
+                       th:href="${entry.canOpen ? '/schedule/' + entry.id + '/edit?from=month&amp;date=' + #temporals.format(monthAnchor,'yyyy-MM-dd') : null}"
                        th:text="${entry.timeLabel + ' · ' + entry.title + (entry.history ? ' · история' : '')}"></a>
                 </td>
             </tr>

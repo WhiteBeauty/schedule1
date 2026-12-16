@@ -1,11 +1,22 @@
 package com.karyakina.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.karyakina.domain.RecurrenceUnit;
 import com.karyakina.domain.RecurringTaskDefinition;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.User;
 import com.karyakina.repository.RecurringTaskDefinitionRepository;
 import com.karyakina.repository.UserRepository;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,41 +24,24 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
-import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
-import java.util.List;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 @SpringBootTest
 @Transactional
 class RecurringPlacementServiceTest {
+    @Autowired private RecurringPlacementService recurringPlacementService;
 
-    @Autowired
-    private RecurringPlacementService recurringPlacementService;
+    @Autowired private RecurringTaskDefinitionRepository definitionRepository;
 
-    @Autowired
-    private RecurringTaskDefinitionRepository definitionRepository;
+    @Autowired private ScheduleService scheduleService;
 
-    @Autowired
-    private ScheduleService scheduleService;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Autowired private PasswordEncoder passwordEncoder;
 
     private LocalDate referenceMonday;
 
     @BeforeEach
     void setUp() {
+        definitionRepository.findAll().forEach(definition -> definition.setPaused(true));
         referenceMonday = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
     }
 
@@ -68,8 +62,8 @@ class RecurringPlacementServiceTest {
 
     @Test
     void setsNextDueDateAfterPlacementForMonthUnit() {
-        RecurringTaskDefinition definition = definitionRepository.save(
-                new RecurringTaskDefinition("Аудит", 20, 2, RecurrenceUnit.MONTH));
+        RecurringTaskDefinition definition =
+            definitionRepository.save(new RecurringTaskDefinition("Аудит", 20, 2, RecurrenceUnit.MONTH));
 
         recurringPlacementService.placeDueRecurringTasks(referenceMonday);
 
@@ -80,8 +74,8 @@ class RecurringPlacementServiceTest {
 
     @Test
     void setsNextDueDateAfterPlacementForDayUnit() {
-        RecurringTaskDefinition definition = definitionRepository.save(
-                new RecurringTaskDefinition("Полив", 10, 3, RecurrenceUnit.DAY));
+        RecurringTaskDefinition definition =
+            definitionRepository.save(new RecurringTaskDefinition("Полив", 10, 3, RecurrenceUnit.DAY));
 
         recurringPlacementService.placeDueRecurringTasks(referenceMonday);
 
@@ -94,7 +88,7 @@ class RecurringPlacementServiceTest {
     @Test
     void setsNextDueDateAfterPlacementForYearUnit() {
         RecurringTaskDefinition definition = definitionRepository.save(
-                new RecurringTaskDefinition("Годовой техосмотр", 20, 1, RecurrenceUnit.YEAR));
+            new RecurringTaskDefinition("Годовой техосмотр", 20, 1, RecurrenceUnit.YEAR));
 
         recurringPlacementService.placeDueRecurringTasks(referenceMonday);
 
@@ -106,7 +100,7 @@ class RecurringPlacementServiceTest {
     @Test
     void minuteIntervalCreatesAnotherInstanceWhenDue() {
         RecurringTaskDefinition definition = definitionRepository.save(
-                new RecurringTaskDefinition("Проверка датчика", 5, 30, RecurrenceUnit.MINUTE));
+            new RecurringTaskDefinition("Проверка датчика", 5, 30, RecurrenceUnit.MINUTE));
 
         recurringPlacementService.placeDueRecurringTasks(referenceMonday);
 
@@ -126,7 +120,8 @@ class RecurringPlacementServiceTest {
 
     @Test
     void definitionNotYetDueIsSkipped() {
-        RecurringTaskDefinition definition = new RecurringTaskDefinition("Позже", 15, 1, RecurrenceUnit.MONTH);
+        RecurringTaskDefinition definition =
+            new RecurringTaskDefinition("Позже", 15, 1, RecurrenceUnit.MONTH);
         definition.setNextDueDate(referenceMonday.plusYears(1));
         definitionRepository.save(definition);
 
@@ -159,10 +154,11 @@ class RecurringPlacementServiceTest {
      */
     @Test
     void oneBrokenDefinitionDoesNotBlockOthersInTheSameBatch() {
-        User demotedOperator = userRepository.save(new User("op_" + UUID.randomUUID(),
-                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+        User demotedOperator = userRepository.save(
+            new User("op_" + UUID.randomUUID(), passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
 
-        RecurringTaskDefinition broken = new RecurringTaskDefinition("Сломанная", 15, 1, RecurrenceUnit.MONTH);
+        RecurringTaskDefinition broken =
+            new RecurringTaskDefinition("Сломанная", 15, 1, RecurrenceUnit.MONTH);
         broken.setAddressedTo(demotedOperator);
         definitionRepository.save(broken);
         definitionRepository.save(new RecurringTaskDefinition("Рабочая", 15, 1, RecurrenceUnit.MONTH));
@@ -180,9 +176,6 @@ class RecurringPlacementServiceTest {
     }
 
     private SupportTask findByTitle(List<SupportTask> tasks, String title) {
-        return tasks.stream()
-                .filter(task -> task.getTitle().equals(title))
-                .findFirst()
-                .orElseThrow();
+        return tasks.stream().filter(task -> task.getTitle().equals(title)).findFirst().orElseThrow();
     }
 }

@@ -92,6 +92,10 @@ public class CalendarController {
         model.addAttribute("prevDate", weekStart.minusDays(7));
         model.addAttribute("nextDate", weekStart.plusDays(7));
         model.addAttribute("weekStart", weekStart);
+        model.addAttribute("weekOptions",
+            java.util.stream.IntStream.rangeClosed(-26, 26)
+                .mapToObj(offset -> weekStart.plusWeeks(offset))
+                .toList());
 
         return "calendar-week";
     }
@@ -118,6 +122,10 @@ public class CalendarController {
         model.addAttribute("prevDate", firstOfMonth.minusMonths(1));
         model.addAttribute("nextDate", firstOfMonth.plusMonths(1));
         model.addAttribute("monthAnchor", firstOfMonth);
+        model.addAttribute("monthOptions",
+            java.util.stream.IntStream.rangeClosed(-12, 12)
+                .mapToObj(offset -> firstOfMonth.plusMonths(offset))
+                .toList());
 
         return "calendar-month";
     }
@@ -275,6 +283,11 @@ public class CalendarController {
                     continue;
                 end = task.getScheduledEnd();
                 day = start.toLocalDate();
+                if (task.getPlanningConflict() != null && !task.getStartTime().toLocalDate().isAfter(today)) {
+                    day = today;
+                    start = today.atTime(task.getStartTime().toLocalTime());
+                    end = null;
+                }
             } else
                 continue;
             if (!result.containsKey(day))
@@ -282,8 +295,9 @@ public class CalendarController {
             var due = task.getCompletionDeadline();
             boolean late = !done && due != null && due.isBefore(now);
             boolean soon = !done && !late && due != null && !due.isAfter(now.plusDays(1));
+            final var displayDay = day;
             boolean began = marks.stream().anyMatch(mark
-                -> mark.getTaskId().equals(task.getId()) && mark.getWorkDate().equals(day)
+                -> mark.getTaskId().equals(task.getId()) && mark.getWorkDate().equals(displayDay)
                     && mark.getOperatorId().equals(task.getOperator().getId()));
             result.get(day).add(new CalendarEntry(task.getId(), task.getNumber(), task.getDisplayTitle(),
                 task.getPriority(), task.getType(), task.getOperatorUsername(), start, end, due, false, done,

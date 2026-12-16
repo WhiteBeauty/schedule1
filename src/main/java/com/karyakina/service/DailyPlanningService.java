@@ -46,6 +46,14 @@ public class DailyPlanningService {
                             .thenComparing(SupportTask::getId))
                 .toList();
         for (var task : ordered) {
+            var now = LocalDateTime.now(clock);
+            if (task.getClaimedAt() != null && !task.getStartTime().isAfter(now)
+                && !work.existsByTaskIdAndOperatorIdAndWorkDate(task.getId(), operator.getId(), today)) {
+                var began = task.getClaimedAt().toLocalDate().equals(today)
+                    ? task.getClaimedAt()
+                    : calendar.window(operator, today).start();
+                work.save(new TaskDailyWork(task, began));
+            }
             // Существующие сроки сохраняются: новая семантика дней применяется при создании/изменении.
             if (task.getEstimatedWorkMinutes() == null) {
                 task.setCompletionDueAt(task.getCompletionDeadline());
@@ -74,13 +82,26 @@ public class DailyPlanningService {
                 task.getStartTime().toLocalDate().isBefore(today) ? today : task.getStartTime().toLocalDate();
             if (work.existsByTaskIdAndOperatorIdAndWorkDate(task.getId(), operator.getId(), today))
                 day = today;
-            var todayMark=work.findByTaskIdAndOperatorIdAndWorkDate(task.getId(),operator.getId(),today).orElse(null);
-            if(todayMark!=null && !todayMark.getStartedAt().isBefore(calendar.window(operator,today).end())){
+            var todayMark =
+                work.findByTaskIdAndOperatorIdAndWorkDate(task.getId(), operator.getId(), today).orElse(null);
+            if (todayMark != null
+                && !todayMark.getStartedAt().isBefore(calendar.window(operator, today).end())) {
                 // Явное начало после смены допустимо. Оно не должно исчезать в завтрашнем дне.
-                var start=todayMark.getStartedAt();var end=start.plusMinutes(Math.min(remaining,settings.getDefaultWorkMinutes()));
-                var occupied=busy.computeIfAbsent(today,key->new ArrayList<>());
-                if(occupied.stream().anyMatch(slot->start.isBefore(slot.end())&&end.isAfter(slot.start())))task.setPlanningConflict("Пересечение работы, начатой вне смены");
-                occupied.add(new Slot(start,end));task.plan(start,end,remaining);continue;
+                var occupied = busy.computeIfAbsent(today, key -> new ArrayList<>());
+                var latest = occupied.stream()
+                                 .map(Slot::end)
+                                 .max(Comparator.naturalOrder())
+                                 .orElse(todayMark.getStartedAt());
+                var start = task.getPriority() < 6 && latest.isAfter(todayMark.getStartedAt())
+                    ? latest
+                    : todayMark.getStartedAt();
+                var end = start.plusMinutes(Math.min(remaining, settings.getDefaultWorkMinutes()));
+                if (occupied.stream().anyMatch(
+                        slot -> start.isBefore(slot.end()) && end.isAfter(slot.start())))
+                    task.setPlanningConflict("Пересечение работы, начатой вне смены");
+                occupied.add(new Slot(start, end));
+                task.plan(start, end, remaining);
+                continue;
             }
             if (task.getPriority() >= 6) {
                 var start = day.atTime(task.getStartTime().toLocalTime());
@@ -97,7 +118,7 @@ public class DailyPlanningService {
                 task.plan(start, end, remaining);
             } else {
                 boolean placed = false;
-                for (int attempt = 0; attempt < 366 && !placed; attempt++, day = day.plusDays(1)) {
+                for (int attempt = 0; attempt < 1 && !placed; attempt++, day = day.plusDays(1)) {
                     var window = calendar.window(operator, day);
                     var cursor = window.start();
                     if (!task.getStartTime().toLocalDate().isBefore(today)
@@ -128,7 +149,7 @@ public class DailyPlanningService {
                 }
                 if (!placed)
                     task.setPlanningConflict(
-                        "Нет доступного слота в пределах года. Проверьте часы оператора и фиксированные заявки");
+                        "В выбранном дне нет свободного времени. Проверьте часы оператора и фиксированные заявки");
             }
         }
     }

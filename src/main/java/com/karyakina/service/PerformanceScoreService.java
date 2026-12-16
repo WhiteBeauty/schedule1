@@ -32,11 +32,13 @@ public class PerformanceScoreService {
     private final TaskQualityReviewRepository reviews;
     private final SupportTaskRepository tasks;
     private final Clock clock;
+    private final com.karyakina.repository.UserRepository users;
     private final SettingsService settings;
 
     public PerformanceScoreService(OperatorShiftRepository shifts,
                                    TaskWorkPeriodRepository periods, TaskQualityReviewRepository reviews,
-                                   SupportTaskRepository tasks, Clock clock,SettingsService settings) {
+                                   SupportTaskRepository tasks, Clock clock, SettingsService settings, com.karyakina.repository.UserRepository users) {
+        this.users=users;
         this.shifts = shifts;
         this.periods = periods;
         this.reviews = reviews;
@@ -61,7 +63,9 @@ public class PerformanceScoreService {
                     shift -> windowStart == null || !shift.getWorkDate().isBefore(windowStart.toLocalDate()))
                 .filter(shift -> shift.getWorkDate().atTime(shift.getStartsAt()).isBefore(now))
                 .toList();
+        var reset=users.findById(operatorId).map(com.karyakina.domain.User::getPerformanceResetAt).orElse(null);
         var work = new ArrayList<>(periods.findAllByOperatorId(operatorId));
+        if(reset!=null)work.removeIf(period->period.getStartedAt().isBefore(reset));
         // Подтверждённый дубль не является второй работой и не влияет на оценку.
         var duplicateIds = tasks.findAllById(work.stream().map(TaskWorkPeriod::getTaskId).toList())
                                .stream()
@@ -74,11 +78,13 @@ public class PerformanceScoreService {
         var tracked = work.stream().map(TaskWorkPeriod::getTaskId).collect(Collectors.toSet());
         var active = tasks.findAllByOperatorIdAndStatus(operatorId, TaskStatus.ASSIGNED);
         for (SupportTask task : active) {
+            if(reset!=null && (task.getClaimedAt()==null || task.getClaimedAt().isBefore(reset)))continue;
             if (!tracked.contains(task.getId()) && task.getEndTime() != null) {
                 work.add(legacyPeriod(task, false));
             }
         }
         for (SupportTask task : completed) {
+            if(reset!=null && (task.getClaimedAt()==null || task.getClaimedAt().isBefore(reset)))continue;
             if (!tracked.contains(task.getId()) && task.getEndTime() != null
                 && task.getCompletedAt() != null) {
                 work.add(legacyPeriod(task, true));
@@ -122,6 +128,7 @@ public class PerformanceScoreService {
 
         Map<Long, LocalDateTime> closingTimes = new HashMap<>();
         for (SupportTask task : completed) {
+            if(reset!=null && (task.getClaimedAt()==null || task.getClaimedAt().isBefore(reset)))continue;
             if (task.getCompletedAt() != null) {
                 closingTimes.put(task.getId(), task.getCompletedAt());
             }

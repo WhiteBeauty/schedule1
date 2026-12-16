@@ -13,6 +13,15 @@
 
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
+    <details class="card" open><summary>Завершение заявок за 14 дней</summary>
+        <p>Бирюзовый — всего завершено, красный — из них с календарной просрочкой. Это количество заявок, а не история коэффициента.</p>
+        <div class="statistics-chart" aria-label="Количество завершённых заявок по дням">
+            <div th:each="day : ${chartDays}" class="statistics-chart-day"><div class="statistics-chart-bars">
+                <span class="chart-all" th:style="|height:${day.height}px|" th:title="|Завершено: ${day.completed}|"></span>
+                <span class="chart-late" th:style="|height:${day.lateHeight}px|" th:title="|С просрочкой: ${day.late}|"></span>
+            </div><span th:text="${#temporals.format(day.date,'dd.MM')}"></span><strong th:text="${day.completed}"></strong></div>
+        </div><details><summary>Данные графика таблицей</summary><table><thead><tr><th>Дата</th><th>Завершено</th><th>С просрочкой</th></tr></thead><tbody><tr th:each="day : ${chartDays}"><td th:text="${day.date}"></td><td th:text="${day.completed}"></td><td th:text="${day.late}"></td></tr></tbody></table></details>
+    </details>
     <p th:if="${rankingVisible}"><a class="btn btn-muted" th:href="@{/performance/ranking}">Рейтинг операторов</a></p>
     <p>Коэффициент от 0 до 8 учитывает сроки и качество закрытия. При малой выборке оценка предварительная.</p>
     <p th:if="${isAdmin}"><a th:href="@{/admin/performance-inputs}">Назначения и проверки качества</a></p>

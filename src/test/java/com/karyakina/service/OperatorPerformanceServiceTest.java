@@ -1,18 +1,25 @@
 package com.karyakina.service;
 
-import com.karyakina.domain.SupportTask;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.karyakina.domain.OperatorShift;
 import com.karyakina.domain.SlaClock;
-import com.karyakina.dto.PerformanceScore;
-import com.karyakina.repository.TaskQualityReviewRepository;
+import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskQualityReview;
-import java.time.LocalTime;
 import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.dto.OperatorPerformance;
+import com.karyakina.dto.PerformanceScore;
 import com.karyakina.repository.SupportTaskRepository;
+import com.karyakina.repository.TaskQualityReviewRepository;
 import com.karyakina.repository.UserRepository;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,55 +27,37 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 @SpringBootTest
 @Transactional
 class OperatorPerformanceServiceTest {
+    @Autowired private OperatorPerformanceService performanceService;
 
-    @Autowired
-    private OperatorPerformanceService performanceService;
+    @Autowired private SupportTaskRepository taskRepository;
 
-    @Autowired
-    private SupportTaskRepository taskRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Autowired private PerformanceEvidenceService evidence;
 
-    @Autowired
-    private PerformanceEvidenceService evidence;
+    @Autowired private SettingsService settings;
 
-    @Autowired
-    private SettingsService settings;
+    @Autowired private TaskQualityReviewRepository reviews;
 
-    @Autowired
-    private TaskQualityReviewRepository reviews;
+    @Autowired private ScheduleService schedule;
 
-    @Autowired
-    private ScheduleService schedule;
+    @Autowired private OperatorAbsenceService absences;
 
-    @Autowired
-    private OperatorAbsenceService absences;
-
-    @Autowired
-    private com.karyakina.repository.OperatorShiftRepository shiftRepository;
+    @Autowired private com.karyakina.repository.OperatorShiftRepository shiftRepository;
 
     @Test
     void absencePeriodReplacesMarksReleasesOldWorkAndKeepsNewWorkTakenWithWarning() {
         User operator = newOperator("absence");
         var today = java.time.LocalDate.now();
-        evidence.setShift(operator.getId(), today, OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
-        SupportTask task = new SupportTask("Возврат на время отпуска", TaskType.PLANNED, today.atTime(9, 0), 60);
+        evidence.setShift(
+            operator.getId(), today, OperatorShift.Status.PRESENT, LocalTime.of(8, 0), LocalTime.of(16, 0));
+        SupportTask task =
+            new SupportTask("Возврат на время отпуска", TaskType.PLANNED, today.atTime(9, 0), 60);
         task.setOperator(operator);
         task.setAddressedTo(operator);
         task.setClaimedAt(today.minusDays(1).atTime(9, 0));
@@ -78,7 +67,8 @@ class OperatorPerformanceServiceTest {
 
         absences.setPeriod(operator.getId(), today, today.plusDays(2), OperatorShift.Status.VACATION);
         for (int day = 0; day <= 2; day++) {
-            var shift = shiftRepository.findByOperatorIdAndWorkDate(operator.getId(), today.plusDays(day)).orElseThrow();
+            var shift = shiftRepository.findByOperatorIdAndWorkDate(operator.getId(), today.plusDays(day))
+                            .orElseThrow();
             assertEquals(OperatorShift.Status.VACATION, shift.getStatus());
             assertNull(shift.getStartsAt());
             assertNull(shift.getEndsAt());
@@ -93,47 +83,46 @@ class OperatorPerformanceServiceTest {
         assertEquals(TaskStatus.ASSIGNED, schedule.getTask(taskId).getStatus());
 
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> absences.setPeriod(operator.getId(), today.plusDays(4), today, OperatorShift.Status.SICK));
+            () -> absences.setPeriod(operator.getId(), today.plusDays(4), today, OperatorShift.Status.SICK));
         assertEquals(OperatorShift.Status.VACATION,
-                shiftRepository.findByOperatorIdAndWorkDate(operator.getId(), today).orElseThrow().getStatus());
+            shiftRepository.findByOperatorIdAndWorkDate(operator.getId(), today).orElseThrow().getStatus());
     }
 
     @Test
     void futureAbsenceReleasesEarlierAssignmentsAtItsStart() {
         User operator = newOperator("future_absence");
         var tomorrow = java.time.LocalDate.now().plusDays(1);
-        SupportTask task = new SupportTask("Назначена до больничного", TaskType.PLANNED, tomorrow.atTime(8, 0), 60);
+        SupportTask task =
+            new SupportTask("Назначена до больничного", TaskType.PLANNED, tomorrow.atTime(8, 0), 60);
         task.setOperator(operator);
         task.setClaimedAt(tomorrow.minusDays(1).atTime(9, 0));
         task.setStatus(TaskStatus.ASSIGNED);
         taskRepository.save(task);
         absences.setPeriod(operator.getId(), tomorrow, tomorrow.plusDays(2), OperatorShift.Status.SICK);
         assertEquals(TaskStatus.ASSIGNED, task.getStatus());
-        var clock = java.time.Clock.fixed(tomorrow.atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant(),
+        var clock =
+            java.time.Clock.fixed(tomorrow.atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant(),
                 java.time.ZoneId.systemDefault());
-        var processor = new OperatorAbsenceService(shiftRepository, userRepository, schedule, clock,
-                transactions);
+        var processor =
+            new OperatorAbsenceService(shiftRepository, userRepository, schedule, clock, transactions);
         processor.releaseAtAbsenceStart();
         assertEquals(TaskStatus.UNASSIGNED, task.getStatus());
     }
 
-    @Autowired
-    private org.springframework.transaction.PlatformTransactionManager transactions;
+    @Autowired private org.springframework.transaction.PlatformTransactionManager transactions;
 
-    @Autowired
-    private UserAdminService userAdmin;
+    @Autowired private UserAdminService userAdmin;
 
-    @Autowired
-    private com.karyakina.repository.TaskWorkPeriodRepository workPeriods;
+    @Autowired private com.karyakina.repository.TaskWorkPeriodRepository workPeriods;
 
     @Test
     void relativePriorityWeightsRespectEachOperatorsAllowedRange() {
         assertEquals(8.0, PerformanceScore.priorityWeight(5, 5));
         assertEquals(8.0, PerformanceScore.priorityWeight(7, 7));
         assertEquals(1.0, PerformanceScore.priorityWeight(0, 0));
-        assertEquals(8.0, PerformanceScore.calculateWeighted(5, 40, 40, 5, 40, 40).coefficient());
-        assertEquals(4.8, PerformanceScore.calculateWeighted(1, 8, 8, 1, 8, 8).coefficient());
-        assertEquals(5.87, PerformanceScore.calculateWeighted(5, 8, 12, 5, 12, 12).coefficient());
+        assertEquals(5.33, PerformanceScore.calculateWeighted(5, 40, 40, 5, 40, 40).coefficient());
+        assertEquals(4.36, PerformanceScore.calculateWeighted(1, 8, 8, 1, 8, 8).coefficient());
+        assertEquals(4.24, PerformanceScore.calculateWeighted(5, 8, 12, 5, 12, 12).coefficient());
     }
 
     @Test
@@ -143,13 +132,13 @@ class OperatorPerformanceServiceTest {
         SupportTask forbidden = new SupportTask("Выше допуска", TaskType.URGENT, LocalDateTime.now(), 60);
         forbidden.setPriority(6);
         taskRepository.save(forbidden);
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> schedule.claimTask(forbidden.getId(), operator.getId()));
+        org.junit.jupiter.api.Assertions.assertThrows(
+            IllegalArgumentException.class, () -> schedule.claimTask(forbidden.getId(), operator.getId()));
         assertEquals(TaskStatus.UNASSIGNED, forbidden.getStatus());
-        User admin = userRepository.save(new User("cap_admin_" + UUID.randomUUID(),
-                passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
+        User admin = userRepository.save(new User(
+            "cap_admin_" + UUID.randomUUID(), passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> schedule.assignTask(forbidden.getId(), operator.getId(), admin));
+            () -> schedule.assignTask(forbidden.getId(), operator.getId(), admin));
 
         SupportTask allowed = new SupportTask("В пределах допуска", TaskType.URGENT, LocalDateTime.now(), 60);
         allowed.setPriority(5);
@@ -164,7 +153,8 @@ class OperatorPerformanceServiceTest {
         allowed.setStatus(TaskStatus.DONE);
         evidence.onReleased(allowed, allowed.getCompletedAt(), true);
         var details = performanceService.computeFor(operator.getId()).score().details();
-        var detail = details.stream().filter(item -> allowed.getId().equals(item.taskId())).findFirst().orElseThrow();
+        var detail =
+            details.stream().filter(item -> allowed.getId().equals(item.taskId())).findFirst().orElseThrow();
         assertEquals(5, detail.priority());
         assertEquals(5, detail.maximumPriority());
         assertEquals(8, detail.weight());
@@ -179,52 +169,52 @@ class OperatorPerformanceServiceTest {
         task.setOperator(current);
         task.setStatus(TaskStatus.ASSIGNED);
         taskRepository.save(task);
-        workPeriods.save(new com.karyakina.domain.TaskWorkPeriod(task.getId(), former.getId(),
-                baseTime, baseTime.plusHours(1), baseTime.plusHours(3), false, 3, 7));
+        workPeriods.save(new com.karyakina.domain.TaskWorkPeriod(task.getId(), former.getId(), baseTime,
+            baseTime.plusHours(1), baseTime.plusHours(3), false, 3, 7));
         evidence.setShift(former.getId(), baseTime.toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
+            LocalTime.of(8, 0), LocalTime.of(16, 0));
         var details = performanceService.computeFor(former.getId()).score().details();
-        var detail = details.stream().filter(item -> task.getId().equals(item.taskId())).findFirst().orElseThrow();
+        var detail =
+            details.stream().filter(item -> task.getId().equals(item.taskId())).findFirst().orElseThrow();
         assertTrue(detail.available());
         org.junit.jupiter.api.Assertions.assertFalse(detail.ownAccess());
     }
 
-    @Autowired
-    private PerformanceAdjustmentService automaticAdjustments;
+    @Autowired private PerformanceAdjustmentService automaticAdjustments;
 
-    @Autowired
-    private com.karyakina.repository.PerformanceAdjustmentRepository adjustmentRepository;
+    @Autowired private com.karyakina.repository.PerformanceAdjustmentRepository adjustmentRepository;
 
     @Test
     void automaticBonusIsAwardedOnceAndCancellationRemainsEffective() {
         User operator = newOperator("bonus");
         evidence.setShift(operator.getId(), baseTime.toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
+            LocalTime.of(8, 0), LocalTime.of(16, 0));
         saveCompleted(operator, TaskType.PLANNED, 7, null, baseTime);
         automaticAdjustments.refresh(operator.getId());
         automaticAdjustments.refresh(operator.getId());
         var result = performanceService.computeFor(operator.getId());
-        assertEquals(4.8, result.score().coefficient());
-        assertEquals(0.1, result.adjustments().applied());
-        assertEquals(4.9, result.coefficient());
+        assertEquals(4.36, result.score().coefficient());
+        assertEquals(0.02, result.adjustments().applied());
+        assertEquals(4.38, result.coefficient());
         var entries = adjustmentRepository.findAllByOperatorIdOrderByAwardedAtDescIdDesc(operator.getId());
         assertEquals(1, entries.size());
         Long adjustmentId = entries.getFirst().getId();
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> automaticAdjustments.cancel(adjustmentId, operator, "Не администратор"));
-        User admin = userRepository.save(new User("cancel_admin_" + UUID.randomUUID(),
-                passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> automaticAdjustments.cancel(adjustmentId, admin, " "));
+            () -> automaticAdjustments.cancel(adjustmentId, operator, "Не администратор"));
+        User admin = userRepository.save(new User(
+            "cancel_admin_" + UUID.randomUUID(), passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
+        org.junit.jupiter.api.Assertions.assertThrows(
+            IllegalArgumentException.class, () -> automaticAdjustments.cancel(adjustmentId, admin, " "));
         automaticAdjustments.cancel(adjustmentId, admin, "Ошибочное начисление");
         automaticAdjustments.cancel(adjustmentId, admin, "Повтор запроса");
         automaticAdjustments.refresh(operator.getId());
         var after = performanceService.computeFor(operator.getId());
-        assertEquals(4.8, after.coefficient());
+        assertEquals(4.36, after.coefficient());
         assertEquals(0.0, after.adjustments().applied());
         var cancelled = adjustmentRepository.findById(adjustmentId).orElseThrow();
         assertEquals("Ошибочное начисление", cancelled.getCancellationReason());
-        assertEquals(1, adjustmentRepository.findAllByOperatorIdOrderByAwardedAtDescIdDesc(operator.getId()).size());
+        assertEquals(
+            1, adjustmentRepository.findAllByOperatorIdOrderByAwardedAtDescIdDesc(operator.getId()).size());
     }
 
     @Test
@@ -233,7 +223,7 @@ class OperatorPerformanceServiceTest {
         User penalized = newOperator("penalized");
         for (User operator : List.of(rewarded, penalized)) {
             evidence.setShift(operator.getId(), baseTime.toLocalDate(), OperatorShift.Status.PRESENT,
-                    LocalTime.of(8, 0), LocalTime.of(16, 0));
+                LocalTime.of(8, 0), LocalTime.of(16, 0));
         }
         for (int index = 0; index < 12; index++) {
             saveCompleted(rewarded, TaskType.PLANNED, 7, null, baseTime.plusMinutes(index));
@@ -250,21 +240,24 @@ class OperatorPerformanceServiceTest {
         automaticAdjustments.refresh(penalized.getId());
         var bonus = performanceService.computeFor(rewarded.getId());
         var penalty = performanceService.computeFor(penalized.getId());
-        assertEquals(1.2, bonus.adjustments().raw());
-        assertEquals(1.0, bonus.adjustments().applied());
-        assertEquals(8.0, bonus.coefficient());
+        assertEquals(0.24, bonus.adjustments().raw());
+        assertEquals(0.10, bonus.adjustments().applied());
+        assertEquals(6.28, bonus.coefficient());
         assertEquals(-2.25, penalty.adjustments().raw());
         assertEquals(-2.0, penalty.adjustments().applied());
-        assertEquals(4.4, penalty.coefficient(), 0.001);
+        assertEquals(2.24, penalty.coefficient(), 0.001);
     }
 
-    private final LocalDateTime baseTime = LocalDateTime.now()
-            .minusDays(14).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-            .toLocalDate().atTime(9, 0);
+    private final LocalDateTime baseTime =
+        LocalDateTime.now()
+            .minusDays(14)
+            .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+            .toLocalDate()
+            .atTime(9, 0);
 
     private User newOperator(String prefix) {
-        return userRepository.save(new User(prefix + "_" + UUID.randomUUID(),
-                passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
+        return userRepository.save(new User(
+            prefix + "_" + UUID.randomUUID(), passwordEncoder.encode("irrelevant"), User.Role.OPERATOR));
     }
 
     @Test
@@ -288,15 +281,15 @@ class OperatorPerformanceServiceTest {
     }
 
     @Test
-    void avgPriorityIsWeightedByPriorityPlusOne() {
+    void avgPriorityDoesNotAddOne() {
         User operator = newOperator("avgtest");
         saveCompleted(operator, TaskType.PLANNED, 0, null, baseTime);
         saveCompleted(operator, TaskType.PLANNED, 7, null, baseTime.plusMinutes(1));
 
         OperatorPerformance stat = performanceService.computeFor(operator.getId());
 
-        // (0+1 + 7+1) / 2 = 4.5
-        assertEquals(4.5, stat.avgPriority(), 0.001);
+        // (0 + 7) / 2 = 3.5
+        assertEquals(3.5, stat.avgPriority(), 0.001);
     }
 
     /**
@@ -317,7 +310,7 @@ class OperatorPerformanceServiceTest {
 
         assertEquals(lateStat.avgPriority(), onTimeStat.avgPriority(), 0.001);
         assertTrue(lateStat.coefficient() < onTimeStat.coefficient(),
-                "Завершение сильно позже плана должно снижать коэффициент при равном среднем приоритете");
+            "Завершение сильно позже плана должно снижать коэффициент при равном среднем приоритете");
     }
 
     @Test
@@ -355,7 +348,8 @@ class OperatorPerformanceServiceTest {
         int topIndex = indexOfUsername(all, top.getUsername());
         int bottomIndex = indexOfUsername(all, bottom.getUsername());
 
-        assertTrue(topIndex < bottomIndex, "Оператор с более высоким коэффициентом должен идти раньше в списке");
+        assertTrue(
+            topIndex < bottomIndex, "Оператор с более высоким коэффициентом должен идти раньше в списке");
     }
 
     @Test
@@ -378,9 +372,9 @@ class OperatorPerformanceServiceTest {
     @Test
     void formulaUsesOnlyDeadlinesAndQuality() {
         assertEquals(4.00, PerformanceScore.calculate(0, 0, 0, 0).coefficient());
-        assertEquals(4.80, PerformanceScore.calculate(1, 1, 1, 1).coefficient());
-        assertEquals(8.00, PerformanceScore.calculate(5, 5, 5, 5).coefficient());
-        assertEquals(6.40, PerformanceScore.calculate(10, 10, 10, 0).coefficient());
+        assertEquals(4.36, PerformanceScore.calculate(1, 1, 1, 1).coefficient());
+        assertEquals(5.33, PerformanceScore.calculate(5, 5, 5, 5).coefficient());
+        assertEquals(5.20, PerformanceScore.calculate(10, 10, 10, 0).coefficient());
         assertEquals(0.1767767, PerformanceScore.deadlineScore(40), 0.000001);
     }
 
@@ -388,13 +382,14 @@ class OperatorPerformanceServiceTest {
     void adminAssignmentImmediatelyStartsWorkAndCannotBeClaimedAgain() {
         User operator = newOperator("target");
         User stranger = newOperator("stranger");
-        User admin = userRepository.save(new User("adm_" + UUID.randomUUID(),
-                passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
+        User admin = userRepository.save(
+            new User("adm_" + UUID.randomUUID(), passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
         LocalDateTime now = LocalDateTime.now();
-        SupportTask task = taskRepository.save(new SupportTask("Прямое назначение", TaskType.URGENT, now, 10));
+        SupportTask task =
+            taskRepository.save(new SupportTask("Прямое назначение", TaskType.URGENT, now, 10));
         Long taskId = task.getId();
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> schedule.assignTask(taskId, operator.getId(), stranger));
+        org.junit.jupiter.api.Assertions.assertThrows(
+            IllegalArgumentException.class, () -> schedule.assignTask(taskId, operator.getId(), stranger));
 
         schedule.assignTask(taskId, operator.getId(), admin);
         SupportTask assigned = schedule.getTask(taskId);
@@ -403,8 +398,8 @@ class OperatorPerformanceServiceTest {
         assertEquals(operator.getId(), assigned.getOperator().getId());
         assertTrue(assigned.getClaimedAt() != null);
         assertTrue(schedule.getUnassignedTasks().stream().noneMatch(open -> taskId.equals(open.getId())));
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> schedule.claimTask(taskId, stranger.getId()));
+        org.junit.jupiter.api.Assertions.assertThrows(
+            IllegalArgumentException.class, () -> schedule.claimTask(taskId, stranger.getId()));
     }
 
     @Test
@@ -426,14 +421,15 @@ class OperatorPerformanceServiceTest {
 
         settings.setCompletionSla(SlaClock.OPERATOR_SHIFTS);
         evidence.setShift(operator.getId(), due.toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
+            LocalTime.of(8, 0), LocalTime.of(16, 0));
         evidence.setShift(operator.getId(), due.plusDays(2).toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(12, 0));
+            LocalTime.of(8, 0), LocalTime.of(12, 0));
         var incomplete = performanceService.computeFor(operator.getId());
         assertEquals(1, incomplete.measuredCount());
         assertEquals(44 * 60L, incomplete.sla().results().get(task.getId()).minutes());
 
-        evidence.setShift(operator.getId(), due.plusDays(1).toLocalDate(), OperatorShift.Status.SICK, null, null);
+        evidence.setShift(
+            operator.getId(), due.plusDays(1).toLocalDate(), OperatorShift.Status.SICK, null, null);
         var shifts = performanceService.computeFor(operator.getId());
         assertEquals(44 * 60L, shifts.sla().results().get(task.getId()).minutes());
         assertEquals(1, shifts.overdueCount());
@@ -449,15 +445,16 @@ class OperatorPerformanceServiceTest {
         User operator = newOperator("quality");
         saveCompleted(operator, TaskType.PLANNED, 2, null, baseTime);
         SupportTask task = performanceService.completedTasksFor(operator.getId()).getFirst();
-        User admin = userRepository.save(new User("adm_" + UUID.randomUUID(),
-                passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
-        var review = reviews.save(new TaskQualityReview(task.getId(), "author", baseTime.plusDays(1), "Нужна переделка"));
+        User admin = userRepository.save(
+            new User("adm_" + UUID.randomUUID(), passwordEncoder.encode("irrelevant"), User.Role.ADMIN));
+        var review = reviews.save(
+            new TaskQualityReview(task.getId(), "author", baseTime.plusDays(1), "Нужна переделка"));
         assertEquals(0, performanceService.computeFor(operator.getId()).score().qualityCount());
         evidence.decideReview(task.getId(), admin, true, "Дефект подтверждён");
         assertEquals(true, review.getOperatorFault());
         var score = performanceService.computeFor(operator.getId()).score();
         assertEquals(1, score.qualityCount());
-        assertEquals(0.4, score.quality(), 0.001);
+        assertEquals(0.4819277108, score.quality(), 0.001);
     }
 
     @Test
@@ -469,14 +466,19 @@ class OperatorPerformanceServiceTest {
         task.setStatus(TaskStatus.ASSIGNED);
         taskRepository.save(task);
         evidence.setShift(operator.getId(), baseTime.toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
-        evidence.setShift(operator.getId(), baseTime.plusDays(1).toLocalDate(), OperatorShift.Status.SICK, null, null);
+            LocalTime.of(8, 0), LocalTime.of(16, 0));
+        evidence.setShift(
+            operator.getId(), baseTime.plusDays(1).toLocalDate(), OperatorShift.Status.SICK, null, null);
         evidence.setShift(operator.getId(), baseTime.plusDays(2).toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
+            LocalTime.of(8, 0), LocalTime.of(16, 0));
         var score = performanceService.computeFor(operator.getId()).score();
         assertEquals(1, score.deadlineCount());
-        assertEquals((2 + Math.pow(2, -0.5)) / 5, score.deadlines(), 0.001);
-        var detail = score.details().stream().filter(item -> task.getId().equals(item.taskId())).findFirst().orElseThrow();
+        assertEquals((5 + Math.pow(2, -0.5) / 8) / (10 + 1.0 / 8), score.deadlines(), 0.001);
+        var detail = score.details()
+                         .stream()
+                         .filter(item -> task.getId().equals(item.taskId()))
+                         .findFirst()
+                         .orElseThrow();
         assertEquals(8.0, detail.workingHoursLate(), 0.001);
         assertEquals(Math.pow(2, -0.5), detail.deadlineScore(), 0.001);
     }
@@ -490,7 +492,8 @@ class OperatorPerformanceServiceTest {
         throw new IllegalStateException("Не найден оператор " + username);
     }
 
-    private void saveCompleted(User operator, TaskType type, int priority, Integer complexity, LocalDateTime startTime) {
+    private void saveCompleted(
+        User operator, TaskType type, int priority, Integer complexity, LocalDateTime startTime) {
         SupportTask task = new SupportTask("Задача", type, startTime, 10);
         task.setOperator(operator);
         task.setPriority(priority);
@@ -500,15 +503,19 @@ class OperatorPerformanceServiceTest {
         taskRepository.save(task);
     }
 
-    /** durationMinutes фиксирован на 10 — completedAt задаётся через delayMinutes после теоретического конца (startTime+10). */
-    private void saveCompletedWithDelay(User operator, int priority, LocalDateTime startTime, int delayMinutes) {
+    /**
+     * durationMinutes фиксирован на 10 — completedAt задаётся через delayMinutes после теоретического конца
+     * (startTime+10).
+     */
+    private void saveCompletedWithDelay(
+        User operator, int priority, LocalDateTime startTime, int delayMinutes) {
         SupportTask task = new SupportTask("Задача", TaskType.URGENT, startTime, 10);
         task.setOperator(operator);
         task.setPriority(priority);
         task.setStatus(TaskStatus.DONE);
         task.setCompletedAt(startTime.plusMinutes(10 + delayMinutes));
         evidence.setShift(operator.getId(), startTime.toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
+            LocalTime.of(8, 0), LocalTime.of(16, 0));
         taskRepository.save(task);
     }
 }

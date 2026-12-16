@@ -85,3 +85,17 @@
         });
     });
 })();
+
+// A template changes only the current form and never overwrites a filled description silently.
+document.querySelectorAll('.problem-template-select').forEach(function (select) {
+    select.addEventListener('change', function () {
+        var option=select.options[select.selectedIndex], form=select.form;
+        if(!option.value || !form) return;
+        var description=form.querySelector('[name=description]'), title=form.querySelector('[name=title]');
+        if(description.value && !window.confirm('Заменить заполненное описание выбранным шаблоном?')) return;
+        description.value=option.getAttribute('data-description');
+        if(!title.value) title.value=option.getAttribute('data-title');
+        description.dispatchEvent(new Event('input',{bubbles:true}));
+        title.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+});

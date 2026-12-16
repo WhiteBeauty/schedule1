@@ -14,31 +14,20 @@ import org.springframework.web.bind.annotation.ModelAttribute;
  * layout с сайдбаром ({@code assignableTypes}) — REST-контроллеры (JWT API)
  * сюда не попадают, им эти атрибуты не нужны.
  */
-@ControllerAdvice(assignableTypes = {
-        PageController.class,
-        DuplicateReviewController.class,
-        PlacementQueueController.class,
-        MyTasksController.class,
-        RecurringLinkController.class,
-        CalendarController.class,
-        ProductionCalendarController.class,
-        AdminUserController.class,
-        AdminSettingsController.class,
-        AdminApprovalController.class,
-        PerformanceController.class,
-        PerformanceEvidenceController.class,
-        AdminMessagesController.class,
-        NotificationController.class,
-        NotificationSettingsController.class
-})
+@ControllerAdvice(
+    assignableTypes = {PageController.class, RecurringManagementController.class,
+        ProblemTemplateController.class, DuplicateReviewController.class, PlacementQueueController.class,
+        MyTasksController.class, RecurringLinkController.class, CalendarController.class,
+        ProductionCalendarController.class, AdminUserController.class, AdminSettingsController.class,
+        AdminApprovalController.class, PerformanceController.class, PerformanceEvidenceController.class,
+        AdminMessagesController.class, NotificationController.class, NotificationSettingsController.class})
 public class SidebarNotificationBadgeAdvice {
-
     private final NotificationService notificationService;
     private final ScheduleService scheduleService;
     private final UserRepository userRepository;
 
-    public SidebarNotificationBadgeAdvice(NotificationService notificationService, ScheduleService scheduleService,
-                                           UserRepository userRepository) {
+    public SidebarNotificationBadgeAdvice(NotificationService notificationService,
+        ScheduleService scheduleService, UserRepository userRepository) {
         this.notificationService = notificationService;
         this.scheduleService = scheduleService;
         this.userRepository = userRepository;
@@ -50,8 +39,16 @@ public class SidebarNotificationBadgeAdvice {
             return 0L;
         }
         return userRepository.findByUsername(authentication.getName())
-                .map(user -> notificationService.countUnread(user.getId()))
-                .orElse(0L);
+            .map(user -> notificationService.countUnread(user.getId()))
+            .orElse(0L);
+    }
+
+    @ModelAttribute("notificationCursor")
+    public Long notificationCursor(Authentication authentication) {
+        if (authentication == null)
+            return 0L;
+        return userRepository.findByUsername(authentication.getName())
+                .map(user -> notificationService.latestId(user.getId())).orElse(0L);
     }
 
     /**
@@ -61,8 +58,8 @@ public class SidebarNotificationBadgeAdvice {
      */
     @ModelAttribute("pendingApprovalsCount")
     public Integer pendingApprovalsCount(Authentication authentication) {
-        boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        boolean isAdmin = authentication != null
+            && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
         if (!isAdmin) {
             return 0;
         }

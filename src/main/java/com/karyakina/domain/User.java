@@ -52,6 +52,12 @@ public class User {
      */
     private Integer dailyTaskLimit;
     private Integer maxPriority;
+    private java.time.LocalDateTime performanceResetAt;
+    private String performanceResetBy;
+    public java.time.LocalDateTime getPerformanceResetAt(){return performanceResetAt;}
+    public String getPerformanceResetBy(){return performanceResetBy;}
+    public void resetPerformance(java.time.LocalDateTime at,String actor){performanceResetAt=at;performanceResetBy=actor;}
+
     private java.time.LocalTime workStartsAt;
     private java.time.LocalTime workEndsAt;
     @ColumnDefault("false")

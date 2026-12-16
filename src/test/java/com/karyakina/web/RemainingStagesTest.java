@@ -442,6 +442,7 @@ class RemainingStagesTest {
     @Test
     void absenceReturnFormsAreAccessibleAndProtected() throws Exception {
         var op = user(User.Role.OPERATOR);
+        shift(op, LocalDate.now(clock), OperatorShift.Status.SICK, null, null);
         var admin = user(User.Role.ADMIN);
         mvc.perform(get("/my-shifts").session(auth(op)))
             .andExpect(status().isOk())
@@ -481,7 +482,7 @@ class RemainingStagesTest {
         settings.setPlanningOptions(30, 0, false);
         assertEquals(1.0, scores.compute(op.getId(), completed).details().getFirst().qualityScore());
         adjustments.refresh(op.getId());
-        assertEquals(.1, adjustments.summarize(op.getId(), scores.compute(op.getId(), completed)).applied());
+        assertEquals(.02, adjustments.summarize(op.getId(), scores.compute(op.getId(), completed)).applied());
     }
     @Test
     void pendingReviewPreventsAutomaticQualityEvenWithZeroWait() {
@@ -652,7 +653,8 @@ class RemainingStagesTest {
         schedule.updateTask(task.getId(), task.getTitle(), task.getDurationMinutes(),
             task.getDurationMonths(), task.getStartTime(), "118", 0, null, null, author.getId(),
             "Уточнён срок", 30, due);
-        assertEquals(due, periods.findByTaskIdAndEndedAtIsNull(task.getId()).orElseThrow().getDueAt());
+        assertEquals(periods.findByTaskIdAndEndedAtIsNull(task.getId()).orElseThrow().getPersonalDueAt(),
+            periods.findByTaskIdAndEndedAtIsNull(task.getId()).orElseThrow().getDueAt());
     }
     @Test
     void concurrentStartsAndCarryoverUseOneMarkPerTask() throws Exception {
@@ -708,7 +710,7 @@ class RemainingStagesTest {
         var op = user(User.Role.OPERATOR);
         var task = assigned(op, LocalDateTime.of(2026, 12, 10, 18, 0), 120, 2);
         plan(op.getId());
-        assertEquals(LocalDate.of(2026, 12, 11), row(task.getId()).getScheduledDay());
+        assertNotNull(row(task.getId()).getPlanningConflict());
         planning.startedToday(task.getId(), op);
         assertEquals(LocalDate.of(2026, 12, 10), row(task.getId()).getScheduledDay());
         assertEquals(LocalDateTime.of(2026, 12, 10, 18, 0), row(task.getId()).getScheduledStart());

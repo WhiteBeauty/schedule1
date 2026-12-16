@@ -21,5 +21,6 @@ public enum NotificationType {
     TASK_REMINDER,
     TASK_LINKED,
     SHIFT_RETURN,
+    SHIFT_UNAVAILABLE,
     TASK_COMPLETED
 }

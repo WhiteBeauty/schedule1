@@ -1,9 +1,21 @@
 package com.karyakina.web;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import com.karyakina.domain.*;
 import com.karyakina.dto.TaskRequest;
 import com.karyakina.repository.*;
 import com.karyakina.service.*;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,19 +28,6 @@ import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.util.List;
-import java.util.UUID;
-
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -78,8 +77,8 @@ class WorkflowFeedbackTest {
 
     @Test
     void previousPendingMovesToPoolOnlyOnceAndOldDecisionRoutesDoNotReject() throws Exception {
-        SupportTask pending = new SupportTask("Старая ожидающая", TaskType.PLANNED,
-                LocalDateTime.now(clock).plusDays(1), 30);
+        SupportTask pending =
+            new SupportTask("Старая ожидающая", TaskType.PLANNED, LocalDateTime.now(clock).plusDays(1), 30);
         pending.setDepartment("123");
         pending.setCreatedBy(author);
         schedule.submitPlannedForApproval(pending, operator.getId());
@@ -91,9 +90,11 @@ class WorkflowFeedbackTest {
         var session = session(admin);
         var csrf = csrf(session, "/admin/users");
         mvc.perform(get("/admin/approvals").session(session)).andExpect(redirectedUrl("/schedule"));
-        mvc.perform(post("/admin/approvals/" + pending.getId() + "/reject").session(session)
-                        .param(csrf.getParameterName(), csrf.getToken()).param("comment", "Старое действие"))
-                .andExpect(redirectedUrl("/schedule"));
+        mvc.perform(post("/admin/approvals/" + pending.getId() + "/reject")
+                        .session(session)
+                        .param(csrf.getParameterName(), csrf.getToken())
+                        .param("comment", "Старое действие"))
+            .andExpect(redirectedUrl("/schedule"));
         assertEquals(TaskStatus.UNASSIGNED, pending.getStatus());
     }
 
@@ -108,15 +109,21 @@ class WorkflowFeedbackTest {
         SupportTask high = creation.create(highRequest, TaskType.URGENT, admin);
         var session = session(operator);
         mvc.perform(get("/schedule").session(session))
-                .andExpect(content().string(containsString(low.getTitle())))
-                .andExpect(content().string(not(containsString(high.getTitle()))));
-        mvc.perform(get("/api/tasks/unassigned").header("Authorization", "Bearer " + jwt.generateToken(operator.getUsername())))
-                .andExpect(status().isOk())
-                .andExpect(content().string(not(containsString(high.getTitle()))));
-        mvc.perform(get("/schedule/" + high.getId() + "/edit").session(session)).andExpect(status().isForbidden());
-        byte[] export = mvc.perform(get("/schedule/export").session(session)).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsByteArray();
-        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(export))) {
+            .andExpect(content().string(containsString(low.getTitle())))
+            .andExpect(content().string(not(containsString(high.getTitle()))));
+        mvc.perform(get("/api/tasks/unassigned")
+                        .header("Authorization", "Bearer " + jwt.generateToken(operator.getUsername())))
+            .andExpect(status().isOk())
+            .andExpect(content().string(not(containsString(high.getTitle()))));
+        mvc.perform(get("/schedule/" + high.getId() + "/edit").session(session))
+            .andExpect(status().isForbidden());
+        byte[] export = mvc.perform(get("/schedule/export").session(session))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsByteArray();
+        try (var workbook =
+                 new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(export))) {
             StringBuilder text = new StringBuilder();
             workbook.getSheetAt(0).forEach(row -> row.forEach(cell -> text.append(cell.toString())));
             assertTrue(text.toString().contains(low.getTitle()));
@@ -132,13 +139,15 @@ class WorkflowFeedbackTest {
         operator.setWorkWithoutConfirmedShift(false);
         tasks.flush();
         SupportTask next = creation.create(request("Следующая"), TaskType.URGENT, admin);
-        assertThrows(IllegalArgumentException.class, () -> schedule.claimTask(next.getId(), operator.getId()));
-        assertThrows(IllegalArgumentException.class, () -> schedule.assignTask(next.getId(), operator.getId(), admin));
+        assertThrows(
+            IllegalArgumentException.class, () -> schedule.claimTask(next.getId(), operator.getId()));
+        assertThrows(
+            IllegalArgumentException.class, () -> schedule.assignTask(next.getId(), operator.getId(), admin));
         schedule.completeTask(existing.getId(), operator.getId());
         assertEquals(TaskStatus.DONE, schedule.getTask(existing.getId()).getStatus());
 
         evidence.setShift(operator.getId(), LocalDate.now(clock), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
+            LocalTime.of(8, 0), LocalTime.of(16, 0));
         schedule.claimTask(next.getId(), operator.getId());
         assertEquals(TaskStatus.ASSIGNED, schedule.getTask(next.getId()).getStatus());
     }
@@ -147,41 +156,49 @@ class WorkflowFeedbackTest {
     void administratorSavesShiftPolicyAndAbsencePeriodThroughOneDayForm() throws Exception {
         var session = session(admin);
         var csrf = csrf(session, "/admin/users");
-        mvc.perform(post("/admin/users/" + operator.getId() + "/work-policy").session(session)
+        mvc.perform(post("/admin/users/" + operator.getId() + "/work-policy")
+                        .session(session)
                         .param(csrf.getParameterName(), csrf.getToken()))
-                .andExpect(redirectedUrl("/admin/users"));
+            .andExpect(redirectedUrl("/admin/users"));
         assertFalse(operator.isWorkWithoutConfirmedShift());
         mvc.perform(post("/admin/users/" + operator.getId() + "/work-policy").session(session(operator)))
-                .andExpect(status().isForbidden());
+            .andExpect(status().isForbidden());
         LocalDate from = LocalDate.now(clock).plusDays(2);
-        mvc.perform(post("/admin/shifts").session(session).param(csrf.getParameterName(), csrf.getToken())
-                        .param("operatorId", operator.getId().toString()).param("workDate", from.toString())
-                        .param("absenceTo", from.plusDays(2).toString()).param("status", "SICK"))
-                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/admin/shifts")
+                        .session(session)
+                        .param(csrf.getParameterName(), csrf.getToken())
+                        .param("operatorId", operator.getId().toString())
+                        .param("workDate", from.toString())
+                        .param("absenceTo", from.plusDays(2).toString())
+                        .param("status", "SICK"))
+            .andExpect(status().is3xxRedirection());
         assertEquals(3, evidence.shiftsFor(operator.getId()).size());
         mvc.perform(get("/admin/shifts").param("operatorId", operator.getId().toString()).session(session))
-                .andExpect(content().string(containsString("onchange=\"this.form.requestSubmit()\"")))
-                .andExpect(content().string(containsString("data-absence-period")));
+            .andExpect(content().string(containsString("onchange=\"this.form.requestSubmit()\"")))
+            .andExpect(content().string(containsString("data-absence-period")));
     }
 
     @Test
     void openingOwnNotificationMarksReadAndPreservesOriginWhileForeignCannotBeOpened() throws Exception {
         SupportTask task = creation.create(request("Уведомление"), TaskType.URGENT, author);
-        notificationService.notify(operator, NotificationType.TASK_ASSIGNED, "Открыть_101", "/my-tasks?highlight=" + task.getId());
+        notificationService.notify(
+            operator, NotificationType.TASK_ASSIGNED, "Открыть_101", "/my-tasks?highlight=" + task.getId());
         var notification = notificationService.findForUser(operator.getId()).getFirst();
         var session = session(operator);
         var csrf = csrf(session, "/notifications");
-        mvc.perform(post("/notifications/" + notification.getId() + "/open").session(session)
+        mvc.perform(post("/notifications/" + notification.getId() + "/open")
+                        .session(session)
                         .param(csrf.getParameterName(), csrf.getToken()))
-                .andExpect(redirectedUrl("/schedule/" + task.getId() + "/edit?from=%2Fnotifications"));
+            .andExpect(redirectedUrl("/schedule/" + task.getId() + "/edit?from=%2Fnotifications"));
         assertTrue(notification.isRead());
         assertEquals(0, notificationService.countUnread(operator.getId()));
         notification.setRead(false);
         var foreignSession = session(author);
         var foreignCsrf = csrf(foreignSession, "/notifications");
-        mvc.perform(post("/notifications/" + notification.getId() + "/open").session(foreignSession)
+        mvc.perform(post("/notifications/" + notification.getId() + "/open")
+                        .session(foreignSession)
                         .param(foreignCsrf.getParameterName(), foreignCsrf.getToken()))
-                .andExpect(redirectedUrl("/notifications"));
+            .andExpect(redirectedUrl("/notifications"));
         assertFalse(notification.isRead());
     }
 
@@ -190,7 +207,7 @@ class WorkflowFeedbackTest {
         String origin = "/performance/" + operator.getId() + "?clock=OPERATOR_SHIFTS";
         SupportTask task = creation.create(request("Возврат"), TaskType.URGENT, admin);
         mvc.perform(get("/schedule/" + task.getId() + "/edit").param("from", origin).session(session(admin)))
-                .andExpect(model().attribute("returnUrl", origin));
+            .andExpect(model().attribute("returnUrl", origin));
         assertTrue(TaskReturnLocation.isAllowed("/schedule?dueSoon=true&priority=3"));
         assertFalse(TaskReturnLocation.isAllowed("//example.com"));
         assertFalse(TaskReturnLocation.isAllowed("/schedule%2f..%2fadmin/users"));
@@ -204,7 +221,7 @@ class WorkflowFeedbackTest {
         LocalDateTime deadline = task.getCompletionDeadline();
         Long id = task.getId();
         rework.reopen(id, admin, "Администратор выявил дефект", TaskReworkService.Destination.POOL,
-                TaskReworkService.DeadlineMode.KEEP, null);
+            TaskReworkService.DeadlineMode.KEEP, null);
         assertEquals(TaskStatus.UNASSIGNED, task.getStatus());
         assertNull(task.getOperator());
         assertNull(task.getCompletedAt());
@@ -215,8 +232,10 @@ class WorkflowFeedbackTest {
         schedule.claimTask(id, nextOperator.getId());
         schedule.completeTask(id, nextOperator.getId());
         assertEquals(0, performance.computeFor(nextOperator.getId()).adjustments().applied(), 0.001);
-        assertThrows(IllegalArgumentException.class, () -> rework.reopen(id, author, "Нет прав",
-                TaskReworkService.Destination.POOL, TaskReworkService.DeadlineMode.KEEP, null));
+        assertThrows(IllegalArgumentException.class,
+            ()
+                -> rework.reopen(id, author, "Нет прав", TaskReworkService.Destination.POOL,
+                    TaskReworkService.DeadlineMode.KEEP, null));
     }
 
     @Test
@@ -224,15 +243,20 @@ class WorkflowFeedbackTest {
         SupportTask task = completedTask();
         LocalDateTime newDeadline = LocalDateTime.now(clock).plusDays(2);
         rework.reopen(task.getId(), admin, "Исправить настройку", TaskReworkService.Destination.SAME_OPERATOR,
-                TaskReworkService.DeadlineMode.NEW, newDeadline);
+            TaskReworkService.DeadlineMode.NEW, newDeadline);
         assertEquals(TaskStatus.ASSIGNED, task.getStatus());
         assertEquals(operator.getId(), task.getOperator().getId());
         assertEquals(newDeadline, task.getCompletionDeadline());
-        assertEquals(newDeadline, periods.findByTaskIdAndEndedAtIsNull(task.getId()).orElseThrow().getDueAt());
-        assertThrows(IllegalArgumentException.class, () -> rework.reopen(task.getId(), admin, "Повтор",
-                TaskReworkService.Destination.POOL, TaskReworkService.DeadlineMode.KEEP, null));
-        assertTrue(notificationService.findForUser(operator.getId()).stream()
-                .anyMatch(item -> item.getMessage().contains("на переделку")));
+        assertEquals(
+            newDeadline, periods.findByTaskIdAndEndedAtIsNull(task.getId()).orElseThrow().getOriginalDueAt());
+        assertNotNull(periods.findByTaskIdAndEndedAtIsNull(task.getId()).orElseThrow().getPersonalDueAt());
+        assertThrows(IllegalArgumentException.class,
+            ()
+                -> rework.reopen(task.getId(), admin, "Повтор", TaskReworkService.Destination.POOL,
+                    TaskReworkService.DeadlineMode.KEEP, null));
+        assertTrue(notificationService.findForUser(operator.getId())
+                       .stream()
+                       .anyMatch(item -> item.getMessage().contains("на переделку")));
     }
 
     @Test
@@ -241,20 +265,26 @@ class WorkflowFeedbackTest {
         evidence.requestReview(task.getId(), author, "Проверить выполненную работу");
         evidence.decideReview(task.getId(), admin, false, "Работа выполнена качественно");
         var result = performance.computeFor(operator.getId());
-        assertEquals(0.10, result.adjustments().applied(), 0.001);
-        var detail = result.score().details().stream().filter(row -> row.taskId().equals(task.getId())).findFirst().orElseThrow();
-        assertTrue(adjustments.bonusExplanation(detail, result.adjustments()).startsWith("Начислено +0,10"));
+        assertEquals(0.02, result.adjustments().applied(), 0.001);
+        var detail = result.score()
+                         .details()
+                         .stream()
+                         .filter(row -> row.taskId().equals(task.getId()))
+                         .findFirst()
+                         .orElseThrow();
+        assertTrue(adjustments.bonusExplanation(detail, result.adjustments()).startsWith("Начислено +0.02"));
     }
 
     private SupportTask completedTask() {
         TaskRequest request = request("Работа для проверки");
         request.setAddressedToId(operator.getId());
         request.setPriority(operator.getMaxPriority());
-        request.setStartTime(LocalDateTime.now(clock).minusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0));
+        request.setStartTime(
+            LocalDateTime.now(clock).minusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0));
         request.setCompletedAt(request.getStartTime().plusMinutes(30));
         request.setBackdateComment("Внесено по журналу");
-        evidence.setShift(operator.getId(), request.getStartTime().toLocalDate(), OperatorShift.Status.PRESENT,
-                LocalTime.of(8, 0), LocalTime.of(16, 0));
+        evidence.setShift(operator.getId(), request.getStartTime().toLocalDate(),
+            OperatorShift.Status.PRESENT, LocalTime.of(8, 0), LocalTime.of(16, 0));
         return creation.create(request, TaskType.PLANNED, author);
     }
 
@@ -274,14 +304,17 @@ class WorkflowFeedbackTest {
 
     private MockHttpSession session(User user) {
         var session = new MockHttpSession();
-        session.setAttribute("SPRING_SECURITY_CONTEXT", new SecurityContextImpl(
-                new UsernamePasswordAuthenticationToken(user.getUsername(), "",
-                        List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))));
+        session.setAttribute("SPRING_SECURITY_CONTEXT",
+            new SecurityContextImpl(new UsernamePasswordAuthenticationToken(
+                user.getUsername(), "", List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))));
         return session;
     }
 
     private CsrfToken csrf(MockHttpSession session, String path) throws Exception {
-        return (CsrfToken) mvc.perform(get(path).session(session)).andExpect(status().isOk())
-                .andReturn().getRequest().getAttribute("_csrf");
+        return (CsrfToken) mvc.perform(get(path).session(session))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getRequest()
+            .getAttribute("_csrf");
     }
 }

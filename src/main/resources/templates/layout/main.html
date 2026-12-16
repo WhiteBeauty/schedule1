@@ -3,11 +3,13 @@
       th:fragment="page(activeNav, topbarLeft, topbarRight, content)" lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="csrf-token" th:content="${_csrf != null ? _csrf.token : ''}">
+    <meta name="csrf-name" th:content="${_csrf != null ? _csrf.parameterName : '_csrf'}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Техподдержка</title>
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
-<body th:attr="data-ui-owner=${#authentication.name}">
+<body th:attr="data-ui-owner=${#authentication.name},data-notification-cursor=${notificationCursor ?: 0}">
 <div class="app-shell">
     <div class="sidebar-backdrop" onclick="closeSidebar()"></div>
     <aside class="sidebar" id="appSidebar">
@@ -25,7 +27,7 @@
         </div>
 
         <ul class="sidebar-nav">
-            <li><a class="sidebar-link" th:classappend="${activeNav == 'placement'} ? ' active' : ''" th:href="@{/placement-queue}">
+            <li sec:authorize="hasRole('ADMIN')"><a class="sidebar-link" th:classappend="${activeNav == 'placement'} ? ' active' : ''" th:href="@{/placement-queue}">
                 <span th:replace="~{fragments/icons :: calendar}"></span>Не удалось разместить</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'list'} ? ' active' : ''" th:href="@{/schedule}">
                 <span th:replace="~{fragments/icons :: calendar}"></span>Общий список</a></li>
@@ -48,9 +50,12 @@
                 <span th:replace="~{fragments/icons :: calendar}"></span>Мои смены</a></li>
             <li><a class="sidebar-link" th:classappend="${activeNav == 'notifications'} ? ' active' : ''" th:href="@{/notifications}">
                 <span th:replace="~{fragments/icons :: bell}"></span>Уведомления
-                <span th:if="${unreadNotifications != null and unreadNotifications > 0}" class="nav-badge" th:text="${unreadNotifications}"></span></a></li>
+                <span id="notificationBadge" class="nav-badge" th:hidden="${unreadNotifications == null or unreadNotifications == 0}" th:text="${unreadNotifications ?: 0}"></span></a></li>
 
             <li class="sidebar-divider" sec:authorize="hasRole('ADMIN')"></li>
+            <li sec:authorize="hasRole('ADMIN')"><a class="sidebar-link" th:href="@{/admin/performance-inputs}"><span th:replace="~{fragments/icons :: users}"></span>Назначение и качество</a></li>
+            <li sec:authorize="hasRole('ADMIN')"><a class="sidebar-link" th:href="@{/admin/recurring}"><span th:replace="~{fragments/icons :: calendar}"></span>Повторяющиеся работы</a></li>
+            <li sec:authorize="hasRole('ADMIN')"><a class="sidebar-link" th:href="@{/admin/problem-templates}"><span th:replace="~{fragments/icons :: grid}"></span>Частые проблемы</a></li>
             <li sec:authorize="hasRole('ADMIN')"><a class="sidebar-link" th:classappend="${activeNav == 'duplicates'} ? ' active' : ''" th:href="@{/admin/duplicates}"><span th:replace="~{fragments/icons :: calendar}"></span>Проверка совпадений</a></li>
             <li sec:authorize="hasRole('ADMIN')">
                 <a class="sidebar-link" th:classappend="${activeNav == 'admin-users'} ? ' active' : ''" th:href="@{/admin/users}">
@@ -112,5 +117,7 @@
 <script th:src="@{/js/task-interactions.js}" defer></script>
 <script th:src="@{/js/statistics-tables.js}" defer></script>
 <script th:src="@{/js/deadline-countdown.js}" defer></script>
+<div id="notificationToasts" class="notification-toast-stack" role="region" aria-label="Новые уведомления" aria-live="polite"></div>
+<script th:src="@{/js/live-notifications.js}" defer></script>
 </body>
 </html>

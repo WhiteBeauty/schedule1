@@ -109,6 +109,7 @@
                 <p th:if="${task.estimatedWorkMinutes != null}" th:text="|Предполагаемая работа: ${task.estimatedWorkMinutes} мин. Остаток для планирования: ${task.remainingWorkMinutes ?: task.estimatedWorkMinutes} мин.|"></p>
                 <p th:if="${task.scheduledStart != null}" th:text="|В расписании: ${#temporals.format(task.scheduledStart,'dd.MM.yyyy HH:mm')}–${#temporals.format(task.scheduledEnd,'HH:mm')}|"></p>
                 <p class="message error" th:if="${task.planningConflict != null}" th:text="${task.planningConflict}"></p>
+                <p th:if="${personalDeadline != null}">Личный срок оператора: <strong th:text="${#temporals.format(personalDeadline,'dd.MM.yyyy HH:mm')}"></strong>. Исходный срок заявки не изменён.</p>
                 <h2>Описание</h2>
                 <p class="task-description"
                    th:text="${#strings.isEmpty(task.description) ? 'Описание не указано' : task.description}"></p>
@@ -138,7 +139,7 @@
                 <div th:replace="~{fragments/task-timing :: timing(${task})}"></div>
             </article>
 
-            <details class="card task-detail-main" th:if="${!#lists.isEmpty(dailyWorkHistory)}"><summary>Дни фактического начала</summary>
+            <details class="card task-detail-main" th:if="${!#lists.isEmpty(dailyWorkHistory)}"><summary>Дни заявки в работе</summary>
                 <div class="table-scroll"><table><thead><tr><th>Дата и время</th><th>Исполнитель</th></tr></thead><tbody>
                     <tr th:each="mark : ${dailyWorkHistory}"><td th:text="${#temporals.format(mark.startedAt,'dd.MM.yyyy HH:mm')}"></td><td th:text="${mark.operatorName}"></td></tr>
                 </tbody></table></div>
@@ -175,10 +176,7 @@
 
             <div class="card form-card" th:if="${task.status.name() != 'DUPLICATE'}">
                 <h2 th:text="${canManage} ? 'Редактирование и действия' : 'Действия с заявкой'"></h2>
-                <form th:if="${canStart}" th:action="@{/schedule/{id}/start-today(id=${task.id})}" method="post">
-                    <input type="hidden" name="from" th:value="${returnUrl}">
-                    <button type="submit" th:disabled="${startedToday}" th:text="${startedToday ? 'Начало сегодня отмечено' : 'Начал выполнять сегодня'}"></button>
-                </form>
+
 
                 <form th:if="${canComplete}"
                       th:action="@{/schedule/{id}/complete(id=${task.id}, from=${from}, date=${date})}" method="post"
@@ -374,7 +372,7 @@
             </section>
 
             <section th:if="${canLinkDuplicate}" class="card form-card">
-                <h2>Подтвердить дубль</h2>
+                <details><summary>Подтвердить дубль</summary>
                 <p class="task-note">Выберите основную заявку того же отдела. Совпадение названий не связывает заявки
                     автоматически.</p>
                 <form th:unless="${#lists.isEmpty(duplicateCandidates)}"
@@ -389,13 +387,16 @@
                     </label>
                     <label>Почему это одна проблема<textarea name="reason" maxlength="1000" rows="3"
                                                              required></textarea></label>
+                    <label class="checkbox-label"><input type="checkbox" name="confirmMain" required>
+                        Подтверждаю: выбранная заявка — основная, открытая сейчас — её дубль</label>
                     <button type="submit">Подтвердить и убрать дубль из очереди</button>
                 </form>
                 <p th:if="${#lists.isEmpty(duplicateCandidates)}" class="task-note">Других действующих или завершённых
                     заявок в этом отделе нет. Проверьте заполнение отдела.</p>
+            </details>
             </section>
             <section class="card form-card personal-reminders">
-                <h2>Мои напоминания</h2>
+                <details><summary>Мои напоминания</summary>
                 <a th:href="@{/notifications/settings}">Настройки доставки</a>
                 <p th:unless="${reminderDeliveryEnabled}" class="message">
                     Доставка личных напоминаний выключена. Наступившие записи будут пропущены.
@@ -436,6 +437,7 @@
                         <button type="submit" class="btn-muted">Отменить напоминание</button>
                     </form>
                 </div>
+            </details>
             </section>
         </aside>
     </div>

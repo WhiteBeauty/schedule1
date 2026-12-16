@@ -1,7 +1,7 @@
 package com.karyakina.web;
 
-import com.karyakina.domain.User;
 import com.karyakina.domain.SlaClock;
+import com.karyakina.domain.User;
 import com.karyakina.dto.CompletionSla;
 import com.karyakina.repository.UserRepository;
 import com.karyakina.service.OperatorPerformanceService;
@@ -25,16 +25,18 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/performance")
 public class PerformanceController {
-
     private final OperatorPerformanceService performanceService;
+    private final com.karyakina.service.StatisticsChartService charts;
     private final UserRepository userRepository;
     private final SettingsService settings;
     private final com.karyakina.service.OverallSlaService overallSla;
     private final com.karyakina.service.PerformanceAdjustmentService adjustments;
 
-    public PerformanceController(OperatorPerformanceService performanceService, UserRepository userRepository, SettingsService settings,
-                                 com.karyakina.service.PerformanceAdjustmentService adjustments,
-                                 com.karyakina.service.OverallSlaService overallSla) {
+    public PerformanceController(OperatorPerformanceService performanceService, UserRepository userRepository,
+        SettingsService settings, com.karyakina.service.PerformanceAdjustmentService adjustments,
+        com.karyakina.service.OverallSlaService overallSla,
+        com.karyakina.service.StatisticsChartService charts) {
+        this.charts = charts;
         this.performanceService = performanceService;
         this.userRepository = userRepository;
         this.settings = settings;
@@ -43,19 +45,21 @@ public class PerformanceController {
     }
 
     @GetMapping
-    public String performancePage(@RequestParam(required = false) SlaClock clock,
-                                  Model model, Authentication authentication) {
+    public String performancePage(
+        @RequestParam(required = false) SlaClock clock, Model model, Authentication authentication) {
         var slaOptions = addSlaOptions(model, clock, "/performance");
+        model.addAttribute("chartDays", charts.days(currentUser(authentication)));
         boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
         model.addAttribute("isAdmin", isAdmin);
-        model.addAttribute("rankingVisible",isAdmin || settings.isOperatorRankingVisible());
+        model.addAttribute("rankingVisible", isAdmin || settings.isOperatorRankingVisible());
 
         if (isAdmin) {
             model.addAttribute("overallSla", overallSla.forAdministrator());
             var operators = performanceService.computeAll(slaOptions);
             model.addAttribute("operators", operators);
-            model.addAttribute("slaSummary", CompletionSla.Summary.of(operators.stream()
-                    .flatMap(operator -> operator.sla().results().values().stream())));
+            model.addAttribute("slaSummary",
+                CompletionSla.Summary.of(
+                    operators.stream().flatMap(operator -> operator.sla().results().values().stream())));
         } else {
             User me = currentUser(authentication);
             var performance = performanceService.computeFor(me.getId(), slaOptions);
@@ -66,24 +70,39 @@ public class PerformanceController {
         return "performance";
     }
 
-    public record RankingRow(int place,String username,double coefficient,boolean own){}
+    public record RankingRow(int place, String username, double coefficient, boolean own) {}
     @GetMapping("/ranking")
-    public String ranking(Model model,Authentication auth){
-        User viewer=currentUser(auth);
-        if(viewer.getRole()!=User.Role.ADMIN && !settings.isOperatorRankingVisible())throw new org.springframework.security.access.AccessDeniedException("Рейтинг скрыт администратором");
-        var scores=performanceService.computeAll(settings.slaSettings(null)).stream()
-                .sorted(java.util.Comparator.comparingDouble(com.karyakina.dto.OperatorPerformance::coefficient).reversed().thenComparing(com.karyakina.dto.OperatorPerformance::username)).toList();
-        var rows=new java.util.ArrayList<RankingRow>();int place=0;Double previous=null;
-        for(int i=0;i<scores.size();i++){
-            var score=scores.get(i);if(previous==null || Double.compare(previous,score.coefficient())!=0)place=i+1;
-            rows.add(new RankingRow(place,score.username(),score.coefficient(),score.operatorId().equals(viewer.getId())));previous=score.coefficient();
+    public String ranking(Model model, Authentication auth) {
+        User viewer = currentUser(auth);
+        if (viewer.getRole() != User.Role.ADMIN && !settings.isOperatorRankingVisible())
+            throw new org.springframework.security.access.AccessDeniedException(
+                "Рейтинг скрыт администратором");
+        var scores = performanceService.computeAll(settings.slaSettings(null))
+                         .stream()
+                         .sorted(java.util.Comparator
+                                     .comparingDouble(com.karyakina.dto.OperatorPerformance::coefficient)
+                                     .reversed()
+                                     .thenComparing(com.karyakina.dto.OperatorPerformance::username))
+                         .toList();
+        var rows = new java.util.ArrayList<RankingRow>();
+        int place = 0;
+        Double previous = null;
+        for (int i = 0; i < scores.size(); i++) {
+            var score = scores.get(i);
+            if (previous == null || Double.compare(previous, score.coefficient()) != 0)
+                place = i + 1;
+            rows.add(new RankingRow(
+                place, score.username(), score.coefficient(), score.operatorId().equals(viewer.getId())));
+            previous = score.coefficient();
         }
-        model.addAttribute("ranking",rows);return "operator-ranking";
+        model.addAttribute("ranking", rows);
+        return "operator-ranking";
     }
 
     @GetMapping("/{operatorId}")
-    public String performanceDetail(@PathVariable Long operatorId, @RequestParam(required = false) SlaClock clock, Model model,
-                                     Authentication authentication, RedirectAttributes redirectAttributes) {
+    public String performanceDetail(@PathVariable Long operatorId,
+        @RequestParam(required = false) SlaClock clock, Model model, Authentication authentication,
+        RedirectAttributes redirectAttributes) {
         boolean isAdmin = hasRole(authentication, "ROLE_ADMIN");
         User me = currentUser(authentication);
 
@@ -97,6 +116,7 @@ public class PerformanceController {
             var detail = performanceService.computeDetail(operatorId, slaOptions);
             model.addAttribute("isAdmin", isAdmin);
             model.addAttribute("performance", detail.performance());
+            model.addAttribute("resetUser",userRepository.findById(operatorId).orElseThrow());
             model.addAttribute("tasks", detail.tasks());
             model.addAttribute("slaSummary", detail.performance().sla().summary());
             return "performance-detail";
@@ -107,11 +127,12 @@ public class PerformanceController {
     }
 
     @org.springframework.web.bind.annotation.PostMapping("/adjustments/{id}/cancel")
-    public String cancelAdjustment(@PathVariable Long id, @RequestParam String reason,
-                                   Authentication auth, RedirectAttributes flash) {
+    public String cancelAdjustment(
+        @PathVariable Long id, @RequestParam String reason, Authentication auth, RedirectAttributes flash) {
         User viewer = currentUser(auth);
         if (viewer.getRole() != User.Role.ADMIN) {
-            throw new org.springframework.security.access.AccessDeniedException("Требуется роль администратора");
+            throw new org.springframework.security.access.AccessDeniedException(
+                "Требуется роль администратора");
         }
         try {
             Long operatorId = adjustments.cancel(id, viewer, reason);
@@ -126,18 +147,20 @@ public class PerformanceController {
     private SettingsService.SlaSettings addSlaOptions(Model model, SlaClock clock, String path) {
         var options = settings.slaSettings(clock);
         model.addAttribute("slaClock", options.clock());
-        model.addAttribute("slaClocks", new SlaClock[]{SlaClock.CALENDAR});
+        model.addAttribute("slaClocks", new SlaClock[] {SlaClock.CALENDAR});
         model.addAttribute("slaPath", path);
         return options;
     }
 
     private boolean hasRole(Authentication authentication, String role) {
-        return authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals(role));
+        return authentication != null
+            && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals(role));
     }
 
     private User currentUser(Authentication authentication) {
         return userRepository.findByUsername(authentication.getName())
-                .orElseThrow(() -> new IllegalStateException("Текущий пользователь не найден: " + authentication.getName()));
+            .orElseThrow(()
+                             -> new IllegalStateException(
+                                 "Текущий пользователь не найден: " + authentication.getName()));
     }
 }

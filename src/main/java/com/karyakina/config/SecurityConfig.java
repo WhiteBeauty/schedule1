@@ -5,13 +5,13 @@ import com.karyakina.service.JwtService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -21,7 +21,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -40,21 +39,20 @@ public class SecurityConfig {
      */
     @Bean
     @Order(1)
-    public SecurityFilterChain apiFilterChain(HttpSecurity http, JwtService jwtService,
-                                               AppUserDetailsService userDetailsService) throws Exception {
-        http
-                .securityMatcher("/api/**")
-                .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/login").permitAll()
-                        .anyRequest().authenticated())
-                // Без него Spring Security по умолчанию отвечает 403 на отсутствующий/просроченный
-                // токен (через Http403ForbiddenEntryPoint) — а JS-фронту и любому клиенту API нужен
-                // именно 401, чтобы отличить "не авторизован" от "авторизован, но не хватает прав".
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, userDetailsService),
-                        UsernamePasswordAuthenticationFilter.class);
+    public SecurityFilterChain apiFilterChain(
+        HttpSecurity http, JwtService jwtService, AppUserDetailsService userDetailsService) throws Exception {
+        http.securityMatcher("/api/**")
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(
+                auth -> auth.requestMatchers("/api/auth/login").permitAll().anyRequest().authenticated())
+            // Без него Spring Security по умолчанию отвечает 403 на отсутствующий/просроченный
+            // токен (через Http403ForbiddenEntryPoint) — а JS-фронту и любому клиенту API нужен
+            // именно 401, чтобы отличить "не авторизован" от "авторизован, но не хватает прав".
+            .exceptionHandling(
+                ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+            .addFilterBefore(new JwtAuthenticationFilter(jwtService, userDetailsService),
+                UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
@@ -67,28 +65,29 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     public SecurityFilterChain webFilterChain(HttpSecurity http, AppUserDetailsService users,
-                                              org.springframework.jdbc.core.JdbcTemplate jdbc) throws Exception {
+        org.springframework.jdbc.core.JdbcTemplate jdbc) throws Exception {
         var loginPersistence = new LoginPersistence(users, jdbc);
-        http
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/css/**", "/js/**", "/login", "/register", "/error",
-                                "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/my-shifts").hasRole("OPERATOR")
-                        .requestMatchers("/schedule/calendar/**").hasAnyRole("OPERATOR", "ADMIN")
-                        .requestMatchers("/performance/**").hasAnyRole("OPERATOR", "ADMIN")
-                        .anyRequest().authenticated())
-                .formLogin(form -> form
-                        .loginPage("/login")
-                        .defaultSuccessUrl("/schedule", true)
-                        .permitAll())
-                .addFilterBefore(new CurrentWebUserFilter(users),
-                        org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
-                .rememberMe(remember -> remember.key(LoginPersistence.KEY).rememberMeServices(loginPersistence))
-                .logout(logout -> logout
-                        .addLogoutHandler(loginPersistence)
-                        .logoutSuccessUrl("/login?logout")
-                        .permitAll());
+        http.authorizeHttpRequests(auth
+                -> auth.requestMatchers("/css/**", "/js/**", "/login", "/register", "/error",
+                           "/swagger-ui/**", "/v3/api-docs/**")
+                       .permitAll()
+                       .requestMatchers("/admin/**", "/placement-queue", "/placement-queue/**")
+                       .hasRole("ADMIN")
+                       .requestMatchers("/my-shifts")
+                       .hasRole("OPERATOR")
+                       .requestMatchers("/schedule/calendar/**")
+                       .hasAnyRole("OPERATOR", "ADMIN")
+                       .requestMatchers("/performance/**")
+                       .hasAnyRole("OPERATOR", "ADMIN")
+                       .anyRequest()
+                       .authenticated())
+            .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/schedule", true).permitAll())
+            .addFilterBefore(new CurrentWebUserFilter(users),
+                org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter
+                    .class)
+            .rememberMe(remember -> remember.key(LoginPersistence.KEY).rememberMeServices(loginPersistence))
+            .logout(logout
+                -> logout.addLogoutHandler(loginPersistence).logoutSuccessUrl("/login?logout").permitAll());
 
         return http.build();
     }

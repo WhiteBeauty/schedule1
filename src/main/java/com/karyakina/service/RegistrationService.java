@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RegistrationService {
-
     private static final int MIN_PASSWORD_LENGTH = 6;
 
     private final UserRepository repository;
@@ -28,7 +27,8 @@ public class RegistrationService {
             throw new IllegalArgumentException("Такой логин уже занят");
         }
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
-            throw new IllegalArgumentException("Пароль должен быть не короче " + MIN_PASSWORD_LENGTH + " символов");
+            throw new IllegalArgumentException(
+                "Пароль должен быть не короче " + MIN_PASSWORD_LENGTH + " символов");
         }
         if (!password.equals(confirmPassword)) {
             throw new IllegalArgumentException("Пароли не совпадают");
@@ -38,6 +38,9 @@ public class RegistrationService {
         }
 
         User.Role effectiveRole = role != null ? role : User.Role.USER;
-        repository.save(new User(username, passwordEncoder.encode(password), effectiveRole));
+        var user = new User(username, passwordEncoder.encode(password), effectiveRole);
+        if (effectiveRole == User.Role.OPERATOR)
+            user.setMaxPriority(5);
+        repository.save(user);
     }
 }

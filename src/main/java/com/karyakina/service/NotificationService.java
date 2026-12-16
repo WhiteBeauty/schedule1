@@ -63,6 +63,13 @@ public class NotificationService {
         return repository.findAllByTypeAndSenderIdOrderByCreatedAtDesc(NotificationType.ADMIN_MESSAGE, senderId);
     }
 
+    public long latestId(Long userId) {
+        return repository.findTopByRecipientIdOrderByIdDesc(userId).map(Notification::getId).orElse(0L);
+    }
+    public List<Notification> newUnread(Long userId,long after) {
+        return repository.findTop20ByRecipientIdAndIdGreaterThanAndIsReadFalseOrderByIdAsc(userId,after);
+    }
+
     public long countUnread(Long userId) {
         return repository.countByRecipientIdAndIsReadFalse(userId);
     }

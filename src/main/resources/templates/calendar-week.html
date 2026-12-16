@@ -15,6 +15,11 @@
     <p class="message" th:if="${!#sets.isEmpty(calendarMissingYears)}"
        th:text="|Не загружен календарь за годы: ${calendarMissingYears}. Показаны обычные выходные и сохранённые ручные исправления.|"></p>
     <p th:if="${calendarAdmin}"><a class="btn btn-muted" th:href="@{/admin/calendar}">Настроить производственный календарь</a></p>
+    <form action="/schedule/calendar/week" method="get" class="filter-form card">
+        <label>Неделя<select name="date" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+            <option th:each="option : ${weekOptions}" th:value="${#temporals.format(option,'yyyy-MM-dd')}" th:selected="${option == weekStart}" th:text="${#temporals.format(option,'dd.MM.yyyy')}"></option>
+        </select></label><button>Перейти</button>
+    </form>
     <div class="period-nav">
         <a th:href="@{/schedule/calendar/week(date=${prevDate})}">← Пред. неделя</a>
         <strong th:text="${weekLabel}"></strong>
@@ -30,11 +35,11 @@
 
             <a class="task-card" th:each="entry : ${tasksByDay.get(day)}"
                th:classappend="(${entry.type.name() == 'URGENT'} ? 'urgent' : 'planned') + (${entry.done} ? ' task-done' : '') + (${entry.overdue} ? ' task-overdue' : '') + (${entry.dueSoon} ? ' task-due-soon' : '') + (${entry.history} ? ' task-history' : '')"
-               th:href="${entry.canOpen ? '/schedule/' + entry.id + '/edit?from=week&amp;date=' + weekStart : null}">
+               th:href="${entry.canOpen ? '/schedule/' + entry.id + '/edit?from=week&amp;date=' + #temporals.format(weekStart,'yyyy-MM-dd') : null}">
                 <div class="time" th:text="${entry.timeLabel}"></div>
                 <div th:text="|№${entry.number ?: '—'} · ${entry.title}|"></div>
-                <span class="badge" th:if="${entry.history}">История начала</span>
-                <span class="badge" th:if="${entry.started and !entry.history and !entry.done}">Начата сегодня</span>
+                <span class="badge" th:if="${entry.history}">История работы</span>
+                <span class="badge" th:if="${entry.started and !entry.history and !entry.done}">В работе</span>
                 <span class="badge badge-breach" th:if="${entry.overdue}">Просрочена</span>
                 <span class="badge" th:if="${entry.dueSoon}">Подгорает</span>
                 <div th:text="${entry.operatorName}"></div>

@@ -4,15 +4,12 @@ import com.karyakina.domain.NotificationType;
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskHistory;
 import com.karyakina.domain.TaskHistoryAction;
-import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskQualityReview;
+import com.karyakina.domain.TaskStatus;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.repository.SupportTaskRepository;
 import com.karyakina.repository.UserRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -22,10 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ScheduleService {
-
     private final SupportTaskRepository repository;
     private final UserRepository userRepository;
     private final SettingsService settingsService;
@@ -40,10 +38,10 @@ public class ScheduleService {
     private final DailyPlanningService dailyPlanning;
 
     public ScheduleService(SupportTaskRepository repository, UserRepository userRepository,
-                            SettingsService settingsService, NotificationService notificationService,
-                            TaskHistoryService taskHistoryService, Clock clock,
-                            PerformanceEvidenceService performanceEvidence, CompletionShiftService completionShifts,
-                            HistoricalTaskService historicalTasks, OperatorWorkPolicy workPolicy, TaskReminderService reminders,DailyPlanningService dailyPlanning) {
+        SettingsService settingsService, NotificationService notificationService,
+        TaskHistoryService taskHistoryService, Clock clock, PerformanceEvidenceService performanceEvidence,
+        CompletionShiftService completionShifts, HistoricalTaskService historicalTasks,
+        OperatorWorkPolicy workPolicy, TaskReminderService reminders, DailyPlanningService dailyPlanning) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.settingsService = settingsService;
@@ -55,17 +53,26 @@ public class ScheduleService {
         this.historicalTasks = historicalTasks;
         this.workPolicy = workPolicy;
         this.reminders = reminders;
-        this.dailyPlanning=dailyPlanning;
+        this.dailyPlanning = dailyPlanning;
     }
 
-    /** История изменений заявки (день 53, API-требование "нужна история") — отдаётся через REST, см. SupportTaskController. */
+    /**
+     * История изменений заявки (день 53, API-требование "нужна история") — отдаётся через REST, см.
+     * SupportTaskController.
+     */
     @Transactional
-    public void recoverOrphanToPool(Long id,User actor){
-        if(actor.getRole()!=User.Role.ADMIN)throw new org.springframework.security.access.AccessDeniedException("Исправление доступно администратору");
-        var task=lockTask(id);
-        if(task.getStatus()!=TaskStatus.ASSIGNED || task.getOperator()!=null)throw new IllegalArgumentException("Исправлять можно только заявку в работе без исполнителя");
-        task.setAddressedTo(null);task.setStatus(TaskStatus.UNASSIGNED);task.placementSucceeded();
-        taskHistoryService.record(task,TaskHistoryAction.UPDATED,"Исправлена заявка без исполнителя: возвращена в общий пул",actor);
+    public void recoverOrphanToPool(Long id, User actor) {
+        if (actor.getRole() != User.Role.ADMIN)
+            throw new org.springframework.security.access.AccessDeniedException(
+                "Исправление доступно администратору");
+        var task = lockTask(id);
+        if (task.getStatus() != TaskStatus.ASSIGNED || task.getOperator() != null)
+            throw new IllegalArgumentException("Исправлять можно только заявку в работе без исполнителя");
+        task.setAddressedTo(null);
+        task.setStatus(TaskStatus.UNASSIGNED);
+        task.placementSucceeded();
+        taskHistoryService.record(task, TaskHistoryAction.UPDATED,
+            "Исправлена заявка без исполнителя: возвращена в общий пул", actor);
     }
     public List<SupportTask> linkedDuplicates(Long id) {
         return repository.findAllByDuplicateOfIdOrderByIdAsc(id);
@@ -80,15 +87,18 @@ public class ScheduleService {
     }
 
     public Map<Long, Long> taskNumbers(List<Long> ids) {
-        return repository.findAllById(ids).stream().filter(task -> task.getNumber() != null)
-                .collect(Collectors.toMap(SupportTask::getId, SupportTask::getNumber));
+        return repository.findAllById(ids)
+            .stream()
+            .filter(task -> task.getNumber() != null)
+            .collect(Collectors.toMap(SupportTask::getId, SupportTask::getNumber));
     }
 
     public Set<Long> findExistingTaskIds(List<Long> taskIds) {
-        return repository.findAllById(taskIds).stream()
-                .filter(task -> !task.isDeleted())
-                .map(SupportTask::getId)
-                .collect(Collectors.toSet());
+        return repository.findAllById(taskIds)
+            .stream()
+            .filter(task -> !task.isDeleted())
+            .map(SupportTask::getId)
+            .collect(Collectors.toSet());
     }
 
     public List<SupportTask> getTasks() {
@@ -96,26 +106,36 @@ public class ScheduleService {
     }
 
     public List<SupportTask> getTasks(User viewer) {
-        return getTasks().stream().filter(task -> task.getStatus() != TaskStatus.UNASSIGNED
-                || viewer.getRole() != User.Role.OPERATOR || task.getPriority() <= viewer.getMaxPriority())
-                .filter(task -> task.getStatus() != TaskStatus.PLACEMENT_PENDING || viewer.getRole() == User.Role.ADMIN
-                        || task.getCreatedBy() != null && viewer.getId().equals(task.getCreatedBy().getId())
-                        || task.getAddressedTo() != null && viewer.getId().equals(task.getAddressedTo().getId())).toList();
+        return getTasks()
+            .stream()
+            .filter(task
+                -> task.getStatus() != TaskStatus.UNASSIGNED || viewer.getRole() != User.Role.OPERATOR
+                    || task.getPriority() <= viewer.getMaxPriority())
+            .filter(task
+                -> task.getStatus() != TaskStatus.PLACEMENT_PENDING || viewer.getRole() == User.Role.ADMIN
+                    || task.getCreatedBy() != null && viewer.getId().equals(task.getCreatedBy().getId())
+                    || task.getAddressedTo() != null && viewer.getId().equals(task.getAddressedTo().getId()))
+            .toList();
     }
 
     /** Общий список — пул неадресованных срочных заявок, которые ещё никто не взял. */
     public List<SupportTask> getUnassignedTasks() {
-        return repository.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.UNASSIGNED).stream()
-                .sorted(Comparator.comparingInt(SupportTask::getPriority).reversed()
-                        .thenComparing(SupportTask::getCompletionDeadline, Comparator.nullsLast(Comparator.naturalOrder()))
+        return repository.findAllByStatusOrderByPriorityDescStartTimeAsc(TaskStatus.UNASSIGNED)
+            .stream()
+            .sorted(Comparator.comparingInt(SupportTask::getPriority)
+                        .reversed()
+                        .thenComparing(SupportTask::getCompletionDeadline,
+                            Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(SupportTask::getId))
-                .toList();
+            .toList();
     }
 
     public List<SupportTask> getUnassignedTasks(User viewer) {
-        return getUnassignedTasks().stream()
-                .filter(task -> viewer.getRole() != User.Role.OPERATOR || task.getPriority() <= viewer.getMaxPriority())
-                .toList();
+        return getUnassignedTasks()
+            .stream()
+            .filter(task
+                -> viewer.getRole() != User.Role.OPERATOR || task.getPriority() <= viewer.getMaxPriority())
+            .toList();
     }
 
     @Transactional
@@ -125,26 +145,30 @@ public class ScheduleService {
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
         LocalDateTime now = LocalDateTime.now(clock);
-        if (task.getStartTime() == null) task.setStartTime(now);
+        if (task.getStartTime() == null)
+            task.setStartTime(now);
         task.setSubmittedAt(now);
         task.setBackdateComment(null);
-        if (task.getType() == TaskType.URGENT) task.setRequestedAt(now);
+        if (task.getType() == TaskType.URGENT)
+            task.setRequestedAt(now);
         prepareForPool(task, now);
         task.assignNumber(repository.nextPublicNumber());
         repository.save(task);
-        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Добавлена в общий пул", task.getCreatedBy());
+        taskHistoryService.record(
+            task, TaskHistoryAction.CREATED, "Добавлена в общий пул", task.getCreatedBy());
     }
 
     @Transactional
     public void releasePendingToPool(Long id) {
         SupportTask task = lockTask(id);
-        if (task.getStatus() != TaskStatus.PENDING_APPROVAL) return;
+        if (task.getStatus() != TaskStatus.PENDING_APPROVAL)
+            return;
         if (task.isHistoricalEntry()) {
             historicalTasks.approve(task);
         } else {
             prepareForPool(task, LocalDateTime.now(clock));
             taskHistoryService.record(task, TaskHistoryAction.UPDATED,
-                    "Согласование отменено: заявка переведена в общий пул", null);
+                "Согласование отменено: заявка переведена в общий пул", null);
         }
     }
 
@@ -164,10 +188,13 @@ public class ScheduleService {
      * надёжным независимо от границ транзакции, не только "обычно работает".
      */
     public SupportTask getTask(Long id) {
-        if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
-            && !org.springframework.transaction.support.TransactionSynchronizationManager.isCurrentTransactionReadOnly()) return lockTask(id);
-        SupportTask task = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Задача не найдена"));
+        if (org.springframework.transaction.support.TransactionSynchronizationManager
+                .isActualTransactionActive()
+            && !org.springframework.transaction.support.TransactionSynchronizationManager
+                    .isCurrentTransactionReadOnly())
+            return lockTask(id);
+        SupportTask task =
+            repository.findById(id).orElseThrow(() -> new IllegalArgumentException("Задача не найдена"));
         if (task.isDeleted()) {
             throw new IllegalArgumentException("Задача не найдена");
         }
@@ -222,10 +249,13 @@ public class ScheduleService {
         User operator = requireOperator(operatorId);
         requirePriorityAccess(operator, task.getPriority());
         LocalDateTime now = LocalDateTime.now(clock);
-        if (task.getStartTime() == null) task.setStartTime(now);
-        if (!recurring) validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
+        if (task.getStartTime() == null)
+            task.setStartTime(now);
+        if (!recurring)
+            validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
         String reason = workPolicy.unavailableReason(operator);
-        if (task.getType() == TaskType.URGENT) task.setRequestedAt(now);
+        if (task.getType() == TaskType.URGENT)
+            task.setRequestedAt(now);
         if (reason == null) {
             addTaskAddressed(task, operatorId, true, now, recurring);
             return;
@@ -237,15 +267,18 @@ public class ScheduleService {
         task.placementFailed(reason, now);
         task.assignNumber(repository.nextPublicNumber());
         repository.save(task);
-        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Ожидает размещения. " + reason, task.getCreatedBy());
+        taskHistoryService.record(
+            task, TaskHistoryAction.CREATED, "Ожидает размещения. " + reason, task.getCreatedBy());
     }
 
     @Transactional
     public void retryPlacement(Long id) {
         SupportTask task = lockTask(id);
-        if (task.getStatus() != TaskStatus.PLACEMENT_PENDING) return;
+        if (task.getStatus() != TaskStatus.PLACEMENT_PENDING)
+            return;
         User operator = task.getAddressedTo();
-        if (operator == null) throw new IllegalArgumentException("Не указан исполнитель");
+        if (operator == null)
+            throw new IllegalArgumentException("Не указан исполнитель");
         operator = requireOperator(operator.getId());
         requirePriorityAccess(operator, task.getPriority());
         workPolicy.requireCanTakeWork(operator);
@@ -257,10 +290,11 @@ public class ScheduleService {
         LocalDateTime planned = task.getStartTime().isBefore(now) ? now : task.getStartTime();
         task.setStartTime(fitStart(task, planned));
         task.placementSucceeded();
-        taskHistoryService.record(task, TaskHistoryAction.UPDATED, "Размещена из очереди неразмещённых", null);
+        taskHistoryService.record(
+            task, TaskHistoryAction.UPDATED, "Размещена из очереди неразмещённых", null);
         notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
-                "Вам размещена заявка №" + task.getNumber() + " «" + task.getTitle() + "»", myTasksLink(task));
-        resolveOverlaps(task.getOperator()==null?null:task.getOperator().getId());
+            "Вам размещена заявка №" + task.getNumber() + " «" + task.getTitle() + "»", myTasksLink(task));
+        resolveOverlaps(task.getOperator() == null ? null : task.getOperator().getId());
         performanceEvidence.onAssigned(task, LocalDateTime.now(clock));
         notifyAbsenceWarning(operator, task);
     }
@@ -316,12 +350,14 @@ public class ScheduleService {
         return submitForApproval(task, addressedToId, false, now);
     }
 
-    private SupportTask submitForApproval(SupportTask task, Long addressedToId, boolean addressingRequired, LocalDateTime now) {
+    private SupportTask submitForApproval(
+        SupportTask task, Long addressedToId, boolean addressingRequired, LocalDateTime now) {
         validateTitle(task.getTitle());
         validateDuration(task.getDurationMinutes());
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
-        if (task.getStartTime() == null) task.setStartTime(now);
+        if (task.getStartTime() == null)
+            task.setStartTime(now);
         validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
         if (!task.getStartTime().isBefore(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) {
             task.setBackdateComment(null);
@@ -341,7 +377,8 @@ public class ScheduleService {
         task.setStatus(TaskStatus.PENDING_APPROVAL);
         task.assignNumber(repository.nextPublicNumber());
         repository.save(task);
-        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Подана на рассмотрение", task.getCreatedBy());
+        taskHistoryService.record(
+            task, TaskHistoryAction.CREATED, "Подана на рассмотрение", task.getCreatedBy());
         return task;
     }
 
@@ -369,8 +406,8 @@ public class ScheduleService {
         }
         if (task.isHistoricalEntry()) {
             historicalTasks.approve(task);
-            taskHistoryService.record(task, TaskHistoryAction.APPROVED,
-                    "Подтверждена историческая работа", null);
+            taskHistoryService.record(
+                task, TaskHistoryAction.APPROVED, "Подтверждена историческая работа", null);
             return;
         }
         // Стадия 1 (создание → одобрение, день 48) завершается здесь.
@@ -386,7 +423,7 @@ public class ScheduleService {
             // Адресована — исполнитель появляется в тот же момент, что и одобрение.
             task.setClaimedAt(now);
             notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
-                    "Вам адресована новая задача «" + task.getTitle() + "»", myTasksLink(task));
+                "Вам адресована новая задача «" + task.getTitle() + "»", myTasksLink(task));
         } else {
             task.setStatus(TaskStatus.UNASSIGNED);
             if (task.getType() == TaskType.URGENT) {
@@ -395,9 +432,10 @@ public class ScheduleService {
         }
 
         taskHistoryService.record(task, TaskHistoryAction.APPROVED, null, null);
-        resolveOverlaps(task.getOperator()==null?null:task.getOperator().getId());
+        resolveOverlaps(task.getOperator() == null ? null : task.getOperator().getId());
         performanceEvidence.onAssigned(task, now);
-        if (task.getOperator() != null) notifyAbsenceWarning(task.getOperator(), task);
+        if (task.getOperator() != null)
+            notifyAbsenceWarning(task.getOperator(), task);
     }
 
     /** Отклонить заявку, ожидающую рассмотрения — терминально, с комментарием для создателя. */
@@ -419,7 +457,7 @@ public class ScheduleService {
 
         if (task.getCreatedBy() != null) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_REJECTED,
-                    "Заявка «" + task.getTitle() + "» отклонена: " + comment, myTasksLink(task));
+                "Заявка «" + task.getTitle() + "» отклонена: " + comment, myTasksLink(task));
         }
     }
 
@@ -452,10 +490,10 @@ public class ScheduleService {
         taskHistoryService.record(task, TaskHistoryAction.CANCELLED, null, task.getCreatedBy());
         if (task.getOperator() != null) {
             notificationService.notify(task.getOperator(), NotificationType.TASK_CANCELLED,
-                    "Создатель отменил заявку «" + task.getTitle() + "», которую вы вели", myTasksLink(task));
+                "Создатель отменил заявку «" + task.getTitle() + "», которую вы вели", myTasksLink(task));
         }
 
-        resolveOverlaps(task.getOperator()==null?null:task.getOperator().getId());
+        resolveOverlaps(task.getOperator() == null ? null : task.getOperator().getId());
     }
 
     /**
@@ -490,14 +528,14 @@ public class ScheduleService {
         reminders.cancelForTask(taskId);
         taskHistoryService.record(task, TaskHistoryAction.DECLINED, comment, decliningOperator);
         String message = "Оператор " + decliningOperator.getUsername() + " отказался от заявки «"
-                + task.getTitle() + "». Причина: " + comment;
+            + task.getTitle() + "». Причина: " + comment;
         for (User admin : userRepository.findByRole(User.Role.ADMIN)) {
             notificationService.notify(admin, NotificationType.TASK_DECLINED, message,
-                    "/schedule/" + taskId + "/edit?from=declines");
+                "/schedule/" + taskId + "/edit?from=declines");
         }
         if (task.getCreatedBy() != null && task.getCreatedBy().getRole() != User.Role.ADMIN) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_DECLINED,
-                    message + ". Заявка снова в общем списке", myTasksLink(task));
+                message + ". Заявка снова в общем списке", myTasksLink(task));
         }
 
         resolveOverlaps(decliningOperator.getId());
@@ -516,7 +554,8 @@ public class ScheduleService {
             if (task.getDurationMonths() == null && task.getDurationMinutes() < 1440) {
                 long elapsed = WorkCalendar.workingMinutesBetween(task.getStartTime(), now);
                 long remaining = task.getDurationMinutes() - elapsed;
-                if (remaining > 0) task.setDurationMinutes((int) remaining);
+                if (remaining > 0)
+                    task.setDurationMinutes((int) remaining);
             }
             task.setOperator(null);
             task.setAddressedTo(null);
@@ -526,9 +565,11 @@ public class ScheduleService {
             reminders.cancelForTask(task.getId());
             taskHistoryService.record(task, TaskHistoryAction.UPDATED, reason, null);
             String message = "Заявка «" + task.getTitle() + "» возвращена в общий список. " + reason;
-            notificationService.notify(operator, NotificationType.ADMIN_MESSAGE, message, "/schedule/" + task.getId() + "/edit");
+            notificationService.notify(
+                operator, NotificationType.ADMIN_MESSAGE, message, "/schedule/" + task.getId() + "/edit");
             if (task.getCreatedBy() != null && !task.getCreatedBy().getId().equals(operatorId)) {
-                notificationService.notify(task.getCreatedBy(), NotificationType.ADMIN_MESSAGE, message, "/schedule/" + task.getId() + "/edit");
+                notificationService.notify(task.getCreatedBy(), NotificationType.ADMIN_MESSAGE, message,
+                    "/schedule/" + task.getId() + "/edit");
             }
         }
     }
@@ -575,13 +616,14 @@ public class ScheduleService {
         LocalDateTime newStartTime, String department, int priority, String description,
         String backdateComment, Long currentUserId, String changeComment, Integer estimatedMinutes,
         LocalDateTime due) {
-        updateTask(id,title,durationMinutes,durationMonths,newStartTime,department,priority,description,backdateComment,currentUserId,changeComment,estimatedMinutes,due,null);
+        updateTask(id, title, durationMinutes, durationMonths, newStartTime, department, priority,
+            description, backdateComment, currentUserId, changeComment, estimatedMinutes, due, null);
     }
     @Transactional
-    public void updateTask(Long id,String title,int durationMinutes,Integer durationMonths,LocalDateTime newStartTime,
-            String department,int priority,String description,String backdateComment,Long currentUserId,String changeComment,
-            Integer estimatedMinutes,LocalDateTime due,com.karyakina.domain.RecurrenceUnit unit){
-
+    public void updateTask(Long id, String title, int durationMinutes, Integer durationMonths,
+        LocalDateTime newStartTime, String department, int priority, String description,
+        String backdateComment, Long currentUserId, String changeComment, Integer estimatedMinutes,
+        LocalDateTime due, com.karyakina.domain.RecurrenceUnit unit) {
         if (changeComment != null && changeComment.length() > 2000)
             throw new IllegalArgumentException("Пояснение — не больше 2000 символов");
         SupportTask task = getTask(id);
@@ -617,7 +659,8 @@ public class ScheduleService {
             task.setBackdateComment(backdateComment);
         }
         task.setStartTime(fitStart(task, targetStart));
-        if(unit!=null)task.setRequestedDurationUnit(unit);
+        if (unit != null)
+            task.setRequestedDurationUnit(unit);
         if (estimatedMinutes != null)
             task.setEstimatedWorkMinutes(estimatedMinutes);
         if (due != null) {
@@ -634,8 +677,8 @@ public class ScheduleService {
             User actor = actorOrNull(currentUserId);
             if (contentChanged)
                 task.markContentEdited(LocalDateTime.now(clock), actor == null ? null : actor.getUsername());
-            taskHistoryService.record(
-                task, TaskHistoryAction.UPDATED, changeComment == null ? null : changeComment.trim(), actor);
+            taskHistoryService.record(task, TaskHistoryAction.UPDATED,
+                describeChanges(previousContent, TaskContent.of(task), changeComment), actor);
         }
         resolveOverlaps(task.getOperator() == null ? null : task.getOperator().getId());
     }
@@ -675,7 +718,8 @@ public class ScheduleService {
         // на тот день, куда задача в итоге встанет — иначе подсчёт "на сегодня" и
         // фактическое размещение расходятся, и лимит можно было бы обойти.
         LocalDateTime now = LocalDateTime.now(clock);
-        LocalDateTime placedStart = fitStart(task,task.getStartTime()!=null && task.getStartTime().isAfter(now)?task.getStartTime():now);
+        LocalDateTime placedStart = fitStart(task,
+            task.getStartTime() != null && task.getStartTime().isAfter(now) ? task.getStartTime() : now);
 
         requirePriorityAccess(operator, task.getPriority());
         workPolicy.requireCanTakeWork(operator);
@@ -694,17 +738,18 @@ public class ScheduleService {
         if (admin != null) {
             assigned.setAddressedTo(operator);
             notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
-                    "Вам назначена заявка «" + task.getTitle() + "»", myTasksLink(task));
+                "Вам назначена заявка «" + task.getTitle() + "»", myTasksLink(task));
         }
         taskHistoryService.record(assigned, TaskHistoryAction.CLAIMED,
-                admin == null ? null : "Назначено оператору " + operator.getUsername(), admin == null ? operator : admin);
+            admin == null ? null : "Назначено оператору " + operator.getUsername(),
+            admin == null ? operator : admin);
         if (task.getCreatedBy() != null) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_CLAIMED,
-                    "Ваша заявка «" + task.getTitle() + "» в работе у оператора " + operator.getUsername(),
-                    myTasksLink(task));
+                "Ваша заявка «" + task.getTitle() + "» в работе у оператора " + operator.getUsername(),
+                myTasksLink(task));
         }
 
-        resolveOverlaps(task.getOperator()==null?null:task.getOperator().getId());
+        resolveOverlaps(operator.getId());
         performanceEvidence.onAssigned(assigned, now);
         notifyAbsenceWarning(operator, assigned);
     }
@@ -712,20 +757,26 @@ public class ScheduleService {
     public record ClaimAvailability(boolean allowed, String reason) {}
 
     public ClaimAvailability claimAvailability(SupportTask task, User viewer) {
-        if (task.getStatus() != TaskStatus.UNASSIGNED) return new ClaimAvailability(false, null);
+        if (task.getStatus() != TaskStatus.UNASSIGNED)
+            return new ClaimAvailability(false, null);
         if (viewer.getRole() != User.Role.OPERATOR) {
-            return new ClaimAvailability(false, "Взять заявку в работу может пользователь с ролью «Оператор»");
+            return new ClaimAvailability(
+                false, "Взять заявку в работу может пользователь с ролью «Оператор»");
         }
         if (task.getPriority() > viewer.getMaxPriority()) {
-            return new ClaimAvailability(false, "Ваш допуск — до приоритета " + viewer.getMaxPriority()
-                    + ". Приоритет этой заявки выше.");
+            return new ClaimAvailability(false,
+                "Ваш допуск — до приоритета " + viewer.getMaxPriority() + ". Приоритет этой заявки выше.");
         }
         String shiftReason = workPolicy.unavailableReason(viewer);
-        if (shiftReason != null) return new ClaimAvailability(false, shiftReason);
-        LocalDate day = WorkCalendar.fitIntoWorkingWindowAnyDay(LocalDateTime.now(clock), task.getDurationMinutes()).toLocalDate();
+        if (shiftReason != null)
+            return new ClaimAvailability(false, shiftReason);
+        LocalDate day =
+            WorkCalendar.fitIntoWorkingWindowAnyDay(LocalDateTime.now(clock), task.getDurationMinutes())
+                .toLocalDate();
         int limit = effectiveDailyLimit(viewer);
         if (limit > 0 && countActiveTasksOnDay(viewer, day) >= limit) {
-            return new ClaimAvailability(false, "Дневной лимит заявок исчерпан (" + limit + " в день) на "
+            return new ClaimAvailability(false,
+                "Дневной лимит заявок исчерпан (" + limit + " в день) на "
                     + day.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")));
         }
         return new ClaimAvailability(true, null);
@@ -737,23 +788,25 @@ public class ScheduleService {
     }
 
     public boolean isDueSoon(SupportTask task) {
-        return task.getCompletionDeadline() != null && !task.getCompletionDeadline().isAfter(LocalDateTime.now(clock).plusDays(1));
+        return task.getCompletionDeadline() != null
+            && !task.getCompletionDeadline().isAfter(LocalDateTime.now(clock).plusDays(1));
     }
 
     public boolean canPromote(SupportTask task, User user) {
         return task.getType() == TaskType.PLANNED
-                && (task.getStatus() == TaskStatus.ASSIGNED || task.getStatus() == TaskStatus.UNASSIGNED)
-                && isDueSoon(task)
-                && (user.getRole() == User.Role.ADMIN
-                    || (task.getOperator() != null && user.getId().equals(task.getOperator().getId()))
-                    || (task.getCreatedBy() != null && user.getId().equals(task.getCreatedBy().getId())));
+            && (task.getStatus() == TaskStatus.ASSIGNED || task.getStatus() == TaskStatus.UNASSIGNED)
+            && isDueSoon(task)
+            && (user.getRole() == User.Role.ADMIN
+                || (task.getOperator() != null && user.getId().equals(task.getOperator().getId()))
+                || (task.getCreatedBy() != null && user.getId().equals(task.getCreatedBy().getId())));
     }
 
     @Transactional
     public void promote(Long taskId, User actor) {
         SupportTask task = lockTask(taskId);
         if (!canPromote(task, actor)) {
-            throw new IllegalArgumentException("Повысить срочность можно для активной плановой заявки с близким сроком");
+            throw new IllegalArgumentException(
+                "Повысить срочность можно для активной плановой заявки с близким сроком");
         }
         task.setType(TaskType.URGENT);
         task.markContentEdited(LocalDateTime.now(clock), actor.getUsername());
@@ -779,17 +832,19 @@ public class ScheduleService {
     }
 
     public int effectiveDailyLimit(User operator) {
-        return operator.getDailyTaskLimit() != null ? operator.getDailyTaskLimit() : settingsService.getOperatorDailyTaskLimit();
+        return operator.getDailyTaskLimit() != null ? operator.getDailyTaskLimit()
+                                                    : settingsService.getOperatorDailyTaskLimit();
     }
 
     private long countActiveTasksOnDay(User operator, LocalDate day) {
         LocalDateTime startOfDay = day.atStartOfDay();
         LocalDateTime endOfDay = startOfDay.plusDays(1);
 
-        return repository.findAllByStartTimeBetween(startOfDay, endOfDay).stream()
-                .filter(t -> t.getOperator() != null && t.getOperator().getId().equals(operator.getId()))
-                .filter(t -> t.getStatus() != TaskStatus.DONE && t.getStatus() != TaskStatus.CANCELLED)
-                .count();
+        return repository.findAllByStartTimeBetween(startOfDay, endOfDay)
+            .stream()
+            .filter(t -> t.getOperator() != null && t.getOperator().getId().equals(operator.getId()))
+            .filter(t -> t.getStatus() != TaskStatus.DONE && t.getStatus() != TaskStatus.CANCELLED)
+            .count();
     }
 
     /**
@@ -812,14 +867,16 @@ public class ScheduleService {
             throw new IllegalArgumentException("Завершить можно только заявку в работе");
         }
 
-        boolean isAssignedOperator = task.getOperator() != null && task.getOperator().getId().equals(currentUserId);
+        boolean isAssignedOperator =
+            task.getOperator() != null && task.getOperator().getId().equals(currentUserId);
         boolean isCreator = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(currentUserId);
         if (!isAssignedOperator && !isCreator) {
-            throw new IllegalArgumentException("Завершить заявку может только оператор, который её ведёт, или её создатель");
+            throw new IllegalArgumentException(
+                "Завершить заявку может только оператор, который её ведёт, или её создатель");
         }
 
         User currentUser = userRepository.findById(currentUserId)
-                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
+                               .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
 
         LocalDateTime theoreticalEnd = task.getEndTime();
 
@@ -831,25 +888,30 @@ public class ScheduleService {
         performanceEvidence.onReleased(task, task.getCompletedAt(), true);
         task.setCompletedBy(currentUser);
         taskHistoryService.record(task, TaskHistoryAction.COMPLETED,
-                Boolean.TRUE.equals(task.getCompletedOutsideShift()) ? "Завершено вне смены. " + task.getCompletionShiftLabel() : null,
-                currentUser);
+            Boolean.TRUE.equals(task.getCompletedOutsideShift())
+                ? "Завершено вне смены. " + task.getCompletionShiftLabel()
+                : null,
+            currentUser);
 
         // Создатель узнаёт, что заявку закончили — если завершил не он сам (день
         // 46: этого уведомления не было вовсе, баг из фидбэка Елизаветы).
         if (task.getCreatedBy() != null && !task.getCreatedBy().getId().equals(currentUserId)) {
             notificationService.notify(task.getCreatedBy(), NotificationType.TASK_COMPLETED,
-                    "Ваша заявка «" + task.getTitle() + "» завершена", myTasksLink(task));
+                "Ваша заявка «" + task.getTitle() + "» завершена", myTasksLink(task));
         }
 
         for (SupportTask duplicate : repository.findAllByDuplicateOfIdOrderByIdAsc(taskId)) {
             if (duplicate.getCreatedBy() != null) {
                 notificationService.notify(duplicate.getCreatedBy(), NotificationType.TASK_COMPLETED,
-                        "Основная заявка №" + task.getNumber() + " для вашей заявки №" + duplicate.getNumber() + " завершена",
-                        "/schedule/" + duplicate.getId() + "/edit");
+                    "Основная заявка №" + task.getNumber() + " для вашей заявки №" + duplicate.getNumber()
+                        + " завершена",
+                    "/schedule/" + duplicate.getId() + "/edit");
             }
         }
-        if(task.getEstimatedWorkMinutes()==null)rescheduleFollowingTasks(task, theoreticalEnd);
-        else resolveOverlaps(task.getOperator()==null?null:task.getOperator().getId());
+        if (task.getEstimatedWorkMinutes() == null)
+            rescheduleFollowingTasks(task, theoreticalEnd);
+        else
+            resolveOverlaps(task.getOperator() == null ? null : task.getOperator().getId());
     }
 
     /**
@@ -871,8 +933,12 @@ public class ScheduleService {
             return;
         }
 
-        List<SupportTask> following = repository.findAllByOrderByStartTimeAsc().stream()
-                .filter(t -> t.getOperator() != null && t.getOperator().getId().equals(completedTask.getOperator().getId()))
+        List<SupportTask> following =
+            repository.findAllByOrderByStartTimeAsc()
+                .stream()
+                .filter(t
+                    -> t.getOperator() != null
+                        && t.getOperator().getId().equals(completedTask.getOperator().getId()))
                 .filter(t -> t.getStatus() == TaskStatus.ASSIGNED && !t.isCarriedOver())
                 .filter(t -> t.getStartTime().isAfter(completedTask.getStartTime()))
                 .sorted(Comparator.comparing(SupportTask::getStartTime))
@@ -886,7 +952,7 @@ public class ScheduleService {
             task.setStartTime(fitStart(task, task.getStartTime().plus(delta)));
         }
 
-        resolveOverlaps(completedTask.getOperator()==null?null:completedTask.getOperator().getId());
+        resolveOverlaps(completedTask.getOperator() == null ? null : completedTask.getOperator().getId());
     }
 
     /**
@@ -898,16 +964,18 @@ public class ScheduleService {
     @Transactional
     public void setComplexity(Long taskId, Long operatorId, int complexity) {
         if (complexity < SupportTask.MIN_COMPLEXITY || complexity > SupportTask.MAX_COMPLEXITY) {
-            throw new IllegalArgumentException(
-                    "Сложность должна быть от " + SupportTask.MIN_COMPLEXITY + " до " + SupportTask.MAX_COMPLEXITY);
+            throw new IllegalArgumentException("Сложность должна быть от " + SupportTask.MIN_COMPLEXITY
+                + " до " + SupportTask.MAX_COMPLEXITY);
         }
 
         SupportTask task = getTask(taskId);
         if (task.getStatus() != TaskStatus.ASSIGNED && task.getStatus() != TaskStatus.DONE) {
-            throw new IllegalArgumentException("Сложность можно указать только для заявки, которая уже в работе");
+            throw new IllegalArgumentException(
+                "Сложность можно указать только для заявки, которая уже в работе");
         }
         if (task.getOperator() == null || !task.getOperator().getId().equals(operatorId)) {
-            throw new IllegalArgumentException("Указать сложность может только оператор, который ведёт эту заявку");
+            throw new IllegalArgumentException(
+                "Указать сложность может только оператор, который ведёт эту заявку");
         }
 
         task.setComplexity(complexity);
@@ -945,20 +1013,22 @@ public class ScheduleService {
      * Администратор может управлять любой заявкой в любом статусе.
      */
     public boolean canEditOrDelete(SupportTask task, Long userId) {
-        if (task.getStatus() == TaskStatus.DUPLICATE) return false;
+        if (task.getStatus() == TaskStatus.DUPLICATE)
+            return false;
         User user = userRepository.findById(userId).orElse(null);
         if (user != null && user.getRole() == User.Role.ADMIN) {
             return true;
         }
         boolean isCreator = task.getCreatedBy() != null && task.getCreatedBy().getId().equals(userId);
-        return isCreator && (task.getStatus() == TaskStatus.UNASSIGNED || task.getStatus() == TaskStatus.PENDING_APPROVAL ||
-                task.getStatus() == TaskStatus.PLACEMENT_PENDING);
+        return isCreator
+            && (task.getStatus() == TaskStatus.UNASSIGNED || task.getStatus() == TaskStatus.PENDING_APPROVAL
+                || task.getStatus() == TaskStatus.PLACEMENT_PENDING);
     }
 
     private void requireCanManage(SupportTask task, Long currentUserId) {
         if (!canEditOrDelete(task, currentUserId)) {
             throw new IllegalArgumentException(
-                    "Редактировать или удалить можно только свою заявку, пока её не взял оператор");
+                "Редактировать или удалить можно только свою заявку, пока её не взял оператор");
         }
     }
 
@@ -969,7 +1039,8 @@ public class ScheduleService {
         validateDuration(task.getDurationMinutes());
         validatePriority(task.getPriority());
         LocalDateTime now = LocalDateTime.now(clock);
-        if (task.getStartTime() == null) task.setStartTime(now);
+        if (task.getStartTime() == null)
+            task.setStartTime(now);
         task.setSubmittedAt(now);
         task.setApprovedAt(now);
         task.setOperator(null);
@@ -978,7 +1049,8 @@ public class ScheduleService {
         task.setStatus(TaskStatus.UNASSIGNED);
         task.assignNumber(repository.nextPublicNumber());
         repository.save(task);
-        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Распределена из импорта в общий список", task.getCreatedBy());
+        taskHistoryService.record(
+            task, TaskHistoryAction.CREATED, "Распределена из импорта в общий список", task.getCreatedBy());
     }
 
     private void addTaskAutoAssigned(SupportTask task) {
@@ -998,24 +1070,29 @@ public class ScheduleService {
         task.setStartTime(fitStart(task, task.getStartTime()));
         task.assignNumber(repository.nextPublicNumber());
         repository.save(task);
-        taskHistoryService.record(task, TaskHistoryAction.CREATED, "Автоматическое размещение", task.getCreatedBy());
-        resolveOverlaps(task.getOperator()==null?null:task.getOperator().getId());
+        taskHistoryService.record(
+            task, TaskHistoryAction.CREATED, "Автоматическое размещение", task.getCreatedBy());
+        resolveOverlaps(task.getOperator() == null ? null : task.getOperator().getId());
         performanceEvidence.onAssigned(task, now);
-        if (task.getOperator() != null) notifyAbsenceWarning(task.getOperator(), task);
+        if (task.getOperator() != null)
+            notifyAbsenceWarning(task.getOperator(), task);
     }
 
-    private void addTaskAddressed(SupportTask task, Long addressedToId, boolean addressingRequired, LocalDateTime now) {
+    private void addTaskAddressed(
+        SupportTask task, Long addressedToId, boolean addressingRequired, LocalDateTime now) {
         addTaskAddressed(task, addressedToId, addressingRequired, now, false);
     }
 
     private void addTaskAddressed(SupportTask task, Long addressedToId, boolean addressingRequired,
-                                  LocalDateTime now, boolean systemInstance) {
+        LocalDateTime now, boolean systemInstance) {
         validateTitle(task.getTitle());
         validateDuration(task.getDurationMinutes());
         validatePriority(task.getPriority());
         validateDepartment(task.getDepartment());
-        if (task.getStartTime() == null) task.setStartTime(now);
-        if (!systemInstance) validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
+        if (task.getStartTime() == null)
+            task.setStartTime(now);
+        if (!systemInstance)
+            validateBackdating(task.getStartTime(), task.getBackdateComment(), now);
         if (!task.getStartTime().isBefore(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))) {
             task.setBackdateComment(null);
         }
@@ -1050,15 +1127,19 @@ public class ScheduleService {
 
         if (operator != null) {
             notificationService.notify(operator, NotificationType.TASK_ASSIGNED,
-                    "Вам адресована новая задача «" + task.getTitle() + "»", myTasksLink(task));
+                "Вам адресована новая задача «" + task.getTitle() + "»", myTasksLink(task));
         }
 
-        resolveOverlaps(task.getOperator()==null?null:task.getOperator().getId());
+        resolveOverlaps(task.getOperator() == null ? null : task.getOperator().getId());
         performanceEvidence.onAssigned(task, now);
-        if (task.getOperator() != null) notifyAbsenceWarning(task.getOperator(), task);
+        if (task.getOperator() != null)
+            notifyAbsenceWarning(task.getOperator(), task);
     }
 
-    /** Ссылка в уведомлении на конкретную задачу в "Моём расписании" — чтобы её можно было подсветить (день 46). */
+    /**
+     * Ссылка в уведомлении на конкретную задачу в "Моём расписании" — чтобы её можно было подсветить (день
+     * 46).
+     */
     private String myTasksLink(SupportTask task) {
         return "/my-tasks?highlight=" + task.getId();
     }
@@ -1066,13 +1147,13 @@ public class ScheduleService {
     private void requirePriorityAccess(User operator, int priority) {
         if (priority > operator.getMaxPriority()) {
             throw new IllegalArgumentException("Допуск оператора — до приоритета " + operator.getMaxPriority()
-                    + ". Приоритет заявки — " + priority);
+                + ". Приоритет заявки — " + priority);
         }
     }
 
     User requireOperator(Long operatorId) {
         User user = userRepository.findById(operatorId)
-                .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
+                        .orElseThrow(() -> new IllegalArgumentException("Оператор не найден"));
         if (user.getRole() != User.Role.OPERATOR) {
             throw new IllegalArgumentException("Адресовать заявку можно только оператору");
         }
@@ -1091,14 +1172,17 @@ public class ScheduleService {
             throw new IllegalStateException("Нет зарегистрированных операторов — некому назначить задачу");
         }
 
-        Map<Long, Long> loadByOperatorId = repository.findAllByOrderByStartTimeAsc().stream()
+        Map<Long, Long> loadByOperatorId =
+            repository.findAllByOrderByStartTimeAsc()
+                .stream()
                 .filter(task -> task.getOperator() != null)
                 .collect(Collectors.groupingBy(task -> task.getOperator().getId(), Collectors.counting()));
 
-        return operators.stream().filter(operator -> priority <= operator.getMaxPriority())
-                .min(Comparator.comparingLong((User user) -> loadByOperatorId.getOrDefault(user.getId(), 0L))
-                        .thenComparing(User::getId))
-                .orElseThrow(() -> new IllegalArgumentException("Нет оператора с допуском к этому приоритету"));
+        return operators.stream()
+            .filter(operator -> priority <= operator.getMaxPriority())
+            .min(Comparator.comparingLong((User user) -> loadByOperatorId.getOrDefault(user.getId(), 0L))
+                     .thenComparing(User::getId))
+            .orElseThrow(() -> new IllegalArgumentException("Нет оператора с допуском к этому приоритету"));
     }
 
     void validateTitle(String title) {
@@ -1116,15 +1200,15 @@ public class ScheduleService {
     void validatePriority(int priority) {
         if (priority < SupportTask.MIN_PRIORITY || priority > SupportTask.MAX_PRIORITY) {
             throw new IllegalArgumentException(
-                    "Приоритет должен быть от " + SupportTask.MIN_PRIORITY + " до " + SupportTask.MAX_PRIORITY);
+                "Приоритет должен быть от " + SupportTask.MIN_PRIORITY + " до " + SupportTask.MAX_PRIORITY);
         }
     }
 
     private void validateBackdating(LocalDateTime startTime, String backdateComment, LocalDateTime now) {
         if (startTime != null && startTime.isBefore(now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))
-                && (backdateComment == null || backdateComment.isBlank())) {
+            && (backdateComment == null || backdateComment.isBlank())) {
             throw new IllegalArgumentException(
-                    "Чтобы поставить задачу задним числом, нужно указать комментарий с причиной");
+                "Чтобы поставить задачу задним числом, нужно указать комментарий с причиной");
         }
     }
 
@@ -1149,17 +1233,25 @@ public class ScheduleService {
      * это уже история, их слот свободен.
      */
     private void resolveOverlaps(Long operatorId) {
-        if(operatorId==null)return;
-        Map<Long, List<SupportTask>> byOperator = repository.findAllByOrderByStartTimeAsc().stream()
+        if (operatorId == null)
+            return;
+        Map<Long, List<SupportTask>> byOperator =
+            repository.findAllByOrderByStartTimeAsc()
+                .stream()
                 .filter(task -> task.getOperator() != null && task.getOperator().getId().equals(operatorId))
-                .filter(task -> task.getStatus() != TaskStatus.DONE && task.getStatus() != TaskStatus.CANCELLED)
+                .filter(
+                    task -> task.getStatus() != TaskStatus.DONE && task.getStatus() != TaskStatus.CANCELLED)
                 .collect(Collectors.groupingBy(task -> task.getOperator().getId()));
 
         for (List<SupportTask> operatorTasks : byOperator.values()) {
-            var modern=operatorTasks.stream().filter(task->task.getEstimatedWorkMinutes()!=null).toList();
-            if(!modern.isEmpty() || operatorTasks.stream().anyMatch(task->task.getPriority()>=6 || task.getOperator().isPartTime()))
-                dailyPlanning.plan(operatorTasks,java.time.LocalDate.now(clock));
-            else resolveOverlapsForOneOperator(operatorTasks);
+            var modern =
+                operatorTasks.stream().filter(task -> task.getEstimatedWorkMinutes() != null).toList();
+            if (!modern.isEmpty()
+                || operatorTasks.stream().anyMatch(
+                    task -> task.getPriority() >= 6 || task.getOperator().isPartTime()))
+                dailyPlanning.plan(operatorTasks, java.time.LocalDate.now(clock));
+            else
+                resolveOverlapsForOneOperator(operatorTasks);
         }
     }
 
@@ -1175,24 +1267,61 @@ public class ScheduleService {
 
                 if (next.getStartTime().isBefore(current.getEndTime())) {
                     if ((next.isCarriedOver() && !current.isCarriedOver())
-                            || (!current.isCarriedOver() && current.getType() == TaskType.PLANNED && next.getType() == TaskType.URGENT)) {
-                        current.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(next.getEndTime(), current.getDurationMinutes()));
+                        || (!current.isCarriedOver() && current.getType() == TaskType.PLANNED
+                            && next.getType() == TaskType.URGENT)) {
+                        current.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(
+                            next.getEndTime(), current.getDurationMinutes()));
                     } else {
-                        next.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(current.getEndTime(), next.getDurationMinutes()));
+                        next.setStartTime(WorkCalendar.fitIntoWorkingWindowAnyDay(
+                            current.getEndTime(), next.getDurationMinutes()));
                     }
                     changed = true;
                 }
             }
         }
     }
-    private LocalDateTime fitStart(SupportTask task,LocalDateTime desired){
-        return task.getEstimatedWorkMinutes()!=null?desired:WorkCalendar.fitIntoWorkingWindowAnyDay(desired,task.getDurationMinutes());
+    private LocalDateTime fitStart(SupportTask task, LocalDateTime desired) {
+        return task.getEstimatedWorkMinutes() != null
+            ? desired
+            : WorkCalendar.fitIntoWorkingWindowAnyDay(desired, task.getDurationMinutes());
     }
-    private record TaskContent(String title,int durationMinutes,Integer durationMonths,LocalDateTime start,
-            String department,int priority,String description,Integer estimatedMinutes,LocalDateTime due,com.karyakina.domain.RecurrenceUnit unit){
-        static TaskContent of(SupportTask task){
-            return new TaskContent(task.getTitle(),task.getDurationMinutes(),task.getDurationMonths(),task.getStartTime(),
-                task.getDepartment(),task.getPriority(),task.getDescription(),task.getEstimatedWorkMinutes(),task.getCompletionDeadline(),task.getRequestedDurationUnit());
+    private static String describeChanges(TaskContent before, TaskContent after, String comment) {
+        var changes = new java.util.ArrayList<String>();
+        addChange(changes, "Название", before.title(), after.title());
+        addChange(changes, "Описание", before.description(), after.description());
+        addChange(changes, "Отдел", before.department(), after.department());
+        addChange(changes, "Приоритет", before.priority(), after.priority());
+        addChange(changes, "Начало", before.start(), after.start());
+        addChange(changes, "Теоретическое завершение", before.due(), after.due());
+        addChange(changes, "Длительность, минут", before.durationMinutes(), after.durationMinutes());
+        addChange(changes, "Длительность, месяцев", before.durationMonths(), after.durationMonths());
+        addChange(
+            changes, "Предполагаемая работа, минут", before.estimatedMinutes(), after.estimatedMinutes());
+        if (changes.isEmpty())
+            return comment == null ? null : comment.trim();
+        if (comment != null && !comment.isBlank())
+            changes.add("Комментарий: " + comment.trim());
+        return String.join("\n", changes);
+    }
+    private static void addChange(java.util.List<String> changes, String label, Object before, Object after) {
+        if (!java.util.Objects.equals(before, after))
+            changes.add(label + ": «" + java.util.Objects.toString(before, "не указано") + "» → «"
+                + java.util.Objects.toString(after, "не указано") + "»");
+    }
+
+    @Transactional(readOnly = true)
+    public LocalDateTime personalDeadlineFor(Long taskId) {
+        return performanceEvidence.personalDeadlineFor(taskId);
+    }
+
+    private record TaskContent(String title, int durationMinutes, Integer durationMonths, LocalDateTime start,
+        String department, int priority, String description, Integer estimatedMinutes, LocalDateTime due,
+        com.karyakina.domain.RecurrenceUnit unit) {
+        static TaskContent of(SupportTask task) {
+            return new TaskContent(task.getTitle(), task.getDurationMinutes(), task.getDurationMonths(),
+                task.getStartTime(), task.getDepartment(), task.getPriority(), task.getDescription(),
+                task.getEstimatedWorkMinutes(), task.getCompletionDeadline(),
+                task.getRequestedDurationUnit());
         }
     }
 }

@@ -3,6 +3,9 @@
 <div th:fragment="top" class="topbar-left"><span class="topbar-title">Мои смены</span></div><div th:fragment="right"></div>
 <div th:fragment="content" class="app-content"><div class="message" th:if="${importMessage}" th:text="${importMessage}"></div><div class="message error" th:if="${importError}" th:text="${importError}"></div>
     <div class="card"><p>Здесь показаны ваши смены, отпуск, больничный и выходные. Исправления вносит администратор.</p></div>
+    <details class="card form-card"><summary>Не могу выйти на работу</summary>
+    <form th:action="@{/my-shifts/unavailable}" method="post"><label>Дата<input type="date" name="date" th:value="${today}" th:min="${today}" required></label>
+    <label>Причина<textarea name="reason" maxlength="2000" required></textarea></label><p>Администратор получит сообщение и подтвердит вид отсутствия. Самостоятельно менять посещаемость нельзя.</p><button>Сообщить администратору</button></form></details>
     <div th:replace="~{fragments/absence-return :: panel}"></div>
     <div th:replace="~{fragments/shift-list :: list}"></div>
 </div></body></html>

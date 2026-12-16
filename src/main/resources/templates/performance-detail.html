@@ -14,6 +14,9 @@
     <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
     <a class="task-back" th:href="@{/performance}">← Назад к статистике</a>
 
+    <section class="card" th:if="${resetUser.performanceResetAt != null}"><p>Новый расчёт по заявкам, взятым с <strong th:text="${#temporals.format(resetUser.performanceResetAt,'dd.MM.yyyy HH:mm')}"></strong>. История до сброса сохранена.</p></section>
+    <details class="card" th:if="${isAdmin}"><summary>Управление расчётом</summary><p>Сброс вернёт показатели оператора к начальному уровню 4,00. В следующий расчёт войдут заявки, взятые после сброса. Заявки и история не удаляются, общий SLA организации сохраняется.</p>
+        <form th:action="@{/admin/performance/{id}/reset(id=${performance.operatorId})}" method="post" onsubmit="return confirm('Начать новый расчёт статистики этого оператора? История сохранится.');"><button class="btn-muted">Сбросить статистику оператора</button></form></details>
     <section th:replace="~{fragments/sla-summary :: summary}"></section>
 
     <section class="card">
@@ -27,14 +30,16 @@
                     <td th:text="${performance.score.qualityCount}"></td></tr>
             </tbody>
         </table>
-        <p th:if="${performance.score.deadlineCount &lt; 5 || performance.score.qualityCount &lt; 5}">
-            Предварительная оценка: недостающие заявки до пяти по каждому показателю имеют нейтральное значение 0,5.
-        </p>
-        <p>Базовый коэффициент = 8 × (0,80 × сроки + 0,20 × качество).</p>
-        <p>Итог = базовый коэффициент + автоматические баллы. Поправка ограничена от −2 до +1, итог от 0 до 8.</p>
-        <p>Вес заявки = 1 + 7 × приоритет / допуск исполнителя при взятии. При допуске 0 вес равен 1.
-            Сначала считается средняя оценка с этими весами, затем при выборке меньше пяти
-            она дополняется нейтральными значениями 0,5.</p>
+        <p>Оценка растёт постепенно. До накопления данных она предварительная; без результатов — 4,00.</p>
+        <p>a = (1 + 7 × приоритет / допуск при взятии) / 8. При допуске 0: a = 1/8.</p>
+        <p>Для сроков и качества отдельно R = (5 + Σ(a × оценка)) / (10 + Σa). D — сроки, Q — качество.</p>
+        <p>K₀ = округлить(8 × (0,8D + 0,2Q), до сотых). K = ограничить(K₀ + B, 0, 8).</p>
+        <p>Пять идеальных заявок максимального допуска дают базовые 5,33; двадцать — 6,67.
+        Пять заявок приоритета 0 дают около 4,24. Это примеры при уже зачтённом качестве.</p>
+        <p>Положительные бонусы сначала ограничиваются суммой +0,10, затем прибавляются штрафы.
+        Общая поправка ограничена от −2 до +0,10. Бонусы +0,02 и +0,01 по одной заявке не складываются.</p>
+        <p>Личный срок нового назначения = момент взятия + предполагаемая работа в рабочих часах оператора.
+        Долг общего пула до взятия не становится личной просрочкой. Исходный SLA организации сохраняется отдельно.</p>
     </section>
     <div class="summary-cards-narrow" style="margin-top:16px;">
         <div class="card">
@@ -51,8 +56,7 @@
 
     <details class="card adjustment-history">
         <summary>Штрафы и поощрения</summary>
-        <p>−0,25 за подтверждённую переделку. +0,10 за максимальный доступный приоритет, выполнение в срок
-            и зачтённое качество. Начисления проверяются раз в минуту.</p>
+        <p>−0,25 за подтверждённую переделку. +0,02 за максимальный доступный приоритет; +0,01 за спасение подгорающей заявки до исходного срока. Требуется зачтённое качество; выбирается больший бонус. Начисления проверяются раз в минуту.</p>
         <p th:if="${#lists.isEmpty(performance.adjustments.entries)}">Начислений пока нет.</p>
         <div class="table-scroll" data-searchable-table th:if="${!#lists.isEmpty(performance.adjustments.entries)}">
             <table>
@@ -81,7 +85,7 @@
     <details class="card formula-reference"><summary>Формулы и влияние просрочки</summary>
         <p>Для заявки T = 2^(−h/16), где h — часы просрочки внутри подтверждённых смен. Неполная смена учитывается по своим часам; отпуск, больничный и время вне смены не добавляют просрочку коэффициента. SLA при этом остаётся календарным.</p>
         <p>w = 1 + 7 × приоритет / допуск при взятии; при допуске 0 вес равен 1. D и Q — взвешенные средние сроков и качества. При числе заявок n меньше 5 используется (n × среднее + (5−n) × 0,5) / 5.</p>
-        <p>K₀ = 8 × (0,8D + 0,2Q). Поправка B = ограничить(0,10 × число поощрений − 0,25 × число подтверждённых переделок, −2, +1). K = ограничить(K₀ + B, 0, 8).</p>
+        <p>K₀ = 8 × (0,8D + 0,2Q). B = ограничить(min(сумма бонусов, 0,10) − 0,25 × число подтверждённых переделок, −2, +0,10). K = ограничить(K₀ + B, 0, 8).</p>
         <table><thead><tr><th>Рабочая просрочка h</th><th>Оценка срока T</th></tr></thead><tbody>
             <tr><td>0 часов</td><td>1,000</td></tr><tr><td>8 часов</td><td>0,707</td></tr><tr><td>40 часов</td><td>0,177</td></tr><tr><td>160 часов</td><td>0,001</td></tr>
         </tbody></table><p>Открытая просроченная работа уже входит в оценку сроков. Без работ оценка 4,00 предварительная. Пока качество ожидается, поощрение не показывается. Снижение за невзятие свободной работы не включено.</p>
@@ -95,11 +99,11 @@
         Оценка срока одной заявки равна 2 в степени −h/16, где h — рабочие часы просрочки.</p>
     <div class="card table-scroll" data-searchable-table>
         <table>
-            <thead><tr><th>№</th><th>Заявка</th><th>Приоритет / допуск</th><th>Вес</th><th>Просрочка, рабочих часов</th>
+            <thead><tr><th>№</th><th>Заявка</th><th>Приоритет / допуск</th><th>Вес w (a = w / 8)</th><th>Просрочка, рабочих часов</th>
                 <th>Оценка срока</th><th>Оценка качества</th><th>Учёт качества</th><th>Поощрение</th></tr></thead>
             <tbody>
-                <tr th:each="item : ${performance.score.details}" class="task-row" tabindex="0">
-                    <td class="task-number" th:text="${item.number} ?: '—'"></td>
+                <tr th:each="item, iter : ${performance.score.details}" class="task-row" tabindex="0">
+                    <td class="task-number" th:text="${iter.count}"></td>
                     <td><span th:text="${item.title}"></span>
                         <a th:if="${item.available and (isAdmin == true or item.ownAccess)}" class="task-open-link"
                            th:href="@{/schedule/{id}/edit(id=${item.taskId}, from='performance')}">Открыть</a></td>
@@ -137,7 +141,7 @@
             </thead>
             <tbody>
             <tr class="task-row" tabindex="0" th:each="task, iter : ${tasks}" th:attr="aria-label=|Открыть заявку ${task.displayTitle}|">
-                <td class="task-number" th:text="${task.number} ?: '—'"></td>
+                <td class="task-number" th:text="${iter.count}"></td>
                 <td>
                     <span class="badge"
                           th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"

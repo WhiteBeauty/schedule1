@@ -41,7 +41,7 @@ public class TaskAttachmentService {
                 throw new IllegalArgumentException("Вложения вместе — не больше 20 МБ");
             try {
                 byte[] content = file.getBytes();
-                String type = detect(content);
+                String type = detectFile(content, file.getOriginalFilename());
                 prepared.add(new TaskAttachment(UUID.randomUUID().toString(), author.getId(),
                     safeName(file.getOriginalFilename()), type, content,
                     LocalDateTime.now(clock).plusDays(1)));
@@ -55,6 +55,20 @@ public class TaskAttachmentService {
         request.setAttachmentIds(ids);
         request.setAttachments(List.of());
     }
+    private String detectFile(byte[] data, String filename) throws IOException {
+        try {
+            return detect(data);
+        } catch (IllegalArgumentException | IOException invalidKnownFormat) {
+            String name = filename == null ? "" : filename.toLowerCase(java.util.Locale.ROOT);
+            if (name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg")
+                || name.endsWith(".pdf"))
+                throw new IllegalArgumentException(
+                    "Проверьте содержимое изображения или PDF", invalidKnownFormat);
+            // Never trust a client-supplied MIME type for arbitrary content.
+            return "application/octet-stream";
+        }
+    }
+
     private String detect(byte[] data) throws IOException {
         String header =
             new String(data, 0, Math.min(data.length, 8), java.nio.charset.StandardCharsets.US_ASCII);

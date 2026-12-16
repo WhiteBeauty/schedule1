@@ -4,17 +4,16 @@ import com.karyakina.domain.NotificationPreferences;
 import com.karyakina.domain.NotificationType;
 import com.karyakina.domain.User;
 import com.karyakina.repository.NotificationPreferencesRepository;
-import com.karyakina.repository.UserRepository;
 import com.karyakina.repository.TaskReminderRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.EnumSet;
-import java.util.Set;
-import java.util.Arrays;
-import java.util.List;
+import com.karyakina.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
@@ -25,7 +24,7 @@ public class NotificationPreferencesService {
     private final Clock clock;
 
     public NotificationPreferencesService(NotificationPreferencesRepository preferences, UserRepository users,
-                                          TaskReminderRepository reminders, Clock clock) {
+        TaskReminderRepository reminders, Clock clock) {
         this.preferences = preferences;
         this.users = users;
         this.reminders = reminders;
@@ -44,9 +43,10 @@ public class NotificationPreferencesService {
 
     @Transactional
     public void save(User owner, Set<NotificationType> enabledTypes) {
-        if (enabledTypes == null) throw new IllegalArgumentException("Не удалось прочитать настройки уведомлений");
+        if (enabledTypes == null)
+            throw new IllegalArgumentException("Не удалось прочитать настройки уведомлений");
         users.findById(owner.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
+            .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден"));
         preferences.ensureExists(owner.getId());
         NotificationPreferences settings = preferences.findLockedByUserId(owner.getId()).orElseThrow();
         boolean remindersWereEnabled = !settings.getDisabledTypes().contains(NotificationType.TASK_REMINDER);
@@ -63,7 +63,9 @@ public class NotificationPreferencesService {
 
     public List<Option> options(Long userId) {
         Set<NotificationType> enabled = enabledTypes(userId);
-        return Arrays.stream(NotificationType.values()).map(type -> new Option(type, label(type), enabled.contains(type))).toList();
+        return Arrays.stream(NotificationType.values())
+            .map(type -> new Option(type, label(type), enabled.contains(type)))
+            .toList();
     }
 
     private String label(NotificationType type) {
@@ -77,6 +79,7 @@ public class NotificationPreferencesService {
             case QUALITY_REVIEW_REQUESTED -> "Запрос проверки качества";
             case QUALITY_REVIEW_DECIDED -> "Решение по качеству и переделка";
             case TASK_REMINDER -> "Личные напоминания";
+            case SHIFT_UNAVAILABLE -> "Неявка оператора";
             case SHIFT_RETURN -> "Досрочный выход из отпуска и больничного";
             case TASK_LINKED -> "Связь дублирующихся заявок";
             case TASK_COMPLETED -> "Завершение заявки";

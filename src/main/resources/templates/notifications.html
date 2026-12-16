@@ -20,6 +20,17 @@
         <button type="submit">Отметить все прочитанными</button>
     </form>
 
+    <details class="card scheduled-notifications">
+        <summary th:text="|Запланированные напоминания (${#lists.size(scheduledReminders)})|"></summary>
+        <p th:if="${#lists.isEmpty(scheduledReminders)}">Запланированных напоминаний нет.</p>
+        <article th:each="reminder : ${scheduledReminders}">
+            <p><strong th:text="${#temporals.format(reminder.dueAt, 'dd.MM.yyyy HH:mm')}"></strong></p>
+            <p class="notification-message" th:text="${reminder.message}"></p>
+            <p th:if="${reminder.repeatEveryDays != null}" th:text="|Повтор каждые ${reminder.repeatEveryDays} дней|"></p>
+            <a th:href="@{/schedule/{id}/edit(id=${reminder.taskId},from='/notifications')}">Открыть заявку и изменить напоминания</a>
+        </article>
+    </details>
+
     <div class="segmented">
         <button type="button" id="tabUnreadBtn" class="active" onclick="showNotifTab('unread')">
             Непрочитанные (<span th:text="${#lists.size(unreadList)}"></span>)

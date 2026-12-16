@@ -9,7 +9,7 @@ public record CalendarEntry(Long id, Long number, String title, int priority, Ta
     public String getTimeLabel() {
         var format = DateTimeFormatter.ofPattern("HH:mm");
         if (history)
-            return "Начата " + start.format(format);
+            return "В работе с " + start.format(format);
         if (done)
             return "Завершена " + start.format(format);
         return start.format(format) + (end == null ? "" : "–" + end.format(format));

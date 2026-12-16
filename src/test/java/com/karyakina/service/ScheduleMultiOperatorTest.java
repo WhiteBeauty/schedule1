@@ -1,24 +1,23 @@
 package com.karyakina.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
 import com.karyakina.domain.SupportTask;
 import com.karyakina.domain.TaskType;
 import com.karyakina.domain.User;
 import com.karyakina.repository.NotificationRepository;
 import com.karyakina.repository.SupportTaskRepository;
 import com.karyakina.repository.UserRepository;
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.DayOfWeek;
-import java.time.LocalDateTime;
-import java.time.temporal.TemporalAdjusters;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /**
  * Проверяет поведение, которое появляется только когда операторов больше одного:
@@ -30,38 +29,28 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 @SpringBootTest
 @Transactional
 class ScheduleMultiOperatorTest {
+    @Autowired private ScheduleService scheduleService;
 
-    @Autowired
-    private ScheduleService scheduleService;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private SupportTaskRepository taskRepository;
 
-    @Autowired
-    private SupportTaskRepository taskRepository;
-
-    @Autowired
-    private NotificationRepository notificationRepository;
+    @Autowired private NotificationRepository notificationRepository;
 
     private LocalDateTime nineAm;
+    private User operatorA, operatorB;
 
     @BeforeEach
     void setUp() {
         nineAm = LocalDateTime.now()
-                .with(TemporalAdjusters.next(DayOfWeek.MONDAY))
-                .withHour(9).withMinute(0).withSecond(0).withNano(0);
+                     .with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+                     .withHour(9)
+                     .withMinute(0)
+                     .withSecond(0)
+                     .withNano(0);
 
-        // Очищаем в рамках транзакции теста (откатится после) — иначе задачи
-        // и операторы, реально существующие в БД (сидер, чужие живые аккаунты
-        // из ручного тестирования), искажают расчёт "наименее загруженного"
-        // для этого теста: он должен видеть ровно двух операторов, которых
-        // сам же завёл. Уведомления (день 29) тоже чистим первыми — иначе их
-        // FK на app_user блокирует userRepository.deleteAll().
-        notificationRepository.deleteAll();
-        taskRepository.deleteAll();
-        userRepository.deleteAll();
-        userRepository.save(new User("operator_" + UUID.randomUUID(), "irrelevant-hash"));
-        userRepository.save(new User("operator_" + UUID.randomUUID(), "irrelevant-hash"));
+        operatorA = userRepository.save(new User("operator_" + UUID.randomUUID(), "irrelevant-hash"));
+        operatorB = userRepository.save(new User("operator_" + UUID.randomUUID(), "irrelevant-hash"));
     }
 
     @Test
@@ -69,8 +58,12 @@ class ScheduleMultiOperatorTest {
         SupportTask taskA = new SupportTask("A", TaskType.PLANNED, nineAm, 15);
         SupportTask taskB = new SupportTask("B", TaskType.PLANNED, nineAm, 15);
 
-        scheduleService.addPlannedTask(taskA);
-        scheduleService.addPlannedTask(taskB);
+        taskA.setOperator(operatorA);
+        taskA.setDepartment("Test fixture");taskB.setDepartment("Test fixture");
+        taskB.setOperator(operatorB);
+        taskA.setDepartment("Test fixture");taskB.setDepartment("Test fixture");
+        scheduleService.addPlannedTask(taskA,taskA.getOperator().getId());
+        scheduleService.addPlannedTask(taskB,taskB.getOperator().getId());
 
         assertEquals(nineAm, taskA.getStartTime());
         assertEquals(nineAm, taskB.getStartTime());
@@ -78,17 +71,21 @@ class ScheduleMultiOperatorTest {
     }
 
     @Test
-    void thirdOverlappingTaskGoesToLeastLoadedOperator() {
+    void thirdTaskUsesExplicitOperatorAndOnlyMovesHisTasks() {
         SupportTask taskA = new SupportTask("A", TaskType.PLANNED, nineAm, 15);
         SupportTask taskB = new SupportTask("B", TaskType.PLANNED, nineAm, 15);
-        scheduleService.addPlannedTask(taskA);
-        scheduleService.addPlannedTask(taskB);
+        taskA.setOperator(operatorA);
+        taskA.setDepartment("Test fixture");taskB.setDepartment("Test fixture");
+        taskB.setOperator(operatorB);
+        taskA.setDepartment("Test fixture");taskB.setDepartment("Test fixture");
+        scheduleService.addPlannedTask(taskA,taskA.getOperator().getId());
+        scheduleService.addPlannedTask(taskB,taskB.getOperator().getId());
 
-        // третья задача на то же время: оба оператора уже заняты этим часом,
-        // но по общей нагрузке (1 задача у каждого) они равны — алгоритм должен
-        // выбрать оператора с меньшим id при равенстве и толкнуть его задачу вперёд
+        // Назначение явное: задачи второго оператора не сдвигаются.
         SupportTask taskC = new SupportTask("C", TaskType.PLANNED, nineAm, 15);
-        scheduleService.addPlannedTask(taskC);
+        taskC.setDepartment("Test fixture");taskC.setOperator(operatorA);
+        taskA.setDepartment("Test fixture");taskB.setDepartment("Test fixture");
+        scheduleService.addPlannedTask(taskC,taskC.getOperator().getId());
 
         assertEquals(taskA.getOperator().getId(), taskC.getOperator().getId());
         assertEquals(nineAm, taskA.getStartTime());

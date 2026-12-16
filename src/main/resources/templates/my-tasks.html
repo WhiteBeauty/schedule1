@@ -14,6 +14,233 @@
     <div class="message success" th:if="${importMessage}" th:text="${importMessage}"></div>
     <div class="message error" th:if="${importError}" th:text="${importError}"></div>
 
+    <div th:if="${canCreateTasks}">
+        <script th:src="@{/js/task-drafts.js}" defer></script>
+        <h2>Добавить задачу</h2>
+
+        <div class="segmented">
+            <button type="button" id="addKindPlannedBtn" onclick="showAddKind('planned')">Плановая работа</button>
+            <button type="button" id="addKindUrgentBtn" onclick="showAddKind('urgent')">Срочная заявка</button>
+            <button type="button" id="addKindImportBtn" onclick="showAddKind('import')">Импорт файлом</button>
+        </div>
+
+        <div class="forms">
+            <div class="card form-card" id="addKindPlanned" style="display:none;">
+                <form th:action="@{/my-tasks/planned}" th:object="${plannedRequest}" method="post" enctype="multipart/form-data" data-task-draft="planned"
+                      th:attr="data-owner=${meId},data-created-kind=${createdKind},data-renew-kind=${renewSubmissionKind},data-server-draft=${draftKind == 'planned'}">
+                    <input type="hidden" name="requestId" th:value="${plannedSubmissionId}">
+                    <p class="message error" th:if="${draftKind == 'planned'}" th:text="${importError}" role="alert"></p>
+                    <p class="task-note" data-draft-status role="status"></p>
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <strong>Плановая работа</strong>
+                    <label th:if="${!#lists.isEmpty(problemTemplates)}">Частая проблема
+                        <select class="problem-template-select"><option value="">Заполнить самостоятельно</option><option th:each="template : ${problemTemplates}" th:value="${template.id}" th:attr="data-description=${template.description},data-title=${template.title}" th:text="${template.title}"></option></select>
+                    </label>
+                    <label>
+                        Название
+                        <input type="text" th:field="*{title}" th:id="'plannedTitle'" required>
+                    </label>
+                    <label>
+                        Срок выполнения
+                        <input type="number" th:field="*{durationMinutes}" th:id="'plannedDurationMinutes'" min="1" required>
+                        <select th:field="*{durationUnit}" th:id="'plannedDurationUnit'" aria-label="Единица длительности">
+                            <option value="MINUTE">Минуты</option>
+                            <option value="HOUR">Часы</option>
+                            <option value="DAY">Дни</option>
+                            <option value="MONTH">Месяцы</option>
+                        </select>
+                    </label>
+                    <label>
+                        Начало
+                        <input type="datetime-local" th:field="*{startTime}" th:id="'plannedStartTime'" onchange="toggleBackdateComment(this, 'plannedBackdateFields')">
+                    </label>
+                    <div id="plannedBackdateFields" style="display:none;">
+                        <label>
+                            Комментарий — обязателен для даты в прошлом
+                            <textarea th:field="*{backdateComment}" th:id="'plannedBackdateComment'" rows="2" data-history-required disabled></textarea>
+                        </label>
+                        <label>
+                            Фактическое завершение
+                            <input type="datetime-local" th:field="*{completedAt}" id="plannedCompletedAt" data-history-required disabled>
+                        </label>
+                        <p class="task-note">Внесение выполненной работы: укажите исполнителя и завершение.
+                            Результат учитывается в статистике; заявка не попадает в рабочую очередь.</p>
+                    </div>
+                    <label>
+                        Отдел
+                        <input type="text" th:field="*{department}" th:id="'plannedDepartment'" required>
+                    </label>
+                    <label>
+                        Описание (необязательно)
+                        <textarea th:field="*{description}" th:id="'plannedDescription'" rows="2"></textarea>
+                    </label>
+                    <label>Предполагаемая работа, минут (необязательно)
+                        <input type="number" name="estimatedWorkMinutes" min="1" th:value="${plannedRequest.estimatedWorkMinutes}" th:placeholder="${@settingsService.defaultWorkMinutes}">
+                    </label>
+                    <label>Теоретическое завершение (необязательно)
+                        <input type="datetime-local" name="completionDueAt" th:value="${plannedRequest.completionDueAt}">
+                    </label>
+                    <p class="task-note">Без отдельной даты срок считается из длительности: сегодня — первый день, окончание периода в днях и месяцах — в 16:00. Закрыть раньше можно.</p>
+
+                    <div class="attachment-input">
+                        <label for="plannedAttachments">Файлы к описанию
+                            <input id="plannedAttachments" type="file" name="attachments" multiple >
+                        </label>
+                        <p class="task-note">Любые файлы, включая видео. До 10 файлов, по 10 МБ, вместе до 20 МБ. Принятые вложения черновика хранятся 24 часа.</p>
+                        <input th:each="fileId : ${plannedRequest.attachmentIds}" type="hidden" name="attachmentIds" th:value="${fileId}">
+                        <p data-attachment-draft-count class="task-note"></p>
+                        <ul data-attachment-draft-list></ul>
+                        <button type="button" class="btn-muted" data-clear-attachment-drafts>Убрать сохранённые вложения</button>
+                        <p data-attachment-error class="message error" hidden></p>
+                    </div>
+                    <label>
+                        Приоритет (0 — низший, 7 — высший)
+                        <select th:field="*{priority}" th:id="'plannedPriority'">
+                            <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
+                        </select>
+                    </label>
+                    <label>
+                        Исполнитель (необязательно для новой заявки)
+                        <select th:field="*{addressedToId}" th:id="'plannedAddressedToId'">
+                            <option value="">— без исполнителя: общий пул —</option>
+                            <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
+                        </select>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; flex-direction:row;">
+                        <input type="checkbox" th:field="*{recurring}" th:id="'plannedRecurring'" onchange="toggleRecurringFields(this.checked)" style="width:auto;">
+                        Цикличная (повторять регулярно)
+                    </label>
+                    <div id="recurringFields" style="display:none;">
+                        <label>
+                            Повторять каждые
+                            <input type="number" th:field="*{intervalAmount}" th:id="'plannedIntervalAmount'" min="1" required disabled>
+                        </label>
+                        <label>
+                            Единица периодичности
+                            <select th:field="*{recurrenceUnit}" th:id="'plannedRecurrenceUnit'" disabled>
+                                <option value="MINUTE">минут</option>
+                                <option value="HOUR">часов</option>
+                                <option value="DAY">дней</option>
+                                <option value="MONTH">месяцев</option>
+                                <option value="YEAR">лет</option>
+                            </select>
+                        </label>
+                        <p style="font-size:13px; color:var(--muted);">
+                            Повторы проверяются раз в минуту. Следующий экземпляр появится после завершения предыдущего.
+                            Пропущенные за время простоя повторы не накапливаются.
+                            Распределённые работы находятся в расписании.
+                        </p>
+                    </div>
+                    <button type="submit">Добавить плановую</button>
+                </form>
+            </div>
+
+            <div class="card form-card" id="addKindUrgent" style="display:none;">
+                <form th:action="@{/my-tasks/urgent}" th:object="${urgentRequest}" method="post" enctype="multipart/form-data" data-task-draft="urgent"
+                      th:attr="data-owner=${meId},data-created-kind=${createdKind},data-renew-kind=${renewSubmissionKind},data-server-draft=${draftKind == 'urgent'}">
+                    <input type="hidden" name="requestId" th:value="${urgentSubmissionId}">
+                    <p class="message error" th:if="${draftKind == 'urgent'}" th:text="${importError}" role="alert"></p>
+                    <p class="task-note" data-draft-status role="status"></p>
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <strong>Срочная заявка</strong>
+                    <label th:if="${!#lists.isEmpty(problemTemplates)}">Частая проблема
+                        <select class="problem-template-select"><option value="">Заполнить самостоятельно</option><option th:each="template : ${problemTemplates}" th:value="${template.id}" th:attr="data-description=${template.description},data-title=${template.title}" th:text="${template.title}"></option></select>
+                    </label>
+                    <label>
+                        Название
+                        <input type="text" th:field="*{title}" th:id="'urgentTitle'" required>
+                    </label>
+                    <label>
+                        Срок выполнения
+                        <input type="number" th:field="*{durationMinutes}" th:id="'urgentDurationMinutes'" min="1" required>
+                        <select th:field="*{durationUnit}" th:id="'urgentDurationUnit'" aria-label="Единица длительности">
+                            <option value="MINUTE">Минуты</option>
+                            <option value="HOUR">Часы</option>
+                            <option value="DAY">Дни</option>
+                            <option value="MONTH">Месяцы</option>
+                        </select>
+                    </label>
+                    <label>
+                        Отдел
+                        <input type="text" th:field="*{department}" th:id="'urgentDepartment'" required>
+                    </label>
+                    <label>
+                        Описание (необязательно)
+                        <textarea th:field="*{description}" th:id="'urgentDescription'" rows="2"></textarea>
+                    </label>
+                    <label>Предполагаемая работа, минут (необязательно)
+                        <input type="number" name="estimatedWorkMinutes" min="1" th:value="${urgentRequest.estimatedWorkMinutes}" th:placeholder="${@settingsService.defaultWorkMinutes}">
+                    </label>
+                    <label>Теоретическое завершение (необязательно)
+                        <input type="datetime-local" name="completionDueAt" th:value="${urgentRequest.completionDueAt}">
+                    </label>
+                    <p class="task-note">Без отдельной даты срок считается из длительности: сегодня — первый день, окончание периода в днях и месяцах — в 16:00. Закрыть раньше можно.</p>
+
+                    <div class="attachment-input">
+                        <label for="urgentAttachments">Файлы к описанию
+                            <input id="urgentAttachments" type="file" name="attachments" multiple >
+                        </label>
+                        <p class="task-note">Любые файлы, включая видео. До 10 файлов, по 10 МБ, вместе до 20 МБ. Принятые вложения черновика хранятся 24 часа.</p>
+                        <input th:each="fileId : ${urgentRequest.attachmentIds}" type="hidden" name="attachmentIds" th:value="${fileId}">
+                        <p data-attachment-draft-count class="task-note"></p>
+                        <ul data-attachment-draft-list></ul>
+                        <button type="button" class="btn-muted" data-clear-attachment-drafts>Убрать сохранённые вложения</button>
+                        <p data-attachment-error class="message error" hidden></p>
+                    </div>
+                    <label>
+                        Приоритет (0 — низший, 7 — высший)
+                        <select th:field="*{priority}" th:id="'urgentPriority'">
+                            <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
+                        </select>
+                    </label>
+                    <div th:replace="~{fragments/priority-legend :: full}"></div>
+                    <label>
+                        Исполнитель (необязательно для новой заявки)
+                        <select th:field="*{addressedToId}" th:id="'urgentAddressedToId'">
+                            <option value="">— без исполнителя: общий пул —</option>
+                            <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
+                        </select>
+                    </label>
+                    <!-- Задним числом для срочных — только админу, с обязательным комментарием (день 56).
+                         У пользователя поля вообще нет, startTime остаётся null и подставится "сейчас" в сервисе. -->
+                    <label th:if="${isAdmin}">
+                        Начало (по умолчанию сейчас)
+                        <input type="datetime-local" th:field="*{startTime}" th:id="'urgentStartTime'" onchange="toggleBackdateComment(this, 'urgentBackdateFields')">
+                    </label>
+                    <div th:if="${isAdmin}" id="urgentBackdateFields" style="display:none;">
+                        <label>
+                            Комментарий — обязателен для даты в прошлом
+                            <textarea th:field="*{backdateComment}" th:id="'urgentBackdateComment'" rows="2" data-history-required disabled></textarea>
+                        </label>
+                        <label>
+                            Фактическое завершение
+                            <input type="datetime-local" th:field="*{completedAt}" id="urgentCompletedAt" data-history-required disabled>
+                        </label>
+                        <p class="task-note">Внесение выполненной работы: укажите исполнителя и завершение.
+                            Результат учитывается в статистике; заявка не попадает в рабочую очередь.</p>
+                    </div>
+                    <p th:unless="${isAdmin}">Время начала подставится автоматически — сейчас.</p>
+                    <button type="submit">Добавить срочную</button>
+                </form>
+            </div>
+
+            <div class="card form-card" id="addKindImport" style="display:none;">
+                <form th:action="@{/my-tasks/import}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <strong>Импорт плановых работ</strong>
+                    <label>
+                        Файл (.csv или .xlsx)
+                        <input type="file" name="file" accept=".csv,.xlsx" required>
+                    </label>
+                    <p>Колонки: type,title,duration_minutes,date,interval_months</p>
+                    <a class="filter-reset" th:href="@{/my-tasks/import-example.csv}">Скачать пример CSV</a>
+                    <button type="submit">Импортировать</button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
     <form th:action="@{/my-tasks}" method="get" class="card filter-form">
         <input type="hidden" name="tab" id="filterTab" th:value="${activeTab}"/>
         <label class="filter-search">
@@ -98,7 +325,7 @@
                 <tbody>
                 <tr class="task-row" tabindex="0" th:each="task, iter : ${activeTasks}" th:id="'task-row-' + ${task.id}"
                     th:attr="aria-label=|Открыть заявку ${task.displayTitle}|">
-                    <td class="task-number" th:text="${task.number} ?: '—'"></td>
+                    <td class="task-number" th:text="${iter.count}"></td>
                     <td>
                         <span class="badge"
                               th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
@@ -151,6 +378,18 @@
     </div>
 
     <div id="tabCompleted" th:style="${activeTab == 'completed'} ? '' : 'display:none;'">
+        <form action="/my-tasks" method="get" class="card filter-form">
+            <input type="hidden" name="tab" value="completed">
+            <input type="hidden" name="q" th:value="${filterQ}">
+            <input type="hidden" name="type" th:value="${filterType}">
+            <input type="hidden" name="priority" th:value="${filterPriority}">
+            <label>Период завершения<select name="period" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+                <option value="all" th:selected="${completedPeriod == 'all'}">Все</option>
+                <option value="week" th:selected="${completedPeriod == 'week'}">Эта неделя</option>
+                <option value="month" th:selected="${completedPeriod == 'month'}">Этот месяц</option>
+                <option value="year" th:selected="${completedPeriod == 'year'}">Этот год</option>
+            </select></label><button type="submit">Показать</button>
+        </form>
         <div class="card table-scroll">
             <table>
                 <thead>
@@ -170,7 +409,7 @@
                 <tbody>
                 <tr class="task-row" tabindex="0" th:each="task, iter : ${completedTasks}"
                     th:id="'task-row-' + ${task.id}" th:attr="aria-label=|Открыть заявку ${task.displayTitle}|">
-                    <td class="task-number" th:text="${task.number} ?: '—'"></td>
+                    <td class="task-number" th:text="${iter.count}"></td>
                     <td>
                         <span class="badge"
                               th:classappend="${task.type.name() == 'URGENT'} ? 'badge-urgent' : 'badge-planned'"
@@ -239,224 +478,6 @@
     </script>
 
     <div th:if="${canCreateTasks}">
-        <script th:src="@{/js/task-drafts.js}" defer></script>
-        <h2>Добавить задачу</h2>
-
-        <div class="segmented">
-            <button type="button" id="addKindPlannedBtn" onclick="showAddKind('planned')">Плановая работа</button>
-            <button type="button" id="addKindUrgentBtn" onclick="showAddKind('urgent')">Срочная заявка</button>
-            <button type="button" id="addKindImportBtn" onclick="showAddKind('import')">Импорт файлом</button>
-        </div>
-
-        <div class="forms">
-            <div class="card form-card" id="addKindPlanned" style="display:none;">
-                <form th:action="@{/my-tasks/planned}" th:object="${plannedRequest}" method="post" enctype="multipart/form-data" data-task-draft="planned"
-                      th:attr="data-owner=${meId},data-created-kind=${createdKind},data-renew-kind=${renewSubmissionKind},data-server-draft=${draftKind == 'planned'}">
-                    <input type="hidden" name="requestId" th:value="${plannedSubmissionId}">
-                    <p class="message error" th:if="${draftKind == 'planned'}" th:text="${importError}" role="alert"></p>
-                    <p class="task-note" data-draft-status role="status"></p>
-                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                    <strong>Плановая работа</strong>
-                    <label>
-                        Название
-                        <input type="text" th:field="*{title}" th:id="'plannedTitle'" required>
-                    </label>
-                    <label>
-                        Срок выполнения
-                        <input type="number" th:field="*{durationMinutes}" th:id="'plannedDurationMinutes'" min="1" required>
-                        <select th:field="*{durationUnit}" th:id="'plannedDurationUnit'" aria-label="Единица длительности">
-                            <option value="MINUTE">Минуты</option>
-                            <option value="HOUR">Часы</option>
-                            <option value="DAY">Дни</option>
-                            <option value="MONTH">Месяцы</option>
-                        </select>
-                    </label>
-                    <label>
-                        Начало
-                        <input type="datetime-local" th:field="*{startTime}" th:id="'plannedStartTime'" onchange="toggleBackdateComment(this, 'plannedBackdateFields')">
-                    </label>
-                    <div id="plannedBackdateFields" style="display:none;">
-                        <label>
-                            Комментарий — обязателен для даты в прошлом
-                            <textarea th:field="*{backdateComment}" th:id="'plannedBackdateComment'" rows="2" data-history-required disabled></textarea>
-                        </label>
-                        <label>
-                            Фактическое завершение
-                            <input type="datetime-local" th:field="*{completedAt}" id="plannedCompletedAt" data-history-required disabled>
-                        </label>
-                        <p class="task-note">Внесение выполненной работы: укажите исполнителя и завершение.
-                            Результат учитывается в статистике; заявка не попадает в рабочую очередь.</p>
-                    </div>
-                    <label>
-                        Отдел
-                        <input type="text" th:field="*{department}" th:id="'plannedDepartment'" required>
-                    </label>
-                    <label>
-                        Описание (необязательно)
-                        <textarea th:field="*{description}" th:id="'plannedDescription'" rows="2"></textarea>
-                    </label>
-                    <label>Предполагаемая работа, минут (необязательно)
-                        <input type="number" name="estimatedWorkMinutes" min="1" th:value="${plannedRequest.estimatedWorkMinutes}" th:placeholder="${@settingsService.defaultWorkMinutes}">
-                    </label>
-                    <label>Теоретическое завершение (необязательно)
-                        <input type="datetime-local" name="completionDueAt" th:value="${plannedRequest.completionDueAt}">
-                    </label>
-                    <p class="task-note">Без отдельной даты срок считается из длительности: сегодня — первый день, окончание периода в днях и месяцах — в 16:00. Закрыть раньше можно.</p>
-
-                    <div class="attachment-input">
-                        <label for="plannedAttachments">Фото и PDF к описанию
-                            <input id="plannedAttachments" type="file" name="attachments" multiple accept="image/jpeg,image/png,application/pdf">
-                        </label>
-                        <p class="task-note">JPEG, PNG, PDF. До 10 файлов, по 10 МБ, вместе до 20 МБ. Принятые вложения черновика хранятся 24 часа.</p>
-                        <input th:each="fileId : ${plannedRequest.attachmentIds}" type="hidden" name="attachmentIds" th:value="${fileId}">
-                        <p data-attachment-draft-count class="task-note"></p>
-                        <ul data-attachment-draft-list></ul>
-                        <button type="button" class="btn-muted" data-clear-attachment-drafts>Убрать сохранённые вложения</button>
-                        <p data-attachment-error class="message error" hidden></p>
-                    </div>
-                    <label>
-                        Приоритет (0 — низший, 7 — высший)
-                        <select th:field="*{priority}" th:id="'plannedPriority'">
-                            <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
-                        </select>
-                    </label>
-                    <label>
-                        Исполнитель (необязательно для новой заявки)
-                        <select th:field="*{addressedToId}" th:id="'plannedAddressedToId'">
-                            <option value="">— без исполнителя: общий пул —</option>
-                            <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
-                        </select>
-                    </label>
-                    <label style="display:flex; align-items:center; gap:8px; flex-direction:row;">
-                        <input type="checkbox" th:field="*{recurring}" th:id="'plannedRecurring'" onchange="toggleRecurringFields(this.checked)" style="width:auto;">
-                        Цикличная (повторять регулярно)
-                    </label>
-                    <div id="recurringFields" style="display:none;">
-                        <label>
-                            Повторять каждые
-                            <input type="number" th:field="*{intervalAmount}" th:id="'plannedIntervalAmount'" min="1" required disabled>
-                        </label>
-                        <label>
-                            Единица периодичности
-                            <select th:field="*{recurrenceUnit}" th:id="'plannedRecurrenceUnit'" disabled>
-                                <option value="MINUTE">минут</option>
-                                <option value="HOUR">часов</option>
-                                <option value="DAY">дней</option>
-                                <option value="MONTH">месяцев</option>
-                                <option value="YEAR">лет</option>
-                            </select>
-                        </label>
-                        <p style="font-size:13px; color:var(--muted);">
-                            Повторы проверяются раз в минуту. Следующий экземпляр появится после завершения предыдущего.
-                            Пропущенные за время простоя повторы не накапливаются.
-                            Распределённые работы находятся в расписании.
-                        </p>
-                    </div>
-                    <button type="submit">Добавить плановую</button>
-                </form>
-            </div>
-
-            <div class="card form-card" id="addKindUrgent" style="display:none;">
-                <form th:action="@{/my-tasks/urgent}" th:object="${urgentRequest}" method="post" enctype="multipart/form-data" data-task-draft="urgent"
-                      th:attr="data-owner=${meId},data-created-kind=${createdKind},data-renew-kind=${renewSubmissionKind},data-server-draft=${draftKind == 'urgent'}">
-                    <input type="hidden" name="requestId" th:value="${urgentSubmissionId}">
-                    <p class="message error" th:if="${draftKind == 'urgent'}" th:text="${importError}" role="alert"></p>
-                    <p class="task-note" data-draft-status role="status"></p>
-                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                    <strong>Срочная заявка</strong>
-                    <label>
-                        Название
-                        <input type="text" th:field="*{title}" th:id="'urgentTitle'" required>
-                    </label>
-                    <label>
-                        Срок выполнения
-                        <input type="number" th:field="*{durationMinutes}" th:id="'urgentDurationMinutes'" min="1" required>
-                        <select th:field="*{durationUnit}" th:id="'urgentDurationUnit'" aria-label="Единица длительности">
-                            <option value="MINUTE">Минуты</option>
-                            <option value="HOUR">Часы</option>
-                            <option value="DAY">Дни</option>
-                            <option value="MONTH">Месяцы</option>
-                        </select>
-                    </label>
-                    <label>
-                        Отдел
-                        <input type="text" th:field="*{department}" th:id="'urgentDepartment'" required>
-                    </label>
-                    <label>
-                        Описание (необязательно)
-                        <textarea th:field="*{description}" th:id="'urgentDescription'" rows="2"></textarea>
-                    </label>
-                    <label>Предполагаемая работа, минут (необязательно)
-                        <input type="number" name="estimatedWorkMinutes" min="1" th:value="${urgentRequest.estimatedWorkMinutes}" th:placeholder="${@settingsService.defaultWorkMinutes}">
-                    </label>
-                    <label>Теоретическое завершение (необязательно)
-                        <input type="datetime-local" name="completionDueAt" th:value="${urgentRequest.completionDueAt}">
-                    </label>
-                    <p class="task-note">Без отдельной даты срок считается из длительности: сегодня — первый день, окончание периода в днях и месяцах — в 16:00. Закрыть раньше можно.</p>
-
-                    <div class="attachment-input">
-                        <label for="urgentAttachments">Фото и PDF к описанию
-                            <input id="urgentAttachments" type="file" name="attachments" multiple accept="image/jpeg,image/png,application/pdf">
-                        </label>
-                        <p class="task-note">JPEG, PNG, PDF. До 10 файлов, по 10 МБ, вместе до 20 МБ. Принятые вложения черновика хранятся 24 часа.</p>
-                        <input th:each="fileId : ${urgentRequest.attachmentIds}" type="hidden" name="attachmentIds" th:value="${fileId}">
-                        <p data-attachment-draft-count class="task-note"></p>
-                        <ul data-attachment-draft-list></ul>
-                        <button type="button" class="btn-muted" data-clear-attachment-drafts>Убрать сохранённые вложения</button>
-                        <p data-attachment-error class="message error" hidden></p>
-                    </div>
-                    <label>
-                        Приоритет (0 — низший, 7 — высший)
-                        <select th:field="*{priority}" th:id="'urgentPriority'">
-                            <option th:each="p : ${#numbers.sequence(0, 7)}" th:value="${p}" th:text="${p}"></option>
-                        </select>
-                    </label>
-                    <div th:replace="~{fragments/priority-legend :: full}"></div>
-                    <label>
-                        Исполнитель (необязательно для новой заявки)
-                        <select th:field="*{addressedToId}" th:id="'urgentAddressedToId'">
-                            <option value="">— без исполнителя: общий пул —</option>
-                            <option th:each="op : ${operators}" th:value="${op.id}" th:text="${op.username}"></option>
-                        </select>
-                    </label>
-                    <!-- Задним числом для срочных — только админу, с обязательным комментарием (день 56).
-                         У пользователя поля вообще нет, startTime остаётся null и подставится "сейчас" в сервисе. -->
-                    <label th:if="${isAdmin}">
-                        Начало (по умолчанию сейчас)
-                        <input type="datetime-local" th:field="*{startTime}" th:id="'urgentStartTime'" onchange="toggleBackdateComment(this, 'urgentBackdateFields')">
-                    </label>
-                    <div th:if="${isAdmin}" id="urgentBackdateFields" style="display:none;">
-                        <label>
-                            Комментарий — обязателен для даты в прошлом
-                            <textarea th:field="*{backdateComment}" th:id="'urgentBackdateComment'" rows="2" data-history-required disabled></textarea>
-                        </label>
-                        <label>
-                            Фактическое завершение
-                            <input type="datetime-local" th:field="*{completedAt}" id="urgentCompletedAt" data-history-required disabled>
-                        </label>
-                        <p class="task-note">Внесение выполненной работы: укажите исполнителя и завершение.
-                            Результат учитывается в статистике; заявка не попадает в рабочую очередь.</p>
-                    </div>
-                    <p th:unless="${isAdmin}">Время начала подставится автоматически — сейчас.</p>
-                    <button type="submit">Добавить срочную</button>
-                </form>
-            </div>
-
-            <div class="card form-card" id="addKindImport" style="display:none;">
-                <form th:action="@{/my-tasks/import}" method="post" enctype="multipart/form-data">
-                    <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                    <strong>Импорт плановых работ</strong>
-                    <label>
-                        Файл (.csv или .xlsx)
-                        <input type="file" name="file" accept=".csv,.xlsx" required>
-                    </label>
-                    <p>Колонки: type,title,duration_minutes,date,interval_months</p>
-                    <a class="filter-reset" th:href="@{/my-tasks/import-example.csv}">Скачать пример CSV</a>
-                    <button type="submit">Импортировать</button>
-                </form>
-            </div>
-        </div>
-
         <h2>Мой импорт к распределению</h2>
         <p th:if="${isAdmin}"><a class="btn btn-muted" th:href="@{/admin/recurring-links}">Проверить старые повторы</a></p>
             <form th:action="@{/my-tasks/distribute}" method="post" style="margin-bottom: 16px;">

@@ -1578,3 +1578,21 @@ input[type="checkbox"], input[type="radio"] { width:18px; height:18px; min-heigh
 @media (min-width: 901px) and (max-width: 1400px) {
     .week-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Stage 119: secondary card tools use the page scroll, never a nested endless panel. */
+.task-detail-actions { position: static; max-height: none; overflow: visible; }
+.notification-link, .notification-message { white-space: pre-wrap; overflow-wrap: anywhere; text-overflow: clip; max-height: none; }
+.auth-page { background: var(--bg); min-height: 100vh; }
+.auth-page .auth-form-panel { background: var(--bg); }
+.notification-setting { display:flex; align-items:flex-start; gap:.75rem; padding:1rem; border:1px solid var(--border); border-radius:12px; background:var(--card); }
+.notification-setting input { width:1.15rem; height:1.15rem; flex:0 0 auto; margin:.1rem 0 0; }
+.notification-toast-stack { position:fixed; right:1rem; bottom:1rem; z-index:1000; width:min(390px,calc(100vw - 2rem)); display:grid; gap:.6rem; }
+.notification-toast { padding:1rem; background:var(--card); border:1px solid var(--border); border-left:4px solid var(--primary); border-radius:12px; box-shadow:0 8px 26px #0002; }
+.notification-toast p { white-space:pre-wrap; overflow-wrap:anywhere; max-height:180px; overflow:auto; }
+.notification-toast button { margin-right:.5rem; }
+
+.statistics-chart { display:flex; gap:12px; overflow-x:auto; padding:16px 0; }
+.statistics-chart-day { flex:1 0 42px; display:flex; flex-direction:column; gap:6px; text-align:center; font-size:12px; }
+.statistics-chart-bars { height:170px; display:flex; align-items:flex-end; justify-content:center; gap:3px; border-bottom:1px solid var(--border); }
+.statistics-chart-bars span { width:13px; border-radius:4px 4px 0 0; }
+.chart-all { background:var(--primary); }.chart-late { background:#bc4242; }
